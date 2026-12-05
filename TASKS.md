@@ -7,17 +7,28 @@
 - [x] PostgreSQL 17 installed natively; `originiq` role + database; health shows DB OK
 - [x] GitHub Actions CI workflow (backend tests with a Postgres service; frontend lint, types, build)
 
-## Waiting for owner
 - [x] GitHub repo created and pushed: https://github.com/alejandrotorred/originiq (CI green on first run)
-- [ ] Approve moving to Stage 2
 
-## Next — Stage 2 (data foundation)
-- [ ] SQLAlchemy models + first Alembic migration (workspace, app_user, supplier tables, product tables, import_batch, source_record, case_event, audit_log)
-- [ ] Synthetic supplier/product CSV + XLSX seed files with deliberate data-quality problems
-- [ ] Import service: read file → detect columns → mapping → Pydantic row validation → preview → commit with provenance (sheet, row)
-- [ ] Name/ID normalisation helpers with unit tests
-- [ ] API: imports, suppliers, products (search/filter)
-- [ ] Simple import screen in the frontend
+## Done — Stage 2 (2026-12-05)
+- [x] SQLAlchemy models + first Alembic migration (workspace, app_user, supplier + alias/identifier/address, product + identifier, supplier_product_relationship, import_batch, source_record, investigation_case, case_event, audit_log)
+- [x] Synthetic `data/demo/suppliers.csv` + `products.xlsx` with planted data-quality problems (listed in `data/demo/README.md`), built by `data/generators/make_seed_files.py`
+- [x] Import service: read file → detect columns → suggested mapping → row validation → preview → commit with provenance (file, sheet, row) + audit log entry
+- [x] Name / ID / country / HS code / GTIN normalisation helpers with unit tests
+- [x] API: workspaces, imports (upload, mapping, commit), suppliers and products (search, filter, detail)
+- [x] Import screen in the frontend (`/imports`)
+- [x] `uv run python -m app.cli init-demo` creates the demo workspace
+
+## Waiting for owner
+- [ ] Review Stage 2, commit and push
+- [ ] Decide D-006 (PDF library) before Stage 3 starts
+- [ ] Approve moving to Stage 3
+
+## Next — Stage 3 (documents)
+- [ ] Synthetic PDF generator (reportlab, BSD) for the three golden cases
+- [ ] PDF upload with type/size/hash checks; stored by hash
+- [ ] Page-level text extraction (`document`, `document_page` tables)
+- [ ] Deterministic field extraction with page, span and confidence
+- [ ] Extraction review screen (confirm / correct one field)
 
 ## Backlog
 See ROADMAP stages 3–9.

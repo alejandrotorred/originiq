@@ -57,3 +57,21 @@ Each entry: decision, why, alternatives, how to explain it in an interview. Stat
 
 ### D-012 — Project location and name · Proposed
 Code lives in `C:\Users\Admin\Desktop\AI\Projects\OriginIQ`, separate repo from Risk Thermometer. "OriginIQ" is a working name, kept in one config value (backend `config.py` + frontend `lib/copy.ts`).
+
+### D-013 — Spreadsheet import with the csv module + openpyxl, no Pandas · Approved 2026-12-05
+**Why:** Pandas (plus NumPy) is a large install and uses a lot of memory for what is a row-by-row job; the laptop has 5.8 GB RAM. The stdlib `csv` module and `openpyxl` (MIT) are enough. `python-multipart` (Apache-2.0) lets FastAPI receive file uploads. XLSX is opened read-only with `data_only=True`, so formulas and macros never run.
+**Alternative:** Pandas `read_csv` / `read_excel` — shorter code, heavier, and it guesses types (e.g. turns `00123` into `123`), which is wrong for codes.
+**Interview:** "Every cell is read as text; my own validation decides what a value means, so an ID never silently loses its leading zeros."
+
+### D-014 — Workspace id in every URL · Approved 2026-12-05
+**Why:** Routes look like `/workspaces/{ws}/suppliers/{id}` instead of `/suppliers/{id}` (a change from the Stage 0 API table). Each query filters by the workspace from the path, and a record from another workspace returns 404. This makes the later auth check simple: "may this user see this workspace?".
+**Alternative:** short URLs + look up the workspace from the record — easy to forget the check in one route.
+
+### D-015 — Import rules: preview first, skip invalid rows, no updates yet · Approved 2026-12-05
+**Why:** Upload parses the file and stores its rows as JSON on `import_batch` (no file kept on disk). Nothing reaches the supplier/product tables until the user has seen the validation report and commits. Commit writes valid rows in **one transaction** and skips invalid ones (reported with sheet and row). A code or SKU that already exists is an error, not an update, to keep the first version simple and auditable.
+**Alternatives:** (a) reject the whole file if any row fails — strict but annoying for real exports; (b) upsert — needed later, but it must record before/after values in the audit log first.
+**Interview:** "The analyst always sees exactly which rows will be saved and why the others will not."
+
+### D-016 — Values kept as given plus a normalised copy · Approved 2026-12-05
+**Why:** e.g. `legal_name` "Quorvane Components GmbH" + `normalized_name` "quorvane components"; the raw spreadsheet row is also stored on `source_record.raw`. Search and later matching use the normalised value; screens and reports show the original.
+**Limits:** country names are converted only from a short list of common names; anything else must be an ISO code. Legal-suffix stripping can over-match short words (e.g. "AS"); matching in Stage 4 will treat name matches as candidates, never as automatic merges (D-007).

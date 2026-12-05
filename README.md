@@ -5,7 +5,7 @@
 
 An evidence-first copilot that helps trade and supply-chain analysts investigate supplier and product origin, reconcile documents, surface compliance risks, and produce auditable case reports.
 
-**Status:** Stage 1 (project foundation). Only a health page and API exist so far. See [ROADMAP.md](ROADMAP.md).
+**Status:** Stage 2 (data foundation). You can import supplier and product spreadsheets, see row-level problems, and search what was imported. See [ROADMAP.md](ROADMAP.md).
 
 ## Planning documents
 
@@ -33,6 +33,8 @@ Requirements: Python 3.13, uv, Node.js 22+, PostgreSQL 17.
    ```powershell
    cd backend
    uv sync
+   uv run alembic upgrade head           # create / update the database tables
+   uv run python -m app.cli init-demo    # create the demo workspace (safe to re-run)
    uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
    ```
    Health check: <http://127.0.0.1:8000/api/v1/health> · API docs: <http://127.0.0.1:8000/docs>
@@ -43,6 +45,7 @@ Requirements: Python 3.13, uv, Node.js 22+, PostgreSQL 17.
    npm run dev
    ```
    Open <http://localhost:3000>. The status card shows whether the backend and database are reachable.
+5. **Try an import.** Open <http://localhost:3000/imports>, upload `data/demo/suppliers.csv` (kind: Suppliers), check the mapping, validate, save. Then do the same with `data/demo/products.xlsx` (kind: Products). The planted problems are listed in [data/demo/README.md](data/demo/README.md).
 
 ## Tests and checks
 
@@ -53,7 +56,7 @@ cd backend; uv run pytest; uv run ruff check .; uv run ruff format --check .
 cd frontend; npm run lint; npx tsc --noEmit
 ```
 
-The database integration test is skipped automatically when PostgreSQL is not reachable.
+Database tests are skipped automatically when PostgreSQL is not reachable. When it is, they run the migrations and wrap each test in a transaction that is rolled back, so your data is not changed.
 
 ## Project layout
 
@@ -61,7 +64,7 @@ The database integration test is skipped automatically when PostgreSQL is not re
 backend/   FastAPI app (app/api = thin routes, app/services = logic, app/rules, app/llm)
 frontend/  Next.js app (lib/copy.ts holds all UI text; lib/api.ts is the API client)
 docs/      Stage 0 research and planning
-data/      synthetic demo data (from Stage 2)
+data/      synthetic demo spreadsheets (data/demo) and the script that builds them (data/generators)
 ```
 
 ## Licence

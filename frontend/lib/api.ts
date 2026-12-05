@@ -21,3 +21,100 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   if (!res.ok) throw new Error(`Health check failed: HTTP ${res.status}`);
   return (await res.json()) as HealthResponse;
 }
+
+// ---------------------------------------------------------------- errors
+
+/** Error thrown for any non-2xx response. `message` comes from the API's error shape. */
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public details: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE_URL}${path}`, { cache: "no-store", ...init });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = body?.error ?? {};
+    throw new ApiError(res.status, err.code ?? `http_${res.status}`, err.message ?? res.statusText, err.details);
+  }
+  return body as T;
+}
+
+// ---------------------------------------------------------------- workspaces + imports
+
+export type Workspace = { id: string; name: string; is_demo: boolean };
+
+export type ImportKind = "suppliers" | "products";
+
+export type FieldSpec = { name: string; label: string; required: boolean };
+
+export type ImportIssue = {
+  sheet: string;
+  row: number;
+  field: string;
+  column: string | null;
+  severity: "error" | "warning";
+  code: string;
+  message: string;
+  value: unknown;
+};
+
+export type ValidationSummary = {
+  total_rows: number;
+  valid_rows: number;
+  invalid_rows: number;
+  error_count: number;
+  warning_count: number;
+  issues: ImportIssue[];
+};
+
+export type ImportBatch = {
+  id: string;
+  kind: ImportKind;
+  status: "uploaded" | "validated" | "committed";
+  file_name: string;
+  sheet_name: string | null;
+  columns: string[];
+  fields: FieldSpec[];
+  mapping: Record<string, string>;
+  row_count: number;
+  preview: { row: number; values: Record<string, string | null> }[];
+  validation: ValidationSummary | null;
+  created_at: string;
+  committed_at: string | null;
+};
+
+export type CommitResult = { import_id: string; created: number; skipped: number };
+
+export function listWorkspaces(): Promise<Workspace[]> {
+  return request("/workspaces");
+}
+
+export function uploadImport(workspaceId: string, kind: ImportKind, file: File): Promise<ImportBatch> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("kind", kind);
+  return request(`/workspaces/${workspaceId}/imports`, { method: "POST", body: form });
+}
+
+export function submitMapping(
+  workspaceId: string,
+  importId: string,
+  mapping: Record<string, string>,
+): Promise<ImportBatch> {
+  return request(`/workspaces/${workspaceId}/imports/${importId}/mapping`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mapping }),
+  });
+}
+
+export function commitImport(workspaceId: string, importId: string): Promise<CommitResult> {
+  return request(`/workspaces/${workspaceId}/imports/${importId}/commit`, { method: "POST" });
+}

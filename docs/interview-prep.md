@@ -2,7 +2,7 @@
 
 **Rule:** answers describe only what is implemented and measured. Until then, each answer is marked **[PLANNED]** and must be rewritten from real code and results. Never claim a feature, metric or deployment that does not exist.
 
-Status on 2026-12-05: Stage 0 only. **Nothing is implemented yet.**
+Status on 2026-12-05: Stages 1–2 implemented (health API, schema, spreadsheet import with provenance, supplier/product search). Answers below marked **[DONE]** are backed by code and tests.
 
 ---
 
@@ -15,8 +15,14 @@ A chatbot gives an answer without showing where it came from. Compliance needs e
 **How do you distinguish declared origin from verified origin?** [PLANNED]
 Different fields. Six country concepts are stored separately. A declared origin is a claim with who said it and where. Established origin only exists as a human reviewer decision with jurisdiction, framework and date. The system cannot set it.
 
-**How do you preserve provenance?** [PLANNED]
-Every value has a `source_record`: file hash, sheet and row, or document page and character span, plus extraction method and confidence. Flags store rule id and version and link to evidence.
+**How do you preserve provenance?** [DONE for spreadsheets; documents PLANNED]
+Every imported supplier, product, alias, identifier and address points to a `source_record` that stores the file name, sheet, row number and the raw row exactly as read; the import batch stores the file's SHA-256. Values are kept as given next to a normalised copy. Test: `tests/test_imports_api.py::test_full_demo_import_reports_row_errors_and_keeps_provenance` checks that supplier S-002 points to `suppliers.csv`, row 3, and that the raw value "Ireland" is kept while the stored code is IE. *(Documents: page + character span, from Stage 3.)*
+
+**How does your import handle messy spreadsheets?** [DONE]
+Three steps: upload (parse + suggest a column mapping from header names and synonyms), validate (every row checked; errors block the row, warnings do not; each issue has sheet, row, column and value), commit (valid rows only, one transaction, audit-log entry). The demo files contain planted problems (listed in `data/demo/README.md`) — country names instead of codes, a duplicate code, a missing name, an invalid HS code, a wrong GTIN check digit, an unknown supplier — and tests assert each one is reported on the right row. I read every cell as text instead of using Pandas, so codes never lose leading zeros (D-013).
+
+**How do you keep one customer's data away from another's?** [DONE, no auth yet]
+Every table has a `workspace_id`; every URL contains the workspace and every query filters by it. A record from another workspace returns 404, and there is a test for it. Login is planned before any shared deployment (Stage 8).
 
 **How do you handle conflicting documents?** [PLANNED]
 Both claims are kept. A rule (R002) raises a flag that shows both sources. The analyst decides; the decision is stored separately with a note.

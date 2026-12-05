@@ -12,3 +12,14 @@
 - PostgreSQL 17.12 installed natively (no Docker); app user and database created; passwords only in git-ignored `.env`.
 - CI workflow for GitHub Actions; public repo https://github.com/alejandrotorred/originiq, first run green (backend + frontend).
 - Health endpoint hides version, environment and DB details outside development.
+
+## 2026-12-05 — Stage 2 data foundation
+- Database schema with SQLAlchemy 2 models and the first Alembic migration (13 tables). Enum-like columns use CHECK constraints instead of native PostgreSQL enums.
+- Spreadsheet import: CSV (delimiter and encoding detection) and XLSX (read-only, formulas not run); header row detection; 5 MB / 5,000-row limits.
+- Import workflow API: upload → suggested column mapping + preview → validation report (errors and warnings with sheet, row, column, value) → commit. Every saved row gets a `source_record` (file, sheet, row, raw values); each commit writes an `audit_log` entry.
+- Normalisation helpers: company names (accents, punctuation, legal suffixes), identifiers, countries, HS codes, GTIN check digit.
+- Supplier and product search (normalised name, aliases, VAT/DUNS/internal code, MPN/GTIN/SKU) and detail endpoints, scoped by workspace.
+- Synthetic seed files with planted problems: `data/demo/suppliers.csv` (10 valid / 3 invalid rows) and `data/demo/products.xlsx` (20 valid / 4 invalid rows).
+- Frontend: `/imports` screen (upload, mapping, preview, issues table, save).
+- New dependencies: `openpyxl`, `python-multipart` (no Pandas, see D-013).
+- Tests: 73 backend tests (normalisation, parsing, validation, full API import against PostgreSQL with per-test rollback).

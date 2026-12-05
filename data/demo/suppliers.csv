@@ -1,0 +1,15 @@
+Supplier Code, Legal Name ,HQ Country,Role,VAT number,DUNS,Other names,Registered address,City,Ships from
+S-001,Quorvane Components GmbH,DE,Manufacturer,DE 293 847 561,314159265,Quorvane GmbH; QUORVANE COMPONENTS,Werkstrasse 14,Kassel,DE
+S-002,Tessaline Trading Ltd,Ireland,Trading company,IE 9876543 W,271828182,Tessaline Trading Limited,4 Harbour Quay,Cork,Netherlands
+S-003,"Velmora Precision Co., Ltd.",Viet Nam,Manufacturer,,161803398,Velmora Precision Company,"Lot 12, Song Lam Industrial Park",Bac Ninh,VN
+S-004,"Tecvoro Electronics (Jinhua) Co., Ltd.",CN,Manufacturer,,141421356,Tecvoro Electronics,88 Wuyi Road,Jinhua,CN
+S-005,Brask & Ode S.A.,ES,Distributor,ESA12345678,17320508,,Calle Mayor 7,Zaragoza,ES
+S-006,Hörnvik Metall AB,SE,Manufacturer,SE556677889901,223606797,Hornvik Metall,Smidesvägen 3,Västerås,SE
+S-007,Ultramere Supply Inc.,USA,Wholesaler,,264575131,,1200 Lakeview Ave,Columbus,US
+S-008,Calderyn Plastics Sp. z o.o.,PL,manufacturer,PL 525-000-12-34,,,ul. Polna 21,Poznan,PL
+S-009,Norrafield Logistics B.V.,the Netherlands,Broker,NL001234567B01,,,Havenweg 9,Rotterdam,NL
+S-010,Kestovar Industrial Pte. Ltd.,,Agent,,,,,,SG
+,,,,,,,,,
+S-003,Velmora Precision Company Limited,VN,Manufacturer,,,,,,VN
+S-011,,IT,Manufacturer,,,,,,IT
+S-012,Pellumbra Tools Srl,XX,Manufacturer,,,,,,IT

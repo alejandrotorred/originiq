@@ -6,8 +6,10 @@ requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.165.2",
+    "openpyxl>=3.1.5",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.4",
+    "python-multipart>=0.0.34",
     "sqlalchemy>=2.1.10",
     "uvicorn[standard]>=0.55.0",
 ]
@@ -25,6 +27,8 @@ target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+# "a b c".split() is easier to read than a long list literal for code tables.
+ignore = ["SIM905"]
 
 [dependency-groups]
 dev = [

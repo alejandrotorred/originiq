@@ -6,8 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from app.api import health
+from app.api import catalog, health
 from app.config import APP_DISPLAY_NAME, APP_VERSION, get_settings
+from app.services.imports import ImportProblem
 
 API_PREFIX = "/api/v1"
 
@@ -38,7 +39,14 @@ def create_app() -> FastAPI:
             content=error_body("validation_error", "Invalid request", {"errors": exc.errors()}),
         )
 
+    @app.exception_handler(ImportProblem)
+    async def import_problem(_: Request, exc: ImportProblem) -> JSONResponse:
+        # Committing twice or a data race is a conflict; a bad mapping is a bad request.
+        status = 409 if exc.code in {"already_committed", "conflict"} else 400
+        return JSONResponse(status_code=status, content=error_body(exc.code, str(exc), exc.details))
+
     app.include_router(health.router, prefix=API_PREFIX)
+    app.include_router(catalog.router, prefix=API_PREFIX)
     return app
 
 

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import HealthCard from "@/components/HealthCard";
 import { t } from "@/lib/copy";
 
@@ -9,6 +10,9 @@ export default function Home() {
         <p className="tagline">{t.tagline}</p>
       </header>
       <HealthCard />
+      <p className="cta">
+        <Link href="/imports">{t.goToImport}</Link>
+      </p>
       <p className="note">{t.stageNote}</p>
     </main>
   );
