@@ -23,3 +23,8 @@
 - Frontend: `/imports` screen (upload, mapping, preview, issues table, save).
 - New dependencies: `openpyxl`, `python-multipart` (no Pandas, see D-013).
 - Tests: 73 backend tests (normalisation, parsing, validation, full API import against PostgreSQL with per-test rollback).
+
+## 2026-12-05 — Stage 2 hardening (security review)
+- Spreadsheet parser: max 200 columns; rows cut to the column limit while reading; blank lines count toward a raw-line limit (no silent truncation); only filled cells stored per row.
+- XLSX: zip-bomb check before opening (max 50 MB unpacked, max 1,000 archive members).
+- 5 new tests (78 backend tests in total).

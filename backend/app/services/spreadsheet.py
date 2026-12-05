@@ -1,13 +1,17 @@
 """Read an uploaded CSV or XLSX file into plain rows (no database, no business rules).
 
 Safety notes:
-- Size and row limits stop huge files from filling memory.
+- Size, row and column limits stop huge files from filling memory.
+- XLSX is a ZIP archive: before opening it we check the unzipped size, so a small
+  "zip bomb" that expands to gigabytes is rejected.
+- Only filled cells are kept for each row.
 - XLSX is opened read-only with data_only=True: we read the last saved value of a
   cell and never evaluate formulas or run macros.
 """
 
 import csv
 import io
+import zipfile
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -17,6 +21,12 @@ from app.services.normalize import clean_text
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 5000
+MAX_COLUMNS = 200
+# Raw lines read before giving up (blank lines count too), so a file of millions
+# of empty lines cannot slip past the data-row limit.
+MAX_RAW_LINES = MAX_ROWS + 1000
+MAX_UNZIPPED_BYTES = 50 * 1024 * 1024
+MAX_ZIP_MEMBERS = 1000
 CSV_SHEET_NAME = "csv"
 
 
@@ -45,6 +55,7 @@ def parse_spreadsheet(file_name: str, data: bytes, sheet: str | None = None) -> 
         # XLSX files are ZIP archives; they always start with "PK".
         if not data.startswith(b"PK"):
             raise SpreadsheetError("The file is not a valid .xlsx workbook.")
+        _check_zip_size(data)
         sheet_name, raw_rows = _read_xlsx(data, sheet)
     else:
         raise SpreadsheetError("Only .csv and .xlsx files are supported.")
@@ -62,7 +73,31 @@ def _read_csv(data: bytes) -> list[list[Any]]:
         dialect: type[csv.Dialect] | csv.Dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
     except csv.Error:
         dialect = csv.excel
-    return list(csv.reader(io.StringIO(text), dialect))
+    rows = []
+    for row in csv.reader(io.StringIO(text), dialect):
+        rows.append(row[: MAX_COLUMNS + 1])  # one extra so the header check can fail
+        _check_line_count(len(rows))
+    return rows
+
+
+def _check_line_count(count: int) -> None:
+    if count > MAX_RAW_LINES:
+        raise SpreadsheetError(f"The file has more than {MAX_ROWS} data rows.")
+
+
+def _check_zip_size(data: bytes) -> None:
+    """Reject zip bombs using the sizes in the archive's directory.
+
+    Python's zipfile never unzips more than the size a member declares, so checking
+    the declared sizes is enough to bound what openpyxl can unpack.
+    """
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            members = archive.infolist()
+    except zipfile.BadZipFile as exc:
+        raise SpreadsheetError("The file is not a valid .xlsx workbook.") from exc
+    if len(members) > MAX_ZIP_MEMBERS or sum(m.file_size for m in members) > MAX_UNZIPPED_BYTES:
+        raise SpreadsheetError("The workbook is too large when unpacked.")
 
 
 def _read_xlsx(data: bytes, sheet: str | None) -> tuple[str, list[list[Any]]]:
@@ -78,10 +113,10 @@ def _read_xlsx(data: bytes, sheet: str | None) -> tuple[str, list[list[Any]]]:
         else:
             raise SpreadsheetError(f"Sheet '{sheet}' was not found.")
         rows = []
-        for row in worksheet.iter_rows(values_only=True):
+        # max_col: never build cells past the column limit, whatever the sheet claims.
+        for row in worksheet.iter_rows(max_col=MAX_COLUMNS + 1, values_only=True):
             rows.append(list(row))
-            if len(rows) > MAX_ROWS + 50:  # stop early; the exact limit is checked later
-                break
+            _check_line_count(len(rows))
         return worksheet.title, rows
     finally:
         workbook.close()
@@ -98,10 +133,14 @@ def _to_parsed(sheet_name: str, raw_rows: list[list[Any]]) -> ParsedSheet:
         raise SpreadsheetError("No header row was found.")
 
     columns = _unique_headers(raw_rows[header_index])
+    if len(columns) > MAX_COLUMNS:
+        raise SpreadsheetError(f"The file has more than {MAX_COLUMNS} columns.")
     parsed = ParsedSheet(sheet_name=sheet_name, columns=columns)
     for offset, row in enumerate(raw_rows[header_index + 1 :], start=header_index + 2):
-        values = {col: _cell(row[i]) if i < len(row) else None for i, col in enumerate(columns)}
-        if not any(v is not None for v in values.values()):
+        # Keep only filled cells; a missing column simply means "empty".
+        cells = ((col, _cell(row[i])) for i, col in enumerate(columns) if i < len(row))
+        values = {col: value for col, value in cells if value is not None}
+        if not values:
             continue  # skip blank rows silently
         parsed.rows.append({"row": offset, "values": values})
         if len(parsed.rows) > MAX_ROWS:
