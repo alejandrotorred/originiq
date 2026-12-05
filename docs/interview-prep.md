@@ -2,7 +2,7 @@
 
 **Rule:** answers describe only what is implemented and measured. Until then, each answer is marked **[PLANNED]** and must be rewritten from real code and results. Never claim a feature, metric or deployment that does not exist.
 
-Status on 2026-12-05: Stages 1–3 implemented (health API, schema, spreadsheet import with provenance, supplier/product search, PDF upload with page text, field extraction and review). Answers below marked **[DONE]** are backed by code and tests.
+Status on 2026-12-05: Stages 1–4 implemented (health API, schema, spreadsheet import with provenance, supplier/product search, PDF upload with page text, field extraction and review, cases with entity matching and origin claims). Answers below marked **[DONE]** are backed by code and tests.
 
 ---
 
@@ -30,8 +30,14 @@ Three steps: upload (parse + suggest a column mapping from header names and syno
 **How do you keep one customer's data away from another's?** [DONE, no auth yet]
 Every table has a `workspace_id`; every URL contains the workspace and every query filters by it. A record from another workspace returns 404, and there is a test for it. Login is planned before any shared deployment (Stage 8).
 
-**How do you handle conflicting documents?** [PLANNED]
-Both claims are kept. A rule (R002) raises a flag that shows both sources. The analyst decides; the decision is stored separately with a note.
+**How do you handle conflicting documents?** [Claims DONE; flags PLANNED]
+Both statements are kept as separate claims, each with its source (file, page, exact text). Each claim gets evidence links to the others of the same kind: "supports" if the value is the same, "contradicts" if not. In Case 3 the invoice says Germany and the declaration says China; both appear side by side marked "conflict". A rule (R002, Stage 5) will raise a flag on that; the analyst decides.
+
+**How do you match messy supplier names and part numbers?** [DONE]
+Three methods, from strict to loose: identical identifier after removing spaces and dashes (the only automatic one), identical cleaned name (score 0.95), and similar text (difflib ratio at least 0.80, capped below 0.95 so it never outranks an identical name). Names are never merged automatically, because two companies can share a cleaned name. A near part number shows what differs ("document has extra 'B'"). Every confirm or reject is audited, and re-analysing keeps the decisions. Tested on the demo cases.
+
+**Why not just use the supplier's country as the origin?** [DONE]
+The head office, ship-from address, manufacturing site and declared origin are different things, so they are stored as different claim types. In Case 2 the seller is in Ireland, ships from the Netherlands, the certificate says Vietnam, and no document names a manufacturing site. The screen shows "no statement" there instead of guessing. No claim type can say the origin is established.
 
 **How do you prevent LLM hallucinations?** [PLANNED]
 Evidence passed with ids; output must be JSON matching a schema; every cited id must exist; unsupported statements must say "insufficient evidence"; one retry then a template fallback; prompt and model versions stored. Tests check this. *(Add measured unsupported-claim rate after Stage 7.)*
@@ -40,7 +46,7 @@ Evidence passed with ids; output must be JSON matching a schema; every cited id 
 Everything except the optional AI narrative and optional AI field extraction.
 
 **How do you evaluate extraction and discrepancy detection?** [Extraction DONE; flags PLANNED]
-Three synthetic golden cases. For extraction, `data/demo/documents/expected_fields.json` lists all 57 expected fields (page, raw text, normalised value, confidence) and a test asserts an exact match for all 8 PDFs. Flags come in Stage 5. Stage 7 benchmark compares manual vs assisted. *(Numbers go here only after measuring. Synthetic results do not prove real-world accuracy.)*
+Three synthetic golden cases. For extraction, `data/demo/documents/expected_fields.json` lists all 58 expected fields (page, raw text, normalised value, confidence) and a test asserts an exact match for all 8 PDFs. Flags come in Stage 5. Stage 7 benchmark compares manual vs assisted. *(Numbers go here only after measuring. Synthetic results do not prove real-world accuracy.)*
 
 **Biggest data-quality risks?** [PLANNED]
 Name spelling variants, missing identifiers, intermediaries mistaken for manufacturers, stale declarations, and confusing HQ country with origin.

@@ -6,8 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from app.api import catalog, documents, health
+from app.api import cases, catalog, documents, health
 from app.config import APP_DISPLAY_NAME, APP_VERSION, get_settings
+from app.services.cases import CaseProblem
 from app.services.doc_extract import CorrectionError
 from app.services.documents import DocumentProblem
 from app.services.imports import ImportProblem
@@ -60,9 +61,14 @@ def create_app() -> FastAPI:
     async def document_problem(_: Request, exc: DocumentProblem) -> JSONResponse:
         return JSONResponse(status_code=400, content=error_body(exc.code, str(exc)))
 
+    @app.exception_handler(CaseProblem)
+    async def case_problem(_: Request, exc: CaseProblem) -> JSONResponse:
+        return JSONResponse(status_code=exc.status, content=error_body(exc.code, str(exc)))
+
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(catalog.router, prefix=API_PREFIX)
     app.include_router(documents.router, prefix=API_PREFIX)
+    app.include_router(cases.router, prefix=API_PREFIX)
     return app
 
 

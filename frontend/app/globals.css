@@ -133,3 +133,17 @@ mark.span-active { background: #ffd666; color: inherit; outline: 2px solid #c994
 .tabs { display: flex; gap: 0.35rem; margin-bottom: 0.5rem; }
 .tab { background: transparent; border: 1px solid var(--border); color: var(--fg); font-size: 0.85rem; padding: 0.2rem 0.6rem; }
 .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Stage 4: cases */
+.plain-list { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.plain-list li { border-bottom: 1px solid var(--border); padding: 0.4rem 0; }
+.actions.top { align-items: center; margin-top: 0; }
+.small { font-size: 0.8rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.picture { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.75rem; }
+@media (max-width: 1100px) { .picture { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .picture { grid-template-columns: 1fr; } }
+.picture-col h3 { margin-top: 0; }
+.claim { background: #fbfaf7; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 0.5rem; padding: 0.5rem 0.6rem; font-size: 0.85rem; word-break: break-word; }
+.claim-value { font-weight: 700; font-size: 1rem; }
+.claim-source { margin-top: 0.25rem; }

@@ -5,7 +5,7 @@
 
 An evidence-first copilot that helps trade and supply-chain analysts investigate supplier and product origin, reconcile documents, surface compliance risks, and produce auditable case reports.
 
-**Status:** Stage 3 (documents). You can import supplier and product spreadsheets, upload supplier PDFs, and review the fields read from them, each traced to its page and exact text. See [ROADMAP.md](ROADMAP.md).
+**Status:** Stage 4 (claims & matching). You can import supplier and product spreadsheets, upload supplier PDFs and review the fields read from them, then group documents in a case: names and part numbers are matched to your records, and every statement about origin is shown side by side with its source. See [ROADMAP.md](ROADMAP.md).
 
 ## Planning documents
 
@@ -35,6 +35,7 @@ Requirements: Python 3.13, uv, Node.js 22+, PostgreSQL 17.
    uv sync
    uv run alembic upgrade head           # create / update the database tables
    uv run python -m app.cli init-demo    # create the demo workspace (safe to re-run)
+   uv run python -m app.cli load-demo    # optional: demo spreadsheets, PDFs and the 3 golden cases
    uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
    ```
    Health check: <http://127.0.0.1:8000/api/v1/health> · API docs: <http://127.0.0.1:8000/docs>
@@ -47,6 +48,7 @@ Requirements: Python 3.13, uv, Node.js 22+, PostgreSQL 17.
    Open <http://localhost:3000>. The status card shows whether the backend and database are reachable.
 5. **Try an import.** Open <http://localhost:3000/imports>, upload `data/demo/suppliers.csv` (kind: Suppliers), check the mapping, validate, save. Then do the same with `data/demo/products.xlsx` (kind: Products). The planted problems are listed in [data/demo/README.md](data/demo/README.md).
 6. **Try a document.** Open <http://localhost:3000/documents> and upload a PDF from `data/demo/documents/` (for example `case3_declaration.pdf`). On the review screen, click a field to see where it was found, and correct the one marked "needs attention" (type `China`). Uploaded files are saved in `data/uploads/` (git-ignored).
+7. **Try a case.** Run `load-demo` (step 3), open <http://localhost:3000/cases>, open Case 2 and click **Analyse case**. The origin picture shows head office (IE), ship-from (NL), manufacturing site (no statement) and declared origin (VN) separately, each with its source, and marks the two different manufacturer names as a conflict. In Case 3, confirm or reject the near part number `TV-PS4810-B`.
 
 ## Tests and checks
 

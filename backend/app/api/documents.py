@@ -70,6 +70,7 @@ def summary_fields(d: Document) -> dict:
             e.confidence < LOW_CONFIDENCE_BELOW and e.review_status == "pending"
             for e in d.extractions
         ),
+        "case_id": d.case_id,
     }
 
 

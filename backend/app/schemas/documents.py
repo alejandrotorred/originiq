@@ -33,6 +33,7 @@ class DocumentSummary(ORM):
     field_count: int
     pending_count: int
     low_confidence_count: int
+    case_id: uuid.UUID | None  # the case this document is attached to, if any
 
 
 class PageOut(ORM):

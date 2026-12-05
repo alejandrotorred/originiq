@@ -45,3 +45,14 @@
 - `pdf_guard.py`: limits enforced inside pdfminer — capped zlib unpacking (50 MB per document, all streams and filter chains), LZW/RunLength/CCITT refused, damaged zlib data read as empty, at most 2.5 million drawn characters, 2,000 embedded-object uses and 50 MB of embedded-object content drawn. (Replaced a first version that pre-scanned the file with a regex, which a second review showed could be bypassed.)
 - PDF and spreadsheet parsing run in a worker thread so an upload cannot block the server.
 - 11 new tests, including bombs after a bare carriage return and behind a filter chain.
+
+## 2026-12-05 — Stage 4 claims & matching
+- Migration `d03f70f3fb64`: `entity_match_candidate`, `origin_claim`, `evidence_item`; `source_record` can point at a document field.
+- Cases API: list, create (supplier / product checked against the workspace), detail, attach / detach documents (a document belongs to one case), analyse.
+- Matching (D-021): names and part numbers in a case's documents → supplier / product candidates with method, score and explained difference. Only exact identifiers are confirmed automatically; confirm / reject is audited and recorded in the case history.
+- Claims (D-022): every origin statement from master data and reviewed document fields, with its source and supports / contradicts evidence. No claim type can say the origin is established.
+- New extracted field "Manufacturing site" → `manufacturing_country` (D-023); extractor `doc-rules-2`.
+- `uv run python -m app.cli load-demo` loads the demo spreadsheets, PDFs and the three golden cases (D-024).
+- Document list now shows which case a document belongs to.
+- Frontend: `/cases` (list + create) and `/cases/[id]` (origin picture side by side, matches with Confirm / Reject, fields to review first, documents).
+- Tests: 25 new (195 backend tests in total): scoring rules, Case 2 side-by-side claims with sources, Case 3 near part number and the correction that creates a conflict, decisions kept on re-analysis, audit, workspace isolation.

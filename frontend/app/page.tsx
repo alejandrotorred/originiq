@@ -14,6 +14,8 @@ export default function Home() {
         <Link href="/imports">{t.goToImport}</Link>
         <br />
         <Link href="/documents">{t.goToDocuments}</Link>
+        <br />
+        <Link href="/cases">{t.goToCases}</Link>
       </p>
       <p className="note">{t.stageNote}</p>
     </main>

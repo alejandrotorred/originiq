@@ -30,7 +30,7 @@ from app.services.normalize import (
     normalize_name,
 )
 
-EXTRACTOR_VERSION = "doc-rules-1"  # bump when patterns or scoring change
+EXTRACTOR_VERSION = "doc-rules-2"  # bump when patterns or scoring change
 
 HIGH = Decimal("0.95")
 ASSUMED = Decimal("0.90")
@@ -221,6 +221,9 @@ LABEL_FIELDS: list[LabelField] = [
     LabelField("supplier_name", ("Seller", "Supplier", "Exporter"), read_name, "name"),
     LabelField("manufacturer_name", ("Manufacturer",), read_name, "name"),
     LabelField("ship_from_country", ("Ship from",), read_place_country, "country"),
+    # Only an explicit site counts as manufacturing evidence; a "Manufacturer address"
+    # may be a head office, so it is not read as the place of manufacture.
+    LabelField("manufacturing_country", ("Manufacturing site",), read_place_country, "country"),
     LabelField("declared_origin", ("Country of origin",), read_country, "country"),
     LabelField(
         "part_number", ("Part number", "Product part number"), read_identifier, "identifier"

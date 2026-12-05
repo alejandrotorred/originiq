@@ -48,6 +48,22 @@ DOC_TYPES = (
 DOC_STATUSES = ("extracted", "no_text")  # no_text: likely a scan; OCR is future work
 EXTRACTION_METHODS = ("rule", "llm", "manual")
 REVIEW_STATUSES = ("pending", "confirmed", "corrected", "rejected")
+MATCH_ENTITY_TYPES = ("supplier", "product")
+MATCH_METHODS = ("exact_id", "normalized_name", "similarity")
+MATCH_STATUSES = ("pending", "confirmed", "rejected")
+# What a claim is about. There is deliberately no "established_origin": only a human
+# review decision can establish origin (CLAUDE.md, D-003).
+CLAIM_TYPES = (
+    "hq_country",
+    "operating_country",
+    "ship_from_country",
+    "manufacturing_country",
+    "declared_origin",
+    "manufacturer",
+)
+CLAIM_SOURCE_KINDS = ("document", "master_data")
+CLAIM_STATUSES = ("unreviewed", "accepted", "disputed")
+EVIDENCE_RELATIONS = ("supports", "contradicts", "context")
 
 
 class Workspace(IdMixin, Base):
@@ -98,7 +114,14 @@ class SourceRecord(IdMixin, Base):
     import_batch_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("import_batch.id"), index=True
     )
-    locator: Mapped[dict[str, Any]] = mapped_column(JSONB)  # {"sheet": ..., "row": ...}
+    # For document sources: the document and the extracted field the fact came from.
+    document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("document.id"), index=True)
+    extraction_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("document_extraction.id"), index=True
+    )
+    # {"file", "sheet", "row"} for spreadsheets; {"file", "page", "start", "end", "field"}
+    # for documents.
+    locator: Mapped[dict[str, Any]] = mapped_column(JSONB)
     raw: Mapped[dict[str, Any]] = mapped_column(JSONB)  # the row exactly as read
     retrieved_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -234,7 +257,7 @@ class SupplierProductRelationship(IdMixin, Base):
 
 
 class InvestigationCase(IdMixin, Base):
-    """Created now so case_event has a parent; used from Stage 3 on."""
+    """One investigation: a supplier + product, its documents, matches and claims."""
 
     __tablename__ = "investigation_case"
 
@@ -246,6 +269,9 @@ class InvestigationCase(IdMixin, Base):
     check_date: Mapped[date | None] = mapped_column(Date)
     jurisdiction: Mapped[str | None] = mapped_column(String(32))
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+
+    supplier: Mapped[Supplier | None] = relationship()
+    product: Mapped[Product | None] = relationship()
 
 
 class CaseEvent(IdMixin, Base):
@@ -342,6 +368,99 @@ class DocumentExtraction(IdMixin, Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     document: Mapped[Document] = relationship(back_populates="extractions")
+
+
+# ---------------------------------------------------------------- matching + claims
+
+
+class EntityMatchCandidate(IdMixin, Base):
+    """A possible link between a name/part number in a document and a master record.
+
+    Only an exact identifier match is confirmed automatically (by "system"); name and
+    similarity matches wait for a person (D-007). Exactly one of supplier_id /
+    product_id is set, matching entity_type.
+    """
+
+    __tablename__ = "entity_match_candidate"
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspace.id"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("investigation_case.id", ondelete="CASCADE"), index=True
+    )
+    extraction_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document_extraction.id", ondelete="CASCADE"), index=True
+    )
+    entity_type: Mapped[str] = mapped_column(str_enum("match_entity_type", *MATCH_ENTITY_TYPES))
+    supplier_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("supplier.id"))
+    product_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("product.id"))
+    method: Mapped[str] = mapped_column(str_enum("match_method", *MATCH_METHODS))
+    score: Mapped[Decimal] = mapped_column(Numeric(4, 3))
+    features: Mapped[dict[str, Any]] = mapped_column(JSONB)  # why it matched
+    status: Mapped[str] = mapped_column(str_enum("match_status", *MATCH_STATUSES))
+    decided_by: Mapped[str | None] = mapped_column(String(320))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    note: Mapped[str | None] = mapped_column(Text)
+
+    extraction: Mapped[DocumentExtraction] = relationship()
+    supplier: Mapped[Supplier | None] = relationship()
+    product: Mapped[Product | None] = relationship()
+
+
+class OriginClaim(IdMixin, Base):
+    """A statement someone made about origin, with exactly one primary source.
+
+    A claim is not a fact: "the invoice says DE" is stored as a claim; whether DE is
+    right is for a person to decide later (review decisions, Stage 5).
+    """
+
+    __tablename__ = "origin_claim"
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspace.id"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("investigation_case.id", ondelete="CASCADE"), index=True
+    )
+    supplier_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("supplier.id"))
+    product_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("product.id"))
+    claim_type: Mapped[str] = mapped_column(str_enum("claim_type", *CLAIM_TYPES))
+    value: Mapped[str] = mapped_column(Text)  # ISO code, or normalised name for manufacturer
+    value_as_printed: Mapped[str | None] = mapped_column(Text)
+    asserted_by: Mapped[str] = mapped_column(Text)  # who made the statement, as written
+    asserted_by_supplier_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("supplier.id"))
+    asserted_on: Mapped[date | None] = mapped_column(Date)
+    source_kind: Mapped[str] = mapped_column(str_enum("claim_source_kind", *CLAIM_SOURCE_KINDS))
+    document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("document.id"))
+    extraction_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("document_extraction.id"))
+    source_record_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_record.id"))
+    status: Mapped[str] = mapped_column(str_enum("claim_status", *CLAIM_STATUSES))
+
+    source_record: Mapped[SourceRecord] = relationship()
+    document: Mapped[Document | None] = relationship()
+    evidence: Mapped[list["EvidenceItem"]] = relationship(
+        back_populates="claim",
+        cascade="all, delete-orphan",
+        foreign_keys="EvidenceItem.claim_id",
+    )
+
+
+class EvidenceItem(IdMixin, Base):
+    """Links a claim to a source that supports, contradicts or gives context to it."""
+
+    __tablename__ = "evidence_item"
+
+    claim_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("origin_claim.id", ondelete="CASCADE"), index=True
+    )
+    source_record_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_record.id"))
+    # The other claim this evidence comes from (for corroboration / contradiction).
+    related_claim_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("origin_claim.id", ondelete="CASCADE")
+    )
+    relation: Mapped[str] = mapped_column(str_enum("evidence_relation", *EVIDENCE_RELATIONS))
+    excerpt: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(String(16))  # "system" | "user"
+
+    claim: Mapped[OriginClaim] = relationship(back_populates="evidence", foreign_keys=[claim_id])
+    source_record: Mapped[SourceRecord] = relationship()
 
 
 class AuditLog(IdMixin, Base):

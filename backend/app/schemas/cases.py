@@ -1,0 +1,130 @@
+"""API shapes for cases, match candidates and origin claims."""
+
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from app.schemas.catalog import ORM, ProductSummary, SupplierSummary
+from app.schemas.documents import DocumentSummary
+
+
+class CaseIn(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    supplier_id: uuid.UUID | None = None
+    product_id: uuid.UUID | None = None
+    check_date: date | None = None
+    jurisdiction: str | None = Field(default=None, max_length=32)
+
+
+class CaseSummary(ORM):
+    id: uuid.UUID
+    title: str
+    status: str
+    check_date: date | None
+    supplier: SupplierSummary | None
+    product: ProductSummary | None
+    document_count: int
+    pending_matches: int
+    claim_count: int
+
+
+class AttachIn(BaseModel):
+    document_id: uuid.UUID
+
+
+class MatchEntity(BaseModel):
+    id: uuid.UUID
+    code: str  # supplier code or SKU
+    label: str  # legal name or product name
+
+
+class MatchOut(BaseModel):
+    id: uuid.UUID
+    extraction_id: uuid.UUID
+    document_id: uuid.UUID
+    document_name: str
+    page_number: int
+    mention_field: str
+    mention_text: str  # exactly as printed
+    entity_type: str
+    entity: MatchEntity
+    method: str
+    score: Decimal
+    features: dict[str, Any]
+    status: str
+    decided_by: str | None
+    decided_at: datetime | None
+    note: str | None
+
+
+class MentionOut(BaseModel):
+    """A field in a document with no usable match or value yet."""
+
+    extraction_id: uuid.UUID
+    document_id: uuid.UUID
+    document_name: str
+    field_name: str
+    raw_value: str
+
+
+class SourceRef(BaseModel):
+    kind: str  # "document_page" | "spreadsheet_row"
+    label: str  # e.g. "case2_invoice.pdf · page 1" or "suppliers.csv · row 3"
+    document_id: uuid.UUID | None
+    page: int | None
+    span_start: int | None
+    span_end: int | None
+    excerpt: str | None
+
+
+class EvidenceOut(BaseModel):
+    relation: str
+    related_claim_id: uuid.UUID | None
+    excerpt: str
+    source: SourceRef
+
+
+class ClaimOut(BaseModel):
+    id: uuid.UUID
+    claim_type: str
+    value: str
+    value_as_printed: str | None
+    asserted_by: str
+    asserted_by_supplier_id: uuid.UUID | None
+    asserted_on: date | None
+    source_kind: str
+    status: str
+    source: SourceRef
+    evidence: list[EvidenceOut]
+
+
+class CaseDetail(BaseModel):
+    id: uuid.UUID
+    title: str
+    status: str
+    check_date: date | None
+    jurisdiction: str | None
+    supplier: SupplierSummary | None
+    product: ProductSummary | None
+    documents: list[DocumentSummary]
+    matches: list[MatchOut]
+    unmatched: list[MentionOut]
+    needs_review: list[MentionOut]
+    claims: list[ClaimOut]
+    analyzed_at: datetime | None
+
+
+class AnalyzeOut(BaseModel):
+    new_candidates: int
+    claims: int
+    evidence: int
+    contradictions: int
+    case: CaseDetail
+
+
+class MatchDecisionIn(BaseModel):
+    decision: Literal["confirm", "reject"]
+    note: str | None = Field(default=None, max_length=1000)

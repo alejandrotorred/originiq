@@ -145,6 +145,7 @@ export type DocumentSummary = {
   field_count: number;
   pending_count: number;
   low_confidence_count: number;
+  case_id: string | null;
 };
 
 export type Extraction = {
@@ -208,4 +209,182 @@ export function reviewExtraction(
 
 export function documentFileUrl(workspaceId: string, documentId: string): string {
   return `${API_BASE_URL}/workspaces/${workspaceId}/documents/${documentId}/file`;
+}
+
+// ---------------------------------------------------------------- suppliers + products (for pickers)
+
+export type SupplierSummary = {
+  id: string;
+  supplier_code: string;
+  legal_name: string;
+  hq_country: string | null;
+  role: string;
+};
+
+export type ProductSummary = { id: string; sku: string; name: string; hs_code_declared: string | null };
+
+type Page<T> = { items: T[]; total: number; limit: number; offset: number };
+
+export function listSuppliers(workspaceId: string): Promise<Page<SupplierSummary>> {
+  return request(`/workspaces/${workspaceId}/suppliers?limit=200`);
+}
+
+export function listProducts(workspaceId: string): Promise<Page<ProductSummary>> {
+  return request(`/workspaces/${workspaceId}/products?limit=200`);
+}
+
+// ---------------------------------------------------------------- cases, matches, claims
+
+export type CaseSummary = {
+  id: string;
+  title: string;
+  status: string;
+  check_date: string | null;
+  supplier: SupplierSummary | null;
+  product: ProductSummary | null;
+  document_count: number;
+  pending_matches: number;
+  claim_count: number;
+};
+
+export type MatchStatus = "pending" | "confirmed" | "rejected";
+
+export type Match = {
+  id: string;
+  extraction_id: string;
+  document_id: string;
+  document_name: string;
+  page_number: number;
+  mention_field: string;
+  mention_text: string;
+  entity_type: "supplier" | "product";
+  entity: { id: string; code: string; label: string };
+  method: "exact_id" | "normalized_name" | "similarity";
+  score: string; // decimal as a string, e.g. "0.950"
+  features: Record<string, unknown>;
+  status: MatchStatus;
+  decided_by: string | null;
+  decided_at: string | null;
+  note: string | null;
+};
+
+export type Mention = {
+  extraction_id: string;
+  document_id: string;
+  document_name: string;
+  field_name: string;
+  raw_value: string;
+};
+
+export type SourceRef = {
+  kind: "document_page" | "spreadsheet_row";
+  label: string;
+  document_id: string | null;
+  page: number | null;
+  span_start: number | null;
+  span_end: number | null;
+  excerpt: string | null;
+};
+
+export type Evidence = {
+  relation: "supports" | "contradicts";
+  related_claim_id: string | null;
+  excerpt: string;
+  source: SourceRef;
+};
+
+export type ClaimType =
+  | "hq_country"
+  | "operating_country"
+  | "ship_from_country"
+  | "manufacturing_country"
+  | "declared_origin"
+  | "manufacturer";
+
+export type Claim = {
+  id: string;
+  claim_type: ClaimType;
+  value: string;
+  value_as_printed: string | null;
+  asserted_by: string;
+  asserted_by_supplier_id: string | null;
+  asserted_on: string | null;
+  source_kind: "document" | "master_data";
+  status: string;
+  source: SourceRef;
+  evidence: Evidence[];
+};
+
+export type CaseDetail = {
+  id: string;
+  title: string;
+  status: string;
+  check_date: string | null;
+  jurisdiction: string | null;
+  supplier: SupplierSummary | null;
+  product: ProductSummary | null;
+  documents: DocumentSummary[];
+  matches: Match[];
+  unmatched: Mention[];
+  needs_review: Mention[];
+  claims: Claim[];
+  analyzed_at: string | null;
+};
+
+export type AnalyzeResult = {
+  new_candidates: number;
+  claims: number;
+  evidence: number;
+  contradictions: number;
+  case: CaseDetail;
+};
+
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+export function listCases(workspaceId: string): Promise<CaseSummary[]> {
+  return request(`/workspaces/${workspaceId}/cases`);
+}
+
+export function createCase(
+  workspaceId: string,
+  body: { title: string; supplier_id?: string; product_id?: string },
+): Promise<CaseDetail> {
+  return request(`/workspaces/${workspaceId}/cases`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(body),
+  });
+}
+
+export function getCase(workspaceId: string, caseId: string): Promise<CaseDetail> {
+  return request(`/workspaces/${workspaceId}/cases/${caseId}`);
+}
+
+export function attachDocument(workspaceId: string, caseId: string, documentId: string): Promise<CaseDetail> {
+  return request(`/workspaces/${workspaceId}/cases/${caseId}/documents`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ document_id: documentId }),
+  });
+}
+
+export function detachDocument(workspaceId: string, caseId: string, documentId: string): Promise<CaseDetail> {
+  return request(`/workspaces/${workspaceId}/cases/${caseId}/documents/${documentId}`, { method: "DELETE" });
+}
+
+export function analyzeCase(workspaceId: string, caseId: string): Promise<AnalyzeResult> {
+  return request(`/workspaces/${workspaceId}/cases/${caseId}/analyze`, { method: "POST" });
+}
+
+export function decideMatch(
+  workspaceId: string,
+  candidateId: string,
+  decision: "confirm" | "reject",
+  note?: string,
+): Promise<Match> {
+  return request(`/workspaces/${workspaceId}/match-candidates/${candidateId}/decision`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ decision, note }),
+  });
 }

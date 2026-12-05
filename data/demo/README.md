@@ -62,4 +62,4 @@ Eight synthetic PDFs, one fact per `Label: value` line. `expected_fields.json` l
 | 3 conflict | `case3_declaration.pdf` | declaration | origin **"P.R. China"** (not understood, 0.40 → reviewer corrects to CN); part **TV-PS4810-B** ≠ TV-PS4810 |
 | 3 conflict | `case3_bom.pdf` | BOM, 2 pages | lines 3 and 5 have **no origin**, line 6 has **no quantity** |
 
-Flags for these (R002–R008) are raised in Stage 5; Stage 3 only extracts and reviews the fields.
+`uv run python -m app.cli load-demo` (from `backend/`) uploads these PDFs and attaches them to three cases: Case 1 → S-001 / PRD-1001, Case 2 → S-002 / PRD-2002, Case 3 → S-004 / PRD-3001. Analysing a case (Stage 4) matches names and part numbers and lists every origin statement with its source. Flags for these (R002–R008) are raised in Stage 5.

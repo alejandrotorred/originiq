@@ -40,7 +40,7 @@ def test_upload_stores_file_by_hash_and_extracts_fields(
         "detected",
         "extracted",
     )
-    assert body["page_count"] == 1 and body["field_count"] == 8
+    assert body["page_count"] == 1 and body["field_count"] == 9
     assert (upload_dir / str(workspace.id) / f"{sha}.pdf").read_bytes() == data
 
     origin = field(body, "declared_origin")
@@ -54,7 +54,7 @@ def test_upload_stores_file_by_hash_and_extracts_fields(
 
     audit = db_session.scalar(select(AuditLog).where(AuditLog.entity_id == uuid.UUID(body["id"])))
     assert audit.action == "document.upload"
-    assert audit.after["fields"] == 8
+    assert audit.after["fields"] == 9
 
 
 def test_same_file_twice_returns_the_existing_document(client, workspace, upload_dir, golden_pdf):
