@@ -42,6 +42,6 @@
 
 ## 2026-12-05 — Stage 3 hardening (security review)
 - Extraction patterns no longer backtrack on long lines (ReDoS); spaces are trimmed in Python. Regression test: a 50,000-character line takes well under a second.
-- Decompression-bomb check: compressed streams are unpacked in 64 KB pieces before parsing; over 200 MB unpacked, the PDF is refused. Characters are counted per page before building text.
+- `pdf_guard.py`: limits enforced inside pdfminer — capped zlib unpacking (50 MB per document, all streams and filter chains), LZW/RunLength/CCITT refused, at most 2.5 million drawn characters and 2,000 embedded-object uses. (Replaced a first version that pre-scanned the file with a regex, which a second review showed could be bypassed.)
 - PDF and spreadsheet parsing run in a worker thread so an upload cannot block the server.
-- 5 new tests (164 backend tests in total).
+- 11 new tests, including bombs after a bare carriage return and behind a filter chain.

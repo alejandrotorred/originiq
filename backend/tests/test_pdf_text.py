@@ -4,7 +4,7 @@ import zlib
 
 import pytest
 
-from app.services import pdf_text
+from app.services import pdf_guard, pdf_text
 from app.services.pdf_text import PdfError, read_pdf_text
 from tests.pdf_factory import make_pdf
 
@@ -57,21 +57,75 @@ def test_rejects_too_much_text_on_a_page(monkeypatch):
         read_pdf_text(make_pdf([["more than five"]]))
 
 
-def test_rejects_decompression_bomb(monkeypatch):
-    # 2 MB of zeros compresses to ~2 KB; the real limit is 200 MB, lowered here.
-    monkeypatch.setattr(pdf_text, "MAX_UNPACKED_BYTES", 1024 * 1024)
-    bomb = zlib.compress(b"\0" * 2 * 1024 * 1024)
-    data = b"%PDF-1.4\n1 0 obj <</Filter /FlateDecode>> stream\n" + bomb + b"\nendstream\n"
+# ---------------------------------------------------------------- bombs (pdf_guard)
+
+
+def raw_pdf(content: bytes, filters: str, eol: bytes = b"\n", resources: bytes = b"") -> bytes:
+    """A minimal hand-made one-page PDF whose page content is `content` (already encoded)."""
+    return (
+        b"%PDF-1.4\n"
+        b"1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj\n"
+        b"2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj\n"
+        b"3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R"
+        + resources
+        + b">> endobj\n"
+        + b"4 0 obj <</Length %d/Filter%s>> stream" % (len(content), filters.encode())
+        + eol
+        + content
+        + b"\nendstream endobj\ntrailer <</Root 1 0 R>>\n%%EOF\n"
+    )
+
+
+@pytest.fixture
+def small_unpack_limit(monkeypatch):
+    monkeypatch.setattr(pdf_guard, "MAX_UNPACKED_BYTES", 1024 * 1024)
+
+
+ZEROS_2MB = zlib.compress(b" " * 2 * 1024 * 1024)  # ~2 KB packed, 2 MB unpacked
+
+
+def test_rejects_decompression_bomb(small_unpack_limit):
     with pytest.raises(PdfError, match="too large when unpacked"):
-        read_pdf_text(data)
+        read_pdf_text(raw_pdf(ZEROS_2MB, "/FlateDecode"))
 
 
-def test_bomb_split_over_many_streams_is_also_counted(monkeypatch):
-    monkeypatch.setattr(pdf_text, "MAX_UNPACKED_BYTES", 1024 * 1024)
-    part = b"stream\n" + zlib.compress(b"\0" * 300 * 1024) + b"\nendstream\n"
+def test_bomb_after_a_bare_carriage_return_is_still_caught(small_unpack_limit):
+    # A pre-scan that guesses stream starts would miss "stream\r"; the guard does not guess.
     with pytest.raises(PdfError, match="too large when unpacked"):
-        read_pdf_text(b"%PDF-1.4\n" + part * 4)
+        read_pdf_text(raw_pdf(ZEROS_2MB, "/FlateDecode", eol=b"\r"))
 
 
-def test_normal_pdf_passes_the_unpacked_size_check():
-    pdf_text.check_unpacked_size(make_pdf([["hello"]] * 3))
+def test_bomb_hidden_behind_a_filter_chain_is_still_caught(small_unpack_limit):
+    hexed = ZEROS_2MB.hex().encode() + b">"
+    with pytest.raises(PdfError, match="too large when unpacked"):
+        read_pdf_text(raw_pdf(hexed, "[/ASCIIHexDecode/FlateDecode]"))
+
+
+def test_lzw_filter_is_refused():
+    with pytest.raises(PdfError, match="LZW"):
+        read_pdf_text(raw_pdf(b"\x80\x0b\x60\x50\x22\x0c\x0c\x85\x01", "/LZWDecode"))
+
+
+def test_repeated_embedded_objects_are_capped(monkeypatch):
+    monkeypatch.setattr(pdf_guard, "MAX_XOBJECTS", 10)
+    form = (
+        b"5 0 obj <</Type/XObject/Subtype/Form/BBox[0 0 10 10]/Length 0>> stream\n"
+        b"\nendstream endobj\n"
+    )
+    content = b"/X0 Do " * 50
+    pdf = raw_pdf(content, "[]", resources=b"/Resources<</XObject<</X0 5 0 R>>>>")
+    pdf = pdf.replace(b"trailer", form + b"trailer")
+    with pytest.raises(PdfError, match="embedded objects"):
+        read_pdf_text(pdf)
+
+
+def test_drawn_characters_are_capped(monkeypatch):
+    monkeypatch.setattr(pdf_guard, "MAX_CHARS", 10)
+    with pytest.raises(PdfError, match="too much text"):
+        read_pdf_text(make_pdf([["more than ten characters"]]))
+
+
+def test_limits_are_per_document():
+    # Reading several documents in a row must not use up one shared budget.
+    for _ in range(3):
+        assert read_pdf_text(make_pdf([["hello"]])).pages == ["hello"]
