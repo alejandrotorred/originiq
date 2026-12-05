@@ -118,3 +118,94 @@ export function submitMapping(
 export function commitImport(workspaceId: string, importId: string): Promise<CommitResult> {
   return request(`/workspaces/${workspaceId}/imports/${importId}/commit`, { method: "POST" });
 }
+
+// ---------------------------------------------------------------- documents
+
+export type DocType =
+  | "invoice"
+  | "origin_declaration"
+  | "origin_certificate"
+  | "tech_sheet"
+  | "bom"
+  | "packing_list"
+  | "other";
+
+export type ReviewStatus = "pending" | "confirmed" | "corrected" | "rejected";
+
+export type DocumentSummary = {
+  id: string;
+  file_name: string;
+  doc_type: DocType;
+  doc_type_source: "detected" | "user";
+  status: "extracted" | "no_text";
+  page_count: number;
+  size_bytes: number;
+  sha256: string;
+  created_at: string;
+  field_count: number;
+  pending_count: number;
+  low_confidence_count: number;
+};
+
+export type Extraction = {
+  id: string;
+  field_name: string;
+  raw_value: string;
+  normalized_value: string | null;
+  corrected_value: string | null;
+  value: string | null;
+  details: Record<string, unknown> | null;
+  page_number: number;
+  span_start: number;
+  span_end: number;
+  method: "rule" | "llm" | "manual";
+  extractor: string;
+  confidence: string; // decimal sent as a string, e.g. "0.95"
+  confidence_reason: string;
+  low_confidence: boolean;
+  review_status: ReviewStatus;
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+};
+
+export type DocumentDetail = DocumentSummary & {
+  extractor_version: string;
+  uploaded_by: string;
+  pages: { page_number: number; text: string }[];
+  extractions: Extraction[];
+};
+
+export type ReviewAction = "confirm" | "correct" | "reject";
+
+export function listDocuments(workspaceId: string): Promise<DocumentSummary[]> {
+  return request(`/workspaces/${workspaceId}/documents`);
+}
+
+export function getDocument(workspaceId: string, documentId: string): Promise<DocumentDetail> {
+  return request(`/workspaces/${workspaceId}/documents/${documentId}`);
+}
+
+export function uploadDocument(workspaceId: string, file: File, docType?: DocType): Promise<DocumentDetail> {
+  const form = new FormData();
+  form.append("file", file);
+  if (docType) form.append("doc_type", docType);
+  return request(`/workspaces/${workspaceId}/documents`, { method: "POST", body: form });
+}
+
+export function reviewExtraction(
+  workspaceId: string,
+  extractionId: string,
+  action: ReviewAction,
+  value?: string,
+): Promise<Extraction> {
+  return request(`/workspaces/${workspaceId}/extractions/${extractionId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, value }),
+  });
+}
+
+export function documentFileUrl(workspaceId: string, documentId: string): string {
+  return `${API_BASE_URL}/workspaces/${workspaceId}/documents/${documentId}/file`;
+}

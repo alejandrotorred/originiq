@@ -7,6 +7,7 @@ Regenerate with:
 
 ```powershell
 uv run --directory backend python ../data/generators/make_seed_files.py
+uv run --directory backend python ../data/generators/make_demo_pdfs.py
 ```
 
 ## Files
@@ -40,8 +41,25 @@ Import suppliers first, so products can link to them.
 - Row 26: relationship `supplies` is not allowed → **error**.
 - Sheet `Notes` is ignored (only the first sheet is read unless another is chosen).
 
-## Golden-case suppliers (used from Stage 3)
+## Golden-case suppliers
 
 - `S-001` Quorvane Components GmbH (DE) — clean case.
 - `S-002` Tessaline Trading Ltd (IE trader, ships from NL) + `S-003` Velmora Precision (VN) — trader confusion.
 - `S-004` Tecvoro Electronics (Jinhua) (CN) — conflicting paperwork.
+
+## Documents (`documents/`, Stage 3)
+
+Eight synthetic PDFs, one fact per `Label: value` line. `expected_fields.json` lists every field the extractor must find (page, raw text, normalised value, confidence); a test compares against it.
+
+| Case | File | Type | What to notice |
+|---|---|---|---|
+| 1 clean | `case1_invoice.pdf` | invoice | origin DE, ships from Kassel DE |
+| 1 clean | `case1_declaration.pdf` | declaration | manufacturer Quorvane, origin DE, valid to 2027-06-30 |
+| 2 trader | `case2_invoice.pdf` | invoice | seller Tessaline (IE), ships from Rotterdam NL, **no origin printed** |
+| 2 trader | `case2_certificate.pdf` | certificate | manufacturer **Velmora** (VN), origin VN |
+| 2 trader | `case2_declaration.pdf` | declaration | manufacturer named as **Tessaline**; **expired** 2025; slash dates are **ambiguous** (confidence 0.70) |
+| 3 conflict | `case3_invoice.pdf` | invoice | origin **Germany** |
+| 3 conflict | `case3_declaration.pdf` | declaration | origin **"P.R. China"** (not understood, 0.40 → reviewer corrects to CN); part **TV-PS4810-B** ≠ TV-PS4810 |
+| 3 conflict | `case3_bom.pdf` | BOM, 2 pages | lines 3 and 5 have **no origin**, line 6 has **no quantity** |
+
+Flags for these (R002–R008) are raised in Stage 5; Stage 3 only extracts and reviews the fields.

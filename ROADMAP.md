@@ -7,7 +7,7 @@ Sized for the owner's time: about **2 free days per week + short mornings**. Est
 | **0** Discovery | Research + planning pack | Owner approves docs in `docs/` | done ✅ |
 | **1** Foundation ✅ | Repo, README, licence, `.gitignore`, `.env.example`, uv backend skeleton with `/health`, Next.js skeleton, Pytest + CI on GitHub Actions, native Postgres connected | `uv run pytest` passes in CI; health page shows DB OK | 2 |
 | **2** Data foundation ✅ | Schema + Alembic migrations; CSV/XLSX import with mapping, validation, preview; synthetic suppliers/products seed | Import seed files through API; row errors reported with sheet/row | 3–4 |
-| **3** Documents | Synthetic PDF generator; upload with checks; page-level text; deterministic field extraction with page/span/confidence; extraction review screen | Golden PDFs extract expected fields; reviewer can correct one | 3–4 |
+| **3** Documents ✅ | Synthetic PDF generator; upload with checks; page-level text; deterministic field extraction with page/span/confidence; extraction review screen | Golden PDFs extract expected fields; reviewer can correct one | 3–4 |
 | **4** Claims & matching | Normalisation, match candidates + confirm UI; claims + evidence builder | Case 2 shows separate HQ / ship-from / manufacturing / declared values with sources | 3 |
 | **5** Rules & dashboard | R001–R009 with unit tests; dimensions; case dashboard; flag detail with evidence trace; review decisions; audit log | Golden test: each seeded case yields exactly its expected flags (AC5, AC6) | 3–4 |
 | **6** LLM (optional) | `llm_client` + NoLLM fallback; one adapter; schema + citation checks; hallucination tests | AC7 passes with LLM off and on | 2–3 |

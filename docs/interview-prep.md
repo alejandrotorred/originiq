@@ -2,7 +2,7 @@
 
 **Rule:** answers describe only what is implemented and measured. Until then, each answer is marked **[PLANNED]** and must be rewritten from real code and results. Never claim a feature, metric or deployment that does not exist.
 
-Status on 2026-12-05: Stages 1–2 implemented (health API, schema, spreadsheet import with provenance, supplier/product search). Answers below marked **[DONE]** are backed by code and tests.
+Status on 2026-12-05: Stages 1–3 implemented (health API, schema, spreadsheet import with provenance, supplier/product search, PDF upload with page text, field extraction and review). Answers below marked **[DONE]** are backed by code and tests.
 
 ---
 
@@ -15,8 +15,14 @@ A chatbot gives an answer without showing where it came from. Compliance needs e
 **How do you distinguish declared origin from verified origin?** [PLANNED]
 Different fields. Six country concepts are stored separately. A declared origin is a claim with who said it and where. Established origin only exists as a human reviewer decision with jurisdiction, framework and date. The system cannot set it.
 
-**How do you preserve provenance?** [DONE for spreadsheets; documents PLANNED]
-Every imported supplier, product, alias, identifier and address points to a `source_record` that stores the file name, sheet, row number and the raw row exactly as read; the import batch stores the file's SHA-256. Values are kept as given next to a normalised copy. Test: `tests/test_imports_api.py::test_full_demo_import_reports_row_errors_and_keeps_provenance` checks that supplier S-002 points to `suppliers.csv`, row 3, and that the raw value "Ireland" is kept while the stored code is IE. *(Documents: page + character span, from Stage 3.)*
+**How do you preserve provenance?** [DONE]
+Every imported supplier, product, alias, identifier and address points to a `source_record` that stores the file name, sheet, row number and the raw row exactly as read; the import batch stores the file's SHA-256. Values are kept as given next to a normalised copy. Test: `tests/test_imports_api.py::test_full_demo_import_reports_row_errors_and_keeps_provenance` checks that supplier S-002 points to `suppliers.csv`, row 3, and that the raw value "Ireland" is kept while the stored code is IE. For PDFs, every extracted field stores the page number and the character span into that page's stored text, so `page.text[start:end]` is exactly the text it came from; `tests/test_doc_extract.py::test_every_span_points_at_the_exact_raw_text` checks this for all 57 fields in the 8 demo PDFs. The review screen highlights that span.
+
+**How does the document reading work, and how sure is it?** [DONE]
+pdfplumber reads the text of each page. Regex patterns look for known `Label: value` lines (and BOM lines) on the synthetic layouts. Each value gets a fixed, explained confidence: 0.95 understood, 0.90 one assumption, 0.70 ambiguous (a date like 10/05/2024), 0.40 not understood ("P.R. China"). Anything under 0.80 is marked for review. A reviewer can confirm, correct or reject; the machine's reading is never overwritten, corrections are validated (a country must become an ISO code) and every decision is in the audit log. Honest limit: this only works for layouts like my synthetic ones (D-019).
+
+**How do you handle untrusted uploads?** [DONE]
+The file must start with the PDF signature, size/page/text limits apply, encrypted PDFs are refused, and the file is saved under its SHA-256 hash, never under the uploaded name, so a name like `../../evil.pdf` cannot escape the folder (tested). Downloads are sent as attachments with `nosniff`. Page text is shown as plain text and only matched against patterns, never followed (D-018).
 
 **How does your import handle messy spreadsheets?** [DONE]
 Three steps: upload (parse + suggest a column mapping from header names and synonyms), validate (every row checked; errors block the row, warnings do not; each issue has sheet, row, column and value), commit (valid rows only, one transaction, audit-log entry). The demo files contain planted problems (listed in `data/demo/README.md`) — country names instead of codes, a duplicate code, a missing name, an invalid HS code, a wrong GTIN check digit, an unknown supplier — and tests assert each one is reported on the right row. I read every cell as text instead of using Pandas, so codes never lose leading zeros (D-013).
@@ -33,8 +39,8 @@ Evidence passed with ids; output must be JSON matching a schema; every cited id 
 **What runs without an LLM?** [PLANNED]
 Everything except the optional AI narrative and optional AI field extraction.
 
-**How do you evaluate extraction and discrepancy detection?** [PLANNED]
-Three synthetic golden cases with known fields and expected flags; tests assert exact matches. Stage 7 benchmark compares manual vs assisted. *(Numbers go here only after measuring. Synthetic results do not prove real-world accuracy.)*
+**How do you evaluate extraction and discrepancy detection?** [Extraction DONE; flags PLANNED]
+Three synthetic golden cases. For extraction, `data/demo/documents/expected_fields.json` lists all 57 expected fields (page, raw text, normalised value, confidence) and a test asserts an exact match for all 8 PDFs. Flags come in Stage 5. Stage 7 benchmark compares manual vs assisted. *(Numbers go here only after measuring. Synthetic results do not prove real-world accuracy.)*
 
 **Biggest data-quality risks?** [PLANNED]
 Name spelling variants, missing identifiers, intermediaries mistaken for manufacturers, stale declarations, and confusing HQ country with origin.

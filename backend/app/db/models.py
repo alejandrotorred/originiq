@@ -1,4 +1,4 @@
-"""Stage 2 tables: workspace, users, suppliers, products, imports, provenance, audit.
+"""Tables: workspace, users, suppliers, products, imports, provenance, documents, audit.
 
 Design rules (see docs/05-data-model.md):
 - Every top-level table carries workspace_id, so every query can be scoped.
@@ -8,6 +8,7 @@ Design rules (see docs/05-data-model.md):
 
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -16,6 +17,8 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -33,6 +36,18 @@ IMPORT_KINDS = ("suppliers", "products")
 IMPORT_STATUSES = ("uploaded", "validated", "committed")
 SOURCE_KINDS = ("spreadsheet_row", "document_page", "manual_entry")
 CASE_STATUSES = ("open", "in_review", "needs_info", "closed")
+DOC_TYPES = (
+    "invoice",
+    "origin_declaration",
+    "origin_certificate",
+    "tech_sheet",
+    "bom",
+    "packing_list",
+    "other",
+)
+DOC_STATUSES = ("extracted", "no_text")  # no_text: likely a scan; OCR is future work
+EXTRACTION_METHODS = ("rule", "llm", "manual")
+REVIEW_STATUSES = ("pending", "confirmed", "corrected", "rejected")
 
 
 class Workspace(IdMixin, Base):
@@ -241,6 +256,92 @@ class CaseEvent(IdMixin, Base):
     )
     type: Mapped[str] = mapped_column(String(64))
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+
+
+# ---------------------------------------------------------------- documents
+
+
+class Document(IdMixin, Base):
+    """One uploaded PDF. The file is stored on disk under its SHA-256 hash."""
+
+    __tablename__ = "document"
+    __table_args__ = (UniqueConstraint("workspace_id", "sha256"),)
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspace.id"), index=True)
+    # Cases get their own screens in Stage 4/5; until then a document may have no case.
+    case_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("investigation_case.id"), index=True
+    )
+    file_name: Mapped[str] = mapped_column(String(255))  # as uploaded; shown only, never a path
+    doc_type: Mapped[str] = mapped_column(str_enum("doc_type", *DOC_TYPES))
+    doc_type_source: Mapped[str] = mapped_column(String(16))  # "detected" | "user"
+    status: Mapped[str] = mapped_column(str_enum("doc_status", *DOC_STATUSES))
+    sha256: Mapped[str] = mapped_column(CHAR(64))
+    mime: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    page_count: Mapped[int] = mapped_column(Integer)
+    storage_path: Mapped[str] = mapped_column(String(255))  # relative to settings.upload_dir
+    extractor_version: Mapped[str] = mapped_column(String(32))
+    uploaded_by: Mapped[str] = mapped_column(String(320))
+
+    pages: Mapped[list["DocumentPage"]] = relationship(
+        back_populates="document",
+        cascade="all, delete-orphan",
+        order_by="DocumentPage.page_number",
+    )
+    extractions: Mapped[list["DocumentExtraction"]] = relationship(
+        back_populates="document",
+        cascade="all, delete-orphan",
+        order_by=lambda: [DocumentExtraction.page_number, DocumentExtraction.span_start],
+    )
+
+
+class DocumentPage(IdMixin, Base):
+    """Text of one page. Treated as untrusted data: shown as text, never run or obeyed."""
+
+    __tablename__ = "document_page"
+    __table_args__ = (UniqueConstraint("document_id", "page_number"),)
+
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document.id", ondelete="CASCADE"), index=True
+    )
+    page_number: Mapped[int] = mapped_column(Integer)  # 1-based
+    text: Mapped[str] = mapped_column(Text)
+
+    document: Mapped[Document] = relationship(back_populates="pages")
+
+
+class DocumentExtraction(IdMixin, Base):
+    """One field found in a document, with exactly where it was found.
+
+    span_start/span_end are character offsets into document_page.text for that page,
+    so page.text[span_start:span_end] is the exact text the value came from.
+    The machine's value is never overwritten: a reviewer's fix goes in corrected_value.
+    """
+
+    __tablename__ = "document_extraction"
+
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("document.id", ondelete="CASCADE"), index=True
+    )
+    field_name: Mapped[str] = mapped_column(String(64))  # e.g. declared_origin, part_number
+    raw_value: Mapped[str] = mapped_column(Text)  # exactly as printed
+    normalized_value: Mapped[str | None] = mapped_column(Text)  # None if it could not be read
+    details: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # structured parts (BOM line)
+    page_number: Mapped[int] = mapped_column(Integer)
+    span_start: Mapped[int] = mapped_column(Integer)
+    span_end: Mapped[int] = mapped_column(Integer)
+    method: Mapped[str] = mapped_column(str_enum("extraction_method", *EXTRACTION_METHODS))
+    extractor: Mapped[str] = mapped_column(String(64))  # which pattern found it
+    confidence: Mapped[Decimal] = mapped_column(Numeric(3, 2))
+    confidence_reason: Mapped[str] = mapped_column(Text)
+    review_status: Mapped[str] = mapped_column(str_enum("review_status", *REVIEW_STATUSES))
+    corrected_value: Mapped[str | None] = mapped_column(Text)
+    review_note: Mapped[str | None] = mapped_column(Text)
+    reviewed_by: Mapped[str | None] = mapped_column(String(320))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    document: Mapped[Document] = relationship(back_populates="extractions")
 
 
 class AuditLog(IdMixin, Base):

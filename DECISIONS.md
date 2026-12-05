@@ -29,11 +29,12 @@ Each entry: decision, why, alternatives, how to explain it in an interview. Stat
 **Alternatives:** a rules-engine library or a DSL — more flexible, more to learn, harder to explain.
 **Interview:** "Every flag stores rule id and version, so I can say exactly which logic produced it."
 
-### D-006 — PDF library and licence · **Needs owner decision**
+### D-006 — PDF library and licence · **Approved 2026-12-05: Option B**
 **Option A — PyMuPDF (AGPL-3.0):** best text + position data. If OriginIQ is a public open-source repo (AGPL-compatible licence), this is fine. If the owner may ever want closed-source/commercial use, it needs a paid licence.
 **Option B — pdfplumber (MIT) / pypdf (BSD):** permissive, good enough for generated synthetic PDFs, character positions available in pdfplumber.
 **Recommendation:** Option B (pdfplumber) to keep licensing simple, behind a small `pdf_text` interface so switching is one file. Project licence: MIT.
 **Interview:** "I checked licences before choosing dependencies. AGPL has network-use obligations; I avoided it to keep the project's licence simple."
+**Outcome:** pdfplumber 0.11 (MIT; pulls in pdfminer.six MIT, pypdfium2 Apache-2.0/BSD, Pillow MIT-CMU, cryptography Apache-2.0/BSD) is the only PDF reader, used in one file: `backend/app/services/pdf_text.py`. reportlab (BSD) is a **dev-only** dependency, used by the demo PDF generator and tests, never by the running app.
 
 ### D-007 — Entity resolution: normalise → deterministic → similarity → human · Proposed
 **Why:** Wrong merges are worse than missed merges in compliance. Only exact identifier matches are automatic; everything else goes to a review queue with the reasons shown.
@@ -75,3 +76,21 @@ Code lives in `C:\Users\Admin\Desktop\AI\Projects\OriginIQ`, separate repo from 
 ### D-016 — Values kept as given plus a normalised copy · Approved 2026-12-05
 **Why:** e.g. `legal_name` "Quorvane Components GmbH" + `normalized_name` "quorvane components"; the raw spreadsheet row is also stored on `source_record.raw`. Search and later matching use the normalised value; screens and reports show the original.
 **Limits:** country names are converted only from a short list of common names; anything else must be an ISO code. Legal-suffix stripping can over-match short words (e.g. "AS"); matching in Stage 4 will treat name matches as candidates, never as automatic merges (D-007).
+
+### D-017 — Documents belong to a workspace now, a case later · Approved 2026-12-05
+**Why:** Cases get their own screens in Stage 4/5. So `document.case_id` exists but may be empty, and routes are `/workspaces/{ws}/documents` (following D-014) instead of `/cases/{case}/documents` from the Stage 0 API table.
+**Alternative:** build case CRUD first — more work before any document can be tried.
+
+### D-018 — Uploaded PDFs: checked, stored by hash, read once · Approved 2026-12-05
+**Why:** The file must start with `%PDF-` (the name is not trusted), be ≤ 10 MB, ≤ 50 pages, ≤ 50,000 characters a page, and not password-protected. It is saved as `data/uploads/<workspace id>/<sha256>.pdf` (git-ignored), so the uploaded file name can never become a path, and the same file uploaded twice returns the existing document instead of a copy. Text and fields are extracted once, at upload, inside the request (D-011: no job queue).
+**Limits:** no timeout on parsing (the size and page limits bound the work); a PDF with no text (a scan) is stored with status `no_text` — OCR is Stage 9. The file is written after the database commit; if that write failed, the record would exist without its file and the download would return 404.
+**Interview:** "The hash is both the de-duplication key and the file name, so a path-traversal file name has nothing to attack."
+
+### D-019 — Deterministic field extraction with an explainable confidence · Approved 2026-12-05
+**Why:** The synthetic PDFs (D-009) print each fact as `Label: value`, and BOM lines as `Line N | … | Part X | Qty Y | Origin Z`. Regex patterns find them on each page and record page number + character span into that page's text, so `page.text[start:end]` is exactly the source text. Confidence is a fixed score with a reason, not a probability: 0.95 understood; 0.90 one assumption (country taken from "Rotterdam, Netherlands"); 0.70 ambiguous (date 10/05/2024); 0.40 label found but value not understood ("P.R. China"). Below 0.80 the screen marks the field "needs attention". The extractor version (`doc-rules-1`) is stored on each document.
+**Alternatives:** (a) layout/position-based extraction — needed for real documents, more work; (b) an LLM — optional in Stage 6, always reviewed.
+**Limits:** works only for layouts like the demo ones; real supplier documents will need more patterns or Stage 6.
+
+### D-020 — A review never overwrites the machine's value · Approved 2026-12-05
+**Why:** Confirm / correct / reject is stored on the extraction row (`review_status`, `corrected_value`, `reviewed_by`, `reviewed_at`, note), next to the raw and normalised values the machine produced. Every review writes an `audit_log` entry with before/after. A corrected country must be a known country (stored as ISO code), a corrected date must be unambiguous. A value the system did not understand cannot be confirmed, only corrected. Later stages use `value` = the correction if any, else the machine value.
+**Alternative:** the generic `review_decision` table from the data model — added in Stage 5, when flags and claims also need reviews.

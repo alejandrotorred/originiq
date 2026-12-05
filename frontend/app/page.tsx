@@ -12,6 +12,8 @@ export default function Home() {
       <HealthCard />
       <p className="cta">
         <Link href="/imports">{t.goToImport}</Link>
+        <br />
+        <Link href="/documents">{t.goToDocuments}</Link>
       </p>
       <p className="note">{t.stageNote}</p>
     </main>

@@ -8,10 +8,9 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
-from sqlalchemy.orm import Session
 
-from app.db.models import ImportBatch, Workspace
-from app.db.session import get_session
+from app.api.deps import ActorDep, SessionDep, WorkspaceDep
+from app.db.models import ImportBatch
 from app.schemas.catalog import (
     CommitOut,
     FieldSpecOut,
@@ -31,24 +30,8 @@ from app.services.import_rules import FIELDS_BY_KIND
 from app.services.spreadsheet import MAX_FILE_BYTES, SpreadsheetError
 
 router = APIRouter()
-SessionDep = Annotated[Session, Depends(get_session)]
 Limit = Annotated[int, Query(ge=1, le=200)]
 Offset = Annotated[int, Query(ge=0)]
-
-
-def current_actor() -> str:
-    """No login until Stage 8: every action is recorded as the demo analyst."""
-    return workspaces.DEMO_USER_EMAIL
-
-
-def get_ws(workspace_id: uuid.UUID, session: SessionDep) -> Workspace:
-    workspace = workspaces.get_workspace(session, workspace_id)
-    if workspace is None:
-        raise HTTPException(status_code=404, detail="Workspace not found")
-    return workspace
-
-
-WorkspaceDep = Annotated[Workspace, Depends(get_ws)]
 
 
 # ---------------------------------------------------------------- workspaces
@@ -138,7 +121,7 @@ def submit_mapping(batch: BatchDep, body: MappingIn, session: SessionDep):
     response_model=CommitOut,
     tags=["imports"],
 )
-def commit(batch: BatchDep, session: SessionDep, actor: Annotated[str, Depends(current_actor)]):
+def commit(batch: BatchDep, session: SessionDep, actor: ActorDep):
     summary = imports.commit_import(session, batch, actor)
     return CommitOut(import_id=batch.id, **summary)
 

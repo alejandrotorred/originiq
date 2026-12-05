@@ -1,0 +1,108 @@
+{
+  "_note": "Hand-checked expected extraction for the golden PDFs. Each field: [field_name, page, raw_value, normalized_value, confidence]. Used by backend/tests/test_doc_extract.py and, later, the Stage 7 benchmark.",
+  "case1_declaration.pdf": {
+    "doc_type": "origin_declaration",
+    "pages": 1,
+    "fields": [
+      ["document_number", 1, "QC-DEC-2026-007", "QC-DEC-2026-007", "0.95"],
+      ["document_date", 1, "01.07.2026", "2026-07-01", "0.95"],
+      ["supplier_name", 1, "Quorvane Components GmbH", "quorvane components", "0.95"],
+      ["manufacturer_name", 1, "Quorvane Components GmbH", "quorvane components", "0.95"],
+      ["part_number", 1, "QC-BL60-24", "QCBL6024", "0.95"],
+      ["declared_origin", 1, "Germany", "DE", "0.95"],
+      ["valid_from", 1, "01.07.2026", "2026-07-01", "0.95"],
+      ["valid_to", 1, "30.06.2027", "2027-06-30", "0.95"]
+    ]
+  },
+  "case1_invoice.pdf": {
+    "doc_type": "invoice",
+    "pages": 1,
+    "fields": [
+      ["document_number", 1, "QC-INV-2026-0412", "QC-INV-2026-0412", "0.95"],
+      ["document_date", 1, "2026-10-14", "2026-10-14", "0.95"],
+      ["supplier_name", 1, "Quorvane Components GmbH", "quorvane components", "0.95"],
+      ["ship_from_country", 1, "Kassel, Germany", "DE", "0.90"],
+      ["part_number", 1, "QC-BL60-24", "QCBL6024", "0.95"],
+      ["declared_origin", 1, "Germany", "DE", "0.95"]
+    ]
+  },
+  "case2_certificate.pdf": {
+    "doc_type": "origin_certificate",
+    "pages": 1,
+    "fields": [
+      ["document_number", 1, "VN-CO-2026-55120", "VN-CO-2026-55120", "0.95"],
+      ["document_date", 1, "15 September 2026", "2026-09-15", "0.95"],
+      ["supplier_name", 1, "Tessaline Trading Ltd", "tessaline trading", "0.95"],
+      ["manufacturer_name", 1, "Velmora Precision Co., Ltd.", "velmora precision", "0.95"],
+      ["part_number", 1, "VP-LG500", "VPLG500", "0.95"],
+      ["declared_origin", 1, "Viet Nam", "VN", "0.95"]
+    ]
+  },
+  "case2_declaration.pdf": {
+    "doc_type": "origin_declaration",
+    "pages": 1,
+    "fields": [
+      ["document_number", 1, "TT-DEC-2024-019", "TT-DEC-2024-019", "0.95"],
+      ["document_date", 1, "10/05/2024", "2024-05-10", "0.70"],
+      ["supplier_name", 1, "Tessaline Trading Ltd", "tessaline trading", "0.95"],
+      ["manufacturer_name", 1, "Tessaline Trading Ltd", "tessaline trading", "0.95"],
+      ["part_number", 1, "VP-LG500", "VPLG500", "0.95"],
+      ["declared_origin", 1, "Viet Nam", "VN", "0.95"],
+      ["valid_from", 1, "10/05/2024", "2024-05-10", "0.70"],
+      ["valid_to", 1, "09/05/2025", "2025-05-09", "0.70"]
+    ]
+  },
+  "case2_invoice.pdf": {
+    "doc_type": "invoice",
+    "pages": 1,
+    "fields": [
+      ["document_number", 1, "TT-INV-26-1187", "TT-INV-26-1187", "0.95"],
+      ["document_date", 1, "2026-11-02", "2026-11-02", "0.95"],
+      ["supplier_name", 1, "Tessaline Trading Ltd", "tessaline trading", "0.95"],
+      ["ship_from_country", 1, "Rotterdam, Netherlands", "NL", "0.90"],
+      ["part_number", 1, "VP-LG500", "VPLG500", "0.95"]
+    ]
+  },
+  "case3_bom.pdf": {
+    "doc_type": "bom",
+    "pages": 2,
+    "fields": [
+      ["document_number", 1, "TV-BOM-4810", "TV-BOM-4810", "0.95"],
+      ["document_date", 1, "2026-08-03", "2026-08-03", "0.95"],
+      ["manufacturer_name", 1, "Tecvoro Electronics (Jinhua) Co., Ltd.", "tecvoro electronics jinhua", "0.95"],
+      ["part_number", 1, "TV-PS4810", "TVPS4810", "0.95"],
+      ["bom_line", 1, "Line 1 | Transformer T48 | Part TV-T48 | Qty 1 | Origin CN", "Transformer T48 · TV-T48 · qty 1 · CN", "0.90"],
+      ["bom_line", 1, "Line 2 | PCB main board | Part TV-PCB48 | Qty 1 | Origin CN", "PCB main board · TV-PCB48 · qty 1 · CN", "0.90"],
+      ["bom_line", 1, "Line 3 | Electrolytic capacitor 470uF | Part TV-C470 | Qty 6 | Origin -", "Electrolytic capacitor 470uF · TV-C470 · qty 6 · origin ?", "0.90"],
+      ["bom_line", 2, "Line 4 | Steel enclosure | Part TV-ENC48 | Qty 1 | Origin MY", "Steel enclosure · TV-ENC48 · qty 1 · MY", "0.90"],
+      ["bom_line", 2, "Line 5 | Cooling fan 60 mm | Part TV-FAN60 | Qty 1 | Origin -", "Cooling fan 60 mm · TV-FAN60 · qty 1 · origin ?", "0.90"],
+      ["bom_line", 2, "Line 6 | Terminal block | Part TV-TB25 | Qty - | Origin CN", "Terminal block · TV-TB25 · qty ? · CN", "0.90"]
+    ]
+  },
+  "case3_declaration.pdf": {
+    "doc_type": "origin_declaration",
+    "pages": 1,
+    "fields": [
+      ["document_number", 1, "TV-DEC-2026-044", "TV-DEC-2026-044", "0.95"],
+      ["document_date", 1, "2026-08-03", "2026-08-03", "0.95"],
+      ["supplier_name", 1, "Tecvoro Electronics (Jinhua) Co., Ltd.", "tecvoro electronics jinhua", "0.95"],
+      ["manufacturer_name", 1, "Tecvoro Electronics (Jinhua) Co., Ltd.", "tecvoro electronics jinhua", "0.95"],
+      ["part_number", 1, "TV-PS4810-B", "TVPS4810B", "0.95"],
+      ["declared_origin", 1, "P.R. China", null, "0.40"],
+      ["valid_from", 1, "2026-08-03", "2026-08-03", "0.95"],
+      ["valid_to", 1, "2027-08-02", "2027-08-02", "0.95"]
+    ]
+  },
+  "case3_invoice.pdf": {
+    "doc_type": "invoice",
+    "pages": 1,
+    "fields": [
+      ["document_number", 1, "TV-INV-2026-3301", "TV-INV-2026-3301", "0.95"],
+      ["document_date", 1, "2026-11-20", "2026-11-20", "0.95"],
+      ["supplier_name", 1, "Tecvoro Electronics (Jinhua) Co., Ltd.", "tecvoro electronics jinhua", "0.95"],
+      ["ship_from_country", 1, "Ningbo, China", "CN", "0.90"],
+      ["part_number", 1, "TV-PS4810", "TVPS4810", "0.95"],
+      ["declared_origin", 1, "Germany", "DE", "0.95"]
+    ]
+  }
+}

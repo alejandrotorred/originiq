@@ -6,9 +6,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from app.api import catalog, health
+from app.api import catalog, documents, health
 from app.config import APP_DISPLAY_NAME, APP_VERSION, get_settings
+from app.services.doc_extract import CorrectionError
+from app.services.documents import DocumentProblem
 from app.services.imports import ImportProblem
+from app.services.pdf_text import PdfError
 
 API_PREFIX = "/api/v1"
 
@@ -45,8 +48,21 @@ def create_app() -> FastAPI:
         status = 409 if exc.code in {"already_committed", "conflict"} else 400
         return JSONResponse(status_code=status, content=error_body(exc.code, str(exc), exc.details))
 
+    @app.exception_handler(PdfError)
+    async def pdf_error(_: Request, exc: PdfError) -> JSONResponse:
+        return JSONResponse(status_code=400, content=error_body("invalid_pdf", str(exc)))
+
+    @app.exception_handler(CorrectionError)
+    async def correction_error(_: Request, exc: CorrectionError) -> JSONResponse:
+        return JSONResponse(status_code=400, content=error_body("invalid_value", str(exc)))
+
+    @app.exception_handler(DocumentProblem)
+    async def document_problem(_: Request, exc: DocumentProblem) -> JSONResponse:
+        return JSONResponse(status_code=400, content=error_body(exc.code, str(exc)))
+
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(catalog.router, prefix=API_PREFIX)
+    app.include_router(documents.router, prefix=API_PREFIX)
     return app
 
 

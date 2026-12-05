@@ -18,17 +18,24 @@
 - [x] Import screen in the frontend (`/imports`)
 - [x] `uv run python -m app.cli init-demo` creates the demo workspace
 
-## Waiting for owner
-- [ ] Review Stage 2, commit and push
-- [ ] Decide D-006 (PDF library) before Stage 3 starts
-- [ ] Approve moving to Stage 3
+- [x] Owner approved D-006 (pdfplumber + reportlab) and Stage 3
 
-## Next — Stage 3 (documents)
-- [ ] Synthetic PDF generator (reportlab, BSD) for the three golden cases
-- [ ] PDF upload with type/size/hash checks; stored by hash
-- [ ] Page-level text extraction (`document`, `document_page` tables)
-- [ ] Deterministic field extraction with page, span and confidence
-- [ ] Extraction review screen (confirm / correct one field)
+## Done — Stage 3 (2026-12-05)
+- [x] Synthetic PDF generator (reportlab, dev-only): 8 PDFs for the three golden cases in `data/demo/documents/`, byte-identical on every run, plus hand-checked `expected_fields.json`
+- [x] PDF upload with signature/size/page/text/encryption checks; stored by SHA-256; duplicate upload returns the existing document
+- [x] Page-level text (`document`, `document_page` tables, migration 72d6b40824e8)
+- [x] Deterministic field extraction with page, character span, normalised value and explained confidence (`document_extraction`)
+- [x] Review API (confirm / correct / reject, audited) and screens: `/documents` (upload + list) and `/documents/[id]` (fields + highlighted page text)
+
+## Waiting for owner
+- [ ] Review Stage 3, commit and push
+- [ ] Approve moving to Stage 4
+
+## Next — Stage 4 (claims & matching)
+- [ ] Link documents to cases (create the three golden cases)
+- [ ] Match document mentions (supplier names, part numbers) to suppliers/products: candidates + confirm UI
+- [ ] Turn confirmed fields into `origin_claim` + `evidence_item` rows with sources
+- [ ] Case 2 shows HQ / ship-from / manufacturing / declared values side by side
 
 ## Backlog
 See ROADMAP stages 3–9.

@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     database_url: str | None = None
     cors_origins: str = "http://localhost:3000"
     llm_provider: str = "none"
+    # Uploaded PDFs are saved here as <workspace id>/<sha256>.pdf (git-ignored).
+    upload_dir: Path = REPO_ROOT / "data" / "uploads"
 
     @property
     def cors_origin_list(self) -> list[str]:

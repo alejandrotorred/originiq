@@ -6,7 +6,7 @@ everything is rolled back when the test ends. The real database stays unchanged.
 """
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -69,3 +69,19 @@ def demo_files() -> dict[str, bytes]:
         "suppliers.csv": (demo / "suppliers.csv").read_bytes(),
         "products.xlsx": (demo / "products.xlsx").read_bytes(),
     }
+
+
+@pytest.fixture
+def upload_dir(tmp_path, monkeypatch) -> Path:
+    """Send uploaded PDFs to a temporary folder instead of data/uploads/."""
+    from app.config import get_settings
+
+    folder = tmp_path / "uploads"
+    monkeypatch.setattr(get_settings(), "upload_dir", folder)
+    return folder
+
+
+@pytest.fixture
+def golden_pdf() -> Callable[[str], bytes]:
+    folder = REPO_ROOT / "data" / "demo" / "documents"
+    return lambda name: (folder / name).read_bytes()

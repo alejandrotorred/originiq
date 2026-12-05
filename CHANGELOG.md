@@ -28,3 +28,14 @@
 - Spreadsheet parser: max 200 columns; rows cut to the column limit while reading; blank lines count toward a raw-line limit (no silent truncation); only filled cells stored per row.
 - XLSX: zip-bomb check before opening (max 50 MB unpacked, max 1,000 archive members).
 - 5 new tests (78 backend tests in total).
+
+## 2026-12-05 — Stage 3 documents
+- New dependencies: `pdfplumber` (MIT) to read PDFs; `reportlab` (BSD) dev-only, to generate demo PDFs (D-006).
+- Synthetic PDFs for the three golden cases (`data/demo/documents/`, 8 files, one with 2 pages) built by `data/generators/make_demo_pdfs.py`; expected fields in `expected_fields.json`.
+- Migration `72d6b40824e8`: `document`, `document_page`, `document_extraction` tables.
+- PDF upload: `%PDF-` signature, 10 MB / 50 pages / 50,000 characters per page, password-protected PDFs refused; stored as `data/uploads/<workspace>/<sha256>.pdf`; same file twice returns the existing document; audit-log entry.
+- Field extraction (`doc-rules-1`): document number and date, supplier, manufacturer, ship-from country, declared origin, part number, validity dates, BOM lines. Each field keeps page, character span, raw + normalised value, confidence and reason.
+- Review API `PATCH /workspaces/{ws}/extractions/{id}` (confirm / correct / reject); corrections are validated by field type and audited with before/after.
+- Frontend: `/documents` (upload + list with "needs attention" counts) and `/documents/[id]` review screen with highlighted source text and page tabs.
+- Shared route dependencies moved to `app/api/deps.py`.
+- Tests: 81 new (159 backend tests in total): golden PDFs give exactly the expected fields, every span points at its raw text, date/country rules, bad PDFs, duplicate upload, path-safe storage, download, workspace isolation, review + audit.
