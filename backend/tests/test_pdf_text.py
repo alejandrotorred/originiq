@@ -1,5 +1,7 @@
 """Unit tests for reading PDF text safely (no database)."""
 
+import zlib
+
 import pytest
 
 from app.services import pdf_text
@@ -53,3 +55,23 @@ def test_rejects_too_much_text_on_a_page(monkeypatch):
     monkeypatch.setattr(pdf_text, "MAX_CHARS_PER_PAGE", 5)
     with pytest.raises(PdfError, match="more than 5 characters"):
         read_pdf_text(make_pdf([["more than five"]]))
+
+
+def test_rejects_decompression_bomb(monkeypatch):
+    # 2 MB of zeros compresses to ~2 KB; the real limit is 200 MB, lowered here.
+    monkeypatch.setattr(pdf_text, "MAX_UNPACKED_BYTES", 1024 * 1024)
+    bomb = zlib.compress(b"\0" * 2 * 1024 * 1024)
+    data = b"%PDF-1.4\n1 0 obj <</Filter /FlateDecode>> stream\n" + bomb + b"\nendstream\n"
+    with pytest.raises(PdfError, match="too large when unpacked"):
+        read_pdf_text(data)
+
+
+def test_bomb_split_over_many_streams_is_also_counted(monkeypatch):
+    monkeypatch.setattr(pdf_text, "MAX_UNPACKED_BYTES", 1024 * 1024)
+    part = b"stream\n" + zlib.compress(b"\0" * 300 * 1024) + b"\nendstream\n"
+    with pytest.raises(PdfError, match="too large when unpacked"):
+        read_pdf_text(b"%PDF-1.4\n" + part * 4)
+
+
+def test_normal_pdf_passes_the_unpacked_size_check():
+    pdf_text.check_unpacked_size(make_pdf([["hello"]] * 3))

@@ -236,11 +236,22 @@ FIELD_KINDS: dict[str, str] = {f.name: f.kind for f in LABEL_FIELDS} | {"bom_lin
 def _label_pattern(labels: tuple[str, ...]) -> re.Pattern[str]:
     # ^ and $ match at each line start/end (re.M). The label must be the whole start
     # of the line and be followed by ":", so "Seller address:" never matches "Seller".
+    # The value is "the rest of the line"; spaces around it are trimmed in Python.
+    # (A lazy "[^\n]*?" followed by optional spaces backtracks quadratically on long
+    # lines, which a crafted PDF could use to stall the server: a ReDoS.)
     alternatives = "|".join(re.escape(label) for label in sorted(labels, key=len, reverse=True))
     return re.compile(
-        rf"^[ \t]*(?P<label>{alternatives})[ \t]*:[ \t]*(?P<value>\S[^\n]*?)[ \t]*$",
+        rf"^[ \t]*(?P<label>{alternatives})[ \t]*:(?P<value>[^\n]*)$",
         re.MULTILINE | re.IGNORECASE,
     )
+
+
+def _trimmed(match: re.Match[str], group: str) -> tuple[str, int, int]:
+    """A group's text without surrounding spaces/tabs, and its span in the page text."""
+    padded = match[group]
+    start = match.start(group) + len(padded) - len(padded.lstrip(" \t"))
+    text = padded.strip(" \t")
+    return text, start, start + len(text)
 
 
 LABEL_PATTERNS = [(spec, _label_pattern(spec.labels)) for spec in LABEL_FIELDS]
@@ -248,7 +259,7 @@ LABEL_PATTERNS = [(spec, _label_pattern(spec.labels)) for spec in LABEL_FIELDS]
 BOM_LINE = re.compile(
     r"^[ \t]*(?P<all>Line[ \t]+(?P<line>\d+)[ \t]*\|(?P<component>[^|\n]*)\|"
     r"[ \t]*Part[ \t]*(?P<part>[^|\n]*)\|[ \t]*Qty[ \t]*(?P<qty>[^|\n]*)\|"
-    r"[ \t]*Origin:?[ \t]*(?P<origin>[^|\n]*?))[ \t]*$",
+    r"[ \t]*Origin:?(?P<origin>[^|\n]*))$",
     re.MULTILINE | re.IGNORECASE,
 )
 MISSING_MARKS = {"", "-", "n/a", "na", "?", "tbd"}
@@ -304,13 +315,14 @@ def _bom_line(match: re.Match[str], page_number: int) -> ExtractedField:
         if missing:
             reason += f" Not filled in: {', '.join(missing)}."
     summary = " · ".join([component or "?", part or "?", f"qty {qty or '?'}", origin or "origin ?"])
+    raw, start, end = _trimmed(match, "all")
     return ExtractedField(
         field_name="bom_line",
-        raw_value=match["all"],
+        raw_value=raw,
         normalized_value=summary,
         page_number=page_number,
-        span_start=match.start("all"),
-        span_end=match.end("all"),
+        span_start=start,
+        span_end=end,
         extractor="bom_line",
         confidence=confidence,
         confidence_reason=reason,
@@ -327,7 +339,10 @@ def extract_fields(pages: list[str]) -> list[ExtractedField]:
     for page_number, text in enumerate(pages, start=1):
         for spec, pattern in LABEL_PATTERNS:
             for match in pattern.finditer(text):
-                label, raw = match["label"], match["value"]
+                label = match["label"]
+                raw, start, end = _trimmed(match, "value")
+                if not raw:
+                    continue  # a label with nothing after it
                 reading = spec.reader(raw, label)
                 found.append(
                     ExtractedField(
@@ -335,8 +350,8 @@ def extract_fields(pages: list[str]) -> list[ExtractedField]:
                         raw_value=raw,
                         normalized_value=reading.normalized,
                         page_number=page_number,
-                        span_start=match.start("value"),
-                        span_end=match.end("value"),
+                        span_start=start,
+                        span_end=end,
                         extractor=f"label:{label.lower()}",
                         confidence=reading.confidence,
                         confidence_reason=reading.reason,

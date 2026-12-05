@@ -83,7 +83,8 @@ Code lives in `C:\Users\Admin\Desktop\AI\Projects\OriginIQ`, separate repo from 
 
 ### D-018 — Uploaded PDFs: checked, stored by hash, read once · Approved 2026-12-05
 **Why:** The file must start with `%PDF-` (the name is not trusted), be ≤ 10 MB, ≤ 50 pages, ≤ 50,000 characters a page, and not password-protected. It is saved as `data/uploads/<workspace id>/<sha256>.pdf` (git-ignored), so the uploaded file name can never become a path, and the same file uploaded twice returns the existing document instead of a copy. Text and fields are extracted once, at upload, inside the request (D-011: no job queue).
-**Limits:** no timeout on parsing (the size and page limits bound the work); a PDF with no text (a scan) is stored with status `no_text` — OCR is Stage 9. The file is written after the database commit; if that write failed, the record would exist without its file and the download would return 404.
+**Hardening (security review, same day):** every compressed stream is unpacked in 64 KB pieces before parsing and the file is refused above 200 MB unpacked (decompression bombs); characters are counted per page before the text is built; parsing runs in a worker thread, not on the async event loop. The extraction patterns were rewritten so they cannot backtrack (a 50,000-character line had made them quadratic: ReDoS).
+**Limits:** no timeout on parsing, and no separate process with a memory limit (needed before a public deployment, Stage 8); other filters (e.g. LZW) are not counted by the unpacked-size check; a PDF with no text (a scan) is stored with status `no_text` — OCR is Stage 9. The file is written after the database commit; if that write failed, the record would exist without its file and the download would return 404.
 **Interview:** "The hash is both the de-duplication key and the file name, so a path-traversal file name has nothing to attack."
 
 ### D-019 — Deterministic field extraction with an explainable confidence · Approved 2026-12-05

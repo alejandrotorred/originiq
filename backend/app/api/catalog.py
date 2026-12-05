@@ -8,6 +8,7 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 
 from app.api.deps import ActorDep, SessionDep, WorkspaceDep
 from app.db.models import ImportBatch
@@ -92,8 +93,14 @@ async def upload_import(
 ):
     data = await file.read(MAX_FILE_BYTES + 1)  # read at most one byte over the limit
     try:
-        batch = imports.create_import(
-            session, workspace.id, kind, file.filename or "upload", data, sheet or None
+        batch = await run_in_threadpool(  # parsing is blocking work: keep it off the event loop
+            imports.create_import,
+            session,
+            workspace.id,
+            kind,
+            file.filename or "upload",
+            data,
+            sheet or None,
         )
     except SpreadsheetError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

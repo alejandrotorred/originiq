@@ -212,3 +212,22 @@ def test_normalize_correction(field, value, expected):
 def test_normalize_correction_rejects_bad_values(field, value):
     with pytest.raises(CorrectionError):
         normalize_correction(field, value)
+
+
+def test_long_crafted_lines_are_processed_quickly():
+    # Regression test for a ReDoS: a 50,000-character line used to take seconds
+    # per pattern because the old patterns backtracked quadratically.
+    import time
+
+    spaces = " " * 50_000
+    page = f"Date: x{spaces}y\nLine 1 | a | Part b | Qty 1 | Origin{spaces}|"
+    started = time.perf_counter()
+    extract_fields([page])
+    assert time.perf_counter() - started < 1.0
+
+
+def test_spaces_around_values_are_outside_the_span():
+    text = "Country of origin:    Japan   \nLine 2 | Fan | Part F-1 | Qty 2 | Origin CN   "
+    for f in extract_fields([text]):
+        assert text[f.span_start : f.span_end] == f.raw_value
+        assert f.raw_value == f.raw_value.strip()

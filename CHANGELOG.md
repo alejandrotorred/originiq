@@ -39,3 +39,9 @@
 - Frontend: `/documents` (upload + list with "needs attention" counts) and `/documents/[id]` review screen with highlighted source text and page tabs.
 - Shared route dependencies moved to `app/api/deps.py`.
 - Tests: 81 new (159 backend tests in total): golden PDFs give exactly the expected fields, every span points at its raw text, date/country rules, bad PDFs, duplicate upload, path-safe storage, download, workspace isolation, review + audit.
+
+## 2026-12-05 — Stage 3 hardening (security review)
+- Extraction patterns no longer backtrack on long lines (ReDoS); spaces are trimmed in Python. Regression test: a 50,000-character line takes well under a second.
+- Decompression-bomb check: compressed streams are unpacked in 64 KB pieces before parsing; over 200 MB unpacked, the PDF is refused. Characters are counted per page before building text.
+- PDF and spreadsheet parsing run in a worker thread so an upload cannot block the server.
+- 5 new tests (164 backend tests in total).

@@ -8,6 +8,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
 from app.api.deps import ActorDep, SessionDep, WorkspaceDep
@@ -104,7 +105,10 @@ async def upload_document(
     doc_type: Annotated[DocType | None, Form()] = None,
 ):
     data = await file.read(MAX_PDF_BYTES + 1)  # read at most one byte over the limit
-    document, created = documents.upload_document(
+    # Parsing a PDF is slow, blocking work: run it in a worker thread so this async
+    # route does not freeze the server for other requests meanwhile.
+    document, created = await run_in_threadpool(
+        documents.upload_document,
         session,
         workspace.id,
         file.filename or "upload.pdf",
