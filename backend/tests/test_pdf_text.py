@@ -129,3 +129,21 @@ def test_limits_are_per_document():
     # Reading several documents in a row must not use up one shared budget.
     for _ in range(3):
         assert read_pdf_text(make_pdf([["hello"]])).pages == ["hello"]
+
+
+def test_large_embedded_object_reused_is_capped(monkeypatch):
+    # Few uses, but each use re-draws a big XObject: counted by size, not just by uses.
+    monkeypatch.setattr(pdf_guard, "MAX_DRAWN_BYTES", 10_000)
+    body = b"0 0 m 1 1 l S\n" * 500  # ~7 KB of drawing commands
+    form = b"5 0 obj <</Type/XObject/Subtype/Form/BBox[0 0 10 10]/Length %d>> stream\n" % len(body)
+    content = b"/X0 Do " * 3
+    pdf = raw_pdf(content, "[]", resources=b"/Resources<</XObject<</X0 5 0 R>>>>")
+    pdf = pdf.replace(b"trailer", form + body + b"\nendstream endobj\ntrailer")
+    with pytest.raises(PdfError, match="embedded objects"):
+        read_pdf_text(pdf)
+
+
+def test_damaged_compressed_data_is_read_as_empty_not_repaired():
+    damaged = zlib.compress(b"BT /F1 12 Tf (x) Tj ET" * 1000)[:-8]  # cut off the end
+    text = read_pdf_text(raw_pdf(damaged, "/FlateDecode"))
+    assert text.pages == [""]

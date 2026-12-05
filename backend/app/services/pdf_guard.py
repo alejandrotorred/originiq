@@ -10,10 +10,13 @@ points where pdfminer does it:
    limit. We swap that module's `zlib` for a capped version: data is unpacked in
    pieces and reading stops once one document has unpacked MAX_UNPACKED_BYTES.
    LZW, RunLength and CCITT filters (old formats that can expand a lot, not used by
-   modern text PDFs) are refused instead of decoded.
+   modern text PDFs) are refused instead of decoded. pdfminer's fallback for damaged
+   zlib data (which re-copies its output for every input byte, so it is very slow on
+   large data) is replaced: damaged streams are read as empty.
 2. Drawing. A page can reuse "form XObjects" (embedded mini-pages) many times, even
-   nested, so a tiny file can produce billions of characters. We count characters
-   and XObject uses as the page is drawn, and stop past MAX_CHARS and MAX_XOBJECTS.
+   nested, so a tiny file can produce billions of drawing steps. We count characters,
+   XObject uses, and the size of every XObject each time it is used, and stop past
+   MAX_CHARS, MAX_XOBJECTS or MAX_DRAWN_BYTES.
 
 Limits are counted per document read (a thread-local budget), because requests run
 in worker threads. The patches are installed once, when this module is imported;
@@ -26,10 +29,12 @@ from contextlib import contextmanager
 from typing import Any
 
 from pdfminer import converter, pdfinterp, pdftypes
+from pdfminer.psparser import literal_name
 
 MAX_UNPACKED_BYTES = 50 * 1024 * 1024
 MAX_CHARS = 50 * 50_000  # MAX_PAGES x MAX_CHARS_PER_PAGE
 MAX_XOBJECTS = 2_000
+MAX_DRAWN_BYTES = 50 * 1024 * 1024  # XObject content interpreted, counted on every use
 PIECE = 64 * 1024
 
 
@@ -50,6 +55,7 @@ class _Budget:
         self.unpacked = 0
         self.chars = 0
         self.xobjects = 0
+        self.drawn = 0
 
     def add_unpacked(self, n: int) -> None:
         self.unpacked += n
@@ -111,6 +117,14 @@ def _capped_decompress(data: bytes, *_args: Any, **_kwargs: Any) -> bytes:
     return b"".join(pieces)
 
 
+def _no_corrupted_fallback(data: bytes) -> bytes:
+    """Replacement for pdfminer's decompress_corrupted: damaged zlib data is not repaired.
+
+    Raising zlib.error makes pdfminer treat the stream as empty, which is safe.
+    """
+    raise zlib.error("damaged compressed data is not repaired")
+
+
 class _CappedZlib:
     error = zlib.error
     decompress = staticmethod(_capped_decompress)
@@ -145,6 +159,14 @@ def _counted_do_do(self, xobjid_arg: Any) -> None:
     budget.xobjects += 1
     if budget.xobjects > MAX_XOBJECTS:
         raise PdfLimitExceeded("The PDF reuses embedded objects too many times.")
+    try:
+        xobj = pdftypes.resolve1(self.xobjmap.get(literal_name(xobjid_arg)))
+        size = len(xobj.get_data()) if isinstance(xobj, pdftypes.PDFStream) else 0
+    except Exception:  # an unreadable XObject: let pdfminer handle it as usual
+        size = 0
+    budget.drawn += size
+    if budget.drawn > MAX_DRAWN_BYTES:
+        raise PdfLimitExceeded("The PDF reuses embedded objects too many times.")
     return _original_do_do(self, xobjid_arg)
 
 
@@ -153,6 +175,7 @@ def install() -> None:
     pdftypes.lzwdecode = _refuse_filter("LZW")
     pdftypes.rldecode = _refuse_filter("RunLength")
     pdftypes.ccittfaxdecode = _refuse_filter("CCITT fax")
+    pdftypes.decompress_corrupted = _no_corrupted_fallback
     converter.PDFLayoutAnalyzer.render_char = _counted_render_char  # type: ignore[method-assign]
     pdfinterp.PDFPageInterpreter.do_Do = _counted_do_do  # type: ignore[method-assign]
 
