@@ -1,0 +1,18 @@
+# ROADMAP
+
+Sized for the owner's time: about **2 free days per week + short mornings**. Estimates are rough "working days", not calendar dates. Each stage ends with something runnable and a short report (what changed, how to run, tests, limits, next).
+
+| Stage | Goal | Done when | Est. days |
+|---|---|---|---|
+| **0** Discovery | Research + planning pack | Owner approves docs in `docs/` | done ✅ |
+| **1** Foundation ✅ | Repo, README, licence, `.gitignore`, `.env.example`, uv backend skeleton with `/health`, Next.js skeleton, Pytest + CI on GitHub Actions, native Postgres connected | `uv run pytest` passes in CI; health page shows DB OK | 2 |
+| **2** Data foundation | Schema + Alembic migrations; CSV/XLSX import with mapping, validation, preview; synthetic suppliers/products seed | Import seed files through API; row errors reported with sheet/row | 3–4 |
+| **3** Documents | Synthetic PDF generator; upload with checks; page-level text; deterministic field extraction with page/span/confidence; extraction review screen | Golden PDFs extract expected fields; reviewer can correct one | 3–4 |
+| **4** Claims & matching | Normalisation, match candidates + confirm UI; claims + evidence builder | Case 2 shows separate HQ / ship-from / manufacturing / declared values with sources | 3 |
+| **5** Rules & dashboard | R001–R009 with unit tests; dimensions; case dashboard; flag detail with evidence trace; review decisions; audit log | Golden test: each seeded case yields exactly its expected flags (AC5, AC6) | 3–4 |
+| **6** LLM (optional) | `llm_client` + NoLLM fallback; one adapter; schema + citation checks; hallucination tests | AC7 passes with LLM off and on | 2–3 |
+| **7** Report & demo | HTML report; demo reset; 5-minute demo script; screenshots; **benchmark**: manual vs assisted on the 3 synthetic cases (time, extraction success, flags found, unsupported-claim rate, corrections) | AC1–AC9 pass; benchmark numbers written in README with method | 2–3 |
+| **8** Deploy | Free-tier hosting after re-checking limits; auth before sharing; health checks, structured logs, rate limits | Public demo link with "Demo data" label | 2 |
+| **9** Future | OCR, research agent with approved sources, HS research assistant, sanctions lists, multi-tier graph, Spanish UI, roles | Driven by feedback | — |
+
+**Minimum showable milestone (if time runs short):** end of Stage 5 on one golden case, run from the command line + simple dashboard. That already demonstrates ingestion, provenance, matching, rules and explainability.
