@@ -8,7 +8,7 @@
 - [x] GitHub Actions CI workflow (backend tests with a Postgres service; frontend lint, types, build)
 
 ## Waiting for owner
-- [ ] Create the GitHub repo and push (needs your OK; CI runs only after a push)
+- [x] GitHub repo created and pushed: https://github.com/alejandrotorred/originiq (CI green on first run)
 - [ ] Approve moving to Stage 2
 
 ## Next — Stage 2 (data foundation)
