@@ -1,0 +1,15 @@
+import HealthCard from "@/components/HealthCard";
+import { t } from "@/lib/copy";
+
+export default function Home() {
+  return (
+    <main className="container">
+      <header>
+        <h1>{t.appName}</h1>
+        <p className="tagline">{t.tagline}</p>
+      </header>
+      <HealthCard />
+      <p className="note">{t.stageNote}</p>
+    </main>
+  );
+}
