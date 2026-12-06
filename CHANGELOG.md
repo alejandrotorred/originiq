@@ -101,3 +101,6 @@
 - Production now requires an access code that looks generated: 16+ characters, 10+ different, mixing at least two of lowercase / uppercase / digits / other.
 - New backend tests for /64 grouping, the code-length rule, "wrong codes never block the right one" and the warning log.
 
+
+## 2026-12-06 — CI actions on Node 24
+- GitHub Actions bumped to releases that run on Node 24: `actions/checkout@v7`, `actions/setup-node@v7`, `astral-sh/setup-uv@v10` (Node 20 action runtime is deprecated).
