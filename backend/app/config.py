@@ -39,8 +39,6 @@ class Settings(BaseSettings):
     rate_limit_default: int = 300
     rate_limit_heavy: int = 20
     rate_limit_sign_in: int = 10
-    # Wrong access codes from all clients together per minute; then sign-in pauses.
-    failed_sign_in_limit: int = 30
 
     # PDF reading in a separate process (D-035): "auto" = process outside development.
     pdf_isolation: str = "auto"
@@ -64,8 +62,9 @@ class Settings(BaseSettings):
 
 
 MIN_SECRET_LENGTH = 32
-# 16 random characters from letters and digits is about 95 bits: far beyond guessing
-# at 30 tries a minute. Generate one; do not pick a word.
+# 16 random characters from letters and digits is about 95 bits: even a million
+# addresses at 10 tries a minute each would need far longer than the age of the
+# universe. Generate one; do not pick a word.
 MIN_ACCESS_CODE_LENGTH = 16
 
 

@@ -97,7 +97,7 @@
 
 ## 2026-12-06 — Stage 8 security review follow-up
 - Rate limits count IPv6 clients per /64 block, so one network cannot get a fresh limit per address.
-- Wrong access codes are also limited across all clients (30/min, then sign-in pauses until the minute ends).
+- Wrong access codes log a warning. A shared pause across all clients was added, then removed after a second review: it let anyone lock everyone out and added little given the long random code.
 - Production now requires an access code of at least 16 random characters.
-- 11 new backend tests (344 in total).
+- New backend tests for /64 grouping, the code-length rule, "wrong codes never block the right one" and the warning log.
 

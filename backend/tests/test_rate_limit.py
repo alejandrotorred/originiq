@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.config import get_settings
 from app.main import create_app
-from app.services.rate_limit import FailedSignIns, RateLimiter, bucket_for, client_key
+from app.services.rate_limit import RateLimiter, bucket_for, client_key
 
 
 @pytest.mark.parametrize(
@@ -121,15 +121,3 @@ def test_429_carries_cors_headers(monkeypatch, limited_client):
 )
 def test_client_key_groups_ipv6_by_64(host, key):
     assert client_key(host) == key
-
-
-def test_failed_sign_ins_block_until_the_window_ends():
-    clock = FakeClock(0)
-    failures = FailedSignIns(limit=2, clock=clock)
-    assert failures.blocked().allowed
-    failures.record_failure()
-    failures.record_failure()
-    blocked = failures.blocked()
-    assert not blocked.allowed and blocked.retry_after == 61
-    clock.now = 60
-    assert failures.blocked().allowed

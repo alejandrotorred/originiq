@@ -1,5 +1,7 @@
 """Sign-in with a shared access code and signed session tokens (D-032)."""
 
+import logging
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -183,25 +185,24 @@ def test_short_access_code_is_refused_in_production():
     assert any("ACCESS_CODE" in p for p in check_production_settings(settings))
 
 
-def test_many_wrong_codes_pause_sign_in_for_everyone(monkeypatch):
+def test_wrong_codes_never_block_the_right_code(monkeypatch):
+    # No shared lockout: wrong codes from others cannot keep a visitor out.
     settings = get_settings()
     monkeypatch.setattr(settings, "access_code", CODE)
     monkeypatch.setattr(settings, "session_secret", SECRET)
-    monkeypatch.setattr(settings, "failed_sign_in_limit", 3)
     client = TestClient(create_app())
-    for _ in range(3):
+    for _ in range(50):
         assert client.post("/api/v1/auth/session", json={"code": "guess"}).status_code == 401
-    # Now even the right code waits: guesses spread over many addresses cannot go on.
-    res = client.post("/api/v1/auth/session", json={"code": CODE})
-    assert res.status_code == 429
-    assert int(res.headers["Retry-After"]) > 0
+    assert client.post("/api/v1/auth/session", json={"code": CODE}).status_code == 200
 
 
-def test_right_codes_do_not_count_as_failures(monkeypatch):
+def test_wrong_code_is_logged_without_the_code(monkeypatch, caplog):
     settings = get_settings()
     monkeypatch.setattr(settings, "access_code", CODE)
     monkeypatch.setattr(settings, "session_secret", SECRET)
-    monkeypatch.setattr(settings, "failed_sign_in_limit", 2)
-    client = TestClient(create_app())
-    for _ in range(5):
-        assert client.post("/api/v1/auth/session", json={"code": CODE}).status_code == 200
+    logger = logging.getLogger("originiq.auth")
+    monkeypatch.setattr(logger, "propagate", True)
+    with caplog.at_level(logging.WARNING, logger="originiq.auth"):
+        TestClient(create_app()).post("/api/v1/auth/session", json={"code": "guess-xyz"})
+    assert "wrong access code" in caplog.text
+    assert "guess-xyz" not in caplog.text
