@@ -29,6 +29,8 @@ class CaseSummary(ORM):
     document_count: int
     pending_matches: int
     claim_count: int
+    open_flags: int
+    flags_by_severity: dict[str, int]
 
 
 class AttachIn(BaseModel):
@@ -101,6 +103,68 @@ class ClaimOut(BaseModel):
     evidence: list[EvidenceOut]
 
 
+class FlagEvidenceOut(BaseModel):
+    label: str
+    note: str
+    document_id: uuid.UUID | None
+    extraction_id: uuid.UUID | None
+    page: int | None
+    span_start: int | None
+    span_end: int | None
+    excerpt: str | None
+
+
+class FlagDecisionOut(BaseModel):
+    decision: str
+    note: str | None
+    decided_by: str
+    decided_at: datetime
+
+
+class FlagOut(BaseModel):
+    id: uuid.UUID
+    rule_id: str
+    rule_version: str
+    rule_name: str
+    rule_description: str
+    severity: str
+    dimension: str
+    title: str
+    explanation: str
+    suggested_action: str
+    inputs: dict[str, Any]
+    document_id: uuid.UUID | None
+    status: str  # open | resolved
+    review_status: str
+    first_seen_at: datetime
+    last_seen_at: datetime
+    evidence: list[FlagEvidenceOut]
+    decisions: list[FlagDecisionOut]
+
+
+class DimensionOut(BaseModel):
+    key: str
+    status: str  # good | warn | bad | unknown
+    inputs: dict[str, Any]
+
+
+class FlagDecisionIn(BaseModel):
+    decision: Literal["accept", "dismiss", "needs_info"]
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class RuleOut(BaseModel):
+    rule_id: str
+    version: str
+    name: str
+    severity: str
+    dimension: str
+    description: str
+    suggested_action: str
+    enabled: bool
+    params: dict[str, Any]
+
+
 class CaseDetail(BaseModel):
     id: uuid.UUID
     title: str
@@ -114,6 +178,8 @@ class CaseDetail(BaseModel):
     unmatched: list[MentionOut]
     needs_review: list[MentionOut]
     claims: list[ClaimOut]
+    flags: list[FlagOut]
+    dimensions: list[DimensionOut]
     analyzed_at: datetime | None
 
 
@@ -122,6 +188,9 @@ class AnalyzeOut(BaseModel):
     claims: int
     evidence: int
     contradictions: int
+    open_flags: int
+    new_flags: int
+    resolved_flags: int
     case: CaseDetail
 
 

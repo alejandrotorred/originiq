@@ -19,7 +19,7 @@ from app.db.models import (
     Product,
     Supplier,
 )
-from app.services import claims, matching
+from app.services import claims, flags, matching
 
 
 class CaseProblem(ValueError):
@@ -136,14 +136,15 @@ def detach_document(
 
 
 def analyze(session: Session, case: InvestigationCase, actor: str) -> dict:
-    """Find match candidates, then rebuild claims and evidence. Returns a summary.
+    """Find match candidates, rebuild claims and evidence, then run the rules.
 
-    Matching runs first so that confirmed exact-identifier matches are already known
-    when claims are built.
+    Order matters: confirmed exact-identifier matches are known when claims are built,
+    and the rules read the fresh claims.
     """
     new_candidates = matching.generate_candidates(session, case)
     built = claims.build_claims(session, case)
-    summary = {"new_candidates": new_candidates, **asdict(built)}
+    flag_counts = flags.refresh_flags(session, case)
+    summary = {"new_candidates": new_candidates, **asdict(built), "flags": flag_counts}
     _event(
         session,
         case,
@@ -152,6 +153,7 @@ def analyze(session: Session, case: InvestigationCase, actor: str) -> dict:
         claims=built.claims,
         contradictions=built.contradictions,
         new_candidates=new_candidates,
+        open_flags=flag_counts["open"],
     )
     session.commit()
     return summary

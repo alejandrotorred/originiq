@@ -111,3 +111,22 @@ Code lives in `C:\Users\Admin\Desktop\AI\Projects\OriginIQ`, separate repo from 
 
 ### D-024 — A document belongs to at most one case; the demo loader builds the golden cases · Approved 2026-12-05
 **Why:** `document.case_id` is a single link (D-017). Attaching a document that belongs to another case is refused (409) until it is detached there, so evidence cannot silently count in two investigations. `uv run python -m app.cli load-demo` imports the demo spreadsheets if missing, creates the three golden cases and uploads/attaches their PDFs; it is safe to run twice.
+
+### D-025 — Rules are versioned pure functions; thresholds live in a table · Approved 2026-12-06
+**Why:** Each rule in `app/rules/definitions.py` is a function from plain facts (`CaseFacts`: claims, document fields, matches, check date) to findings. No database, clock or LLM inside a rule, so each is unit-tested with a few hand-made facts. Each rule has an id and a version (bump on logic change); both are copied onto every flag. Thresholds (`max_age_months` 12 for R006, `min_confidence` 0.80 for R009) and on/off live in `rule_definition` per workspace, created from code defaults on first use; changing a row changes the next analysis without a code change. Explanations are fixed templates filled with values.
+**Alternatives:** a rules engine or YAML rule language — more to learn and harder to test than nine small functions.
+
+### D-026 — Flags keep their decisions across re-analysis · Approved 2026-12-06
+**Why:** Claims are rebuilt on every analysis (D-022), but flags carry people's decisions. Each finding has a fingerprint (rule id + what it is about: the case, a document, or one extracted field). Re-analysis updates the flag with the same fingerprint (keeping its review status), adds new ones, and marks open flags no rule produced as `resolved` (kept, shown separately). Flag evidence copies the location (document, page, span, excerpt, label), so the trace survives claim rebuilds. Decisions are append-only rows in `review_decision` (accept / dismiss / needs info; dismiss needs a note), audited, and added to the case history. `establish_origin` exists as a decision type for later; no code path sets an origin.
+**Limits:** if a rule's wording changes, the stored explanation changes on the next analysis; the old wording is not kept.
+
+### D-027 — Rule interpretations and the golden answer key · Approved 2026-12-06
+**Why:** Stage 0 descriptions left choices open; these were made so each rule is testable:
+- "Declared origins" for R001, R002 and R008 are document statements only. The origin in the customer's own product data is a separate master-data claim, checked by R003 (equal to the supplier's HQ country, and no manufacturing site in that country). This needed a new optional product import field, "Country of origin (as recorded)"; the demo ERP file plants IE for PRD-2002.
+- R004 fires when documents name different manufacturers, or when a supplier recorded as manufacturer is not the one named.
+- R005 fires when a part number matches none of the case product's identifiers, even if a person confirmed the match: confirming says "same product", the flag says "different number", and the reviewer accepts or dismisses it.
+- R006 checks only declarations and certificates (not invoices); expired if valid-until is before the case check date, stale if older than 12 months. The dashboard uses the same helper.
+- R007: missing component origin → medium, only quantity missing → low. "Missing supplier" is not checked: the demo BOM has no supplier column.
+- R008 is skipped when the documents' origins conflict (R002 covers that) or when any manufacturing site is known.
+- R009 watches only fields some rule reads, below 0.80, not yet reviewed.
+Golden answer key: Case 1 → no flags; Case 2 → R003, R004, R006, R008, R009 (Stage 0 listed R003/R004/R006/R008; R009 is added because the expiry date R006 relies on is ambiguous and unreviewed, which is worth a flag); Case 3 after the scripted correction → R002, R005, R007. AC5 in the PRD named Case 1 for "≥3 flags", which contradicts Case 1 being the clean case; the ≥3-flag check uses Case 2.

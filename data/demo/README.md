@@ -39,6 +39,7 @@ Import suppliers first, so products can link to them.
 - Row 24: product name missing → **error**.
 - Row 25: SKU `prd-1001` duplicates `PRD-1001` (case differs) → **error**.
 - Row 26: relationship `supplies` is not allowed → **error**.
+- Column `Country of origin` (what the made-up ERP recorded) is mostly empty. Row 8 (PRD-2002) says **IE**: the ERP copied the Irish trader's HQ country into the origin field, although the goods are made in Viet Nam → rule **R003** in Case 2.
 - Sheet `Notes` is ignored (only the first sheet is read unless another is chosen).
 
 ## Golden-case suppliers
@@ -62,4 +63,10 @@ Eight synthetic PDFs, one fact per `Label: value` line. `expected_fields.json` l
 | 3 conflict | `case3_declaration.pdf` | declaration | origin **"P.R. China"** (not understood, 0.40 → reviewer corrects to CN); part **TV-PS4810-B** ≠ TV-PS4810 |
 | 3 conflict | `case3_bom.pdf` | BOM, 2 pages | lines 3 and 5 have **no origin**, line 6 has **no quantity** |
 
-`uv run python -m app.cli load-demo` (from `backend/`) uploads these PDFs and attaches them to three cases: Case 1 → S-001 / PRD-1001, Case 2 → S-002 / PRD-2002, Case 3 → S-004 / PRD-3001. Analysing a case (Stage 4) matches names and part numbers and lists every origin statement with its source. Flags for these (R002–R008) are raised in Stage 5.
+`uv run python -m app.cli load-demo` (from `backend/`) uploads these PDFs and attaches them to three cases: Case 1 → S-001 / PRD-1001, Case 2 → S-002 / PRD-2002, Case 3 → S-004 / PRD-3001. Analysing a case (Stage 4) matches names and part numbers and lists every origin statement with its source. Expected flags after **Analyse case** (golden test `backend/tests/test_flags_api.py`):
+
+| Case | Flags | Why |
+|---|---|---|
+| 1 | none | everything agrees; a manufacturing site in DE supports the recorded origin |
+| 2 | R003, R004, R006, R008, R009 | ERP origin IE = HQ country; two manufacturer names; declaration expired; ships from NL, declared VN, no manufacturing site; ambiguous slash dates not yet checked |
+| 3 | R005, R007, R008, R009 before review; **R002, R005, R007** after correcting "P.R. China" to China | part TV-PS4810-B; BOM gaps; the unreadable origin hides the DE/CN conflict until a person corrects it |

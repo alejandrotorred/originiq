@@ -131,6 +131,7 @@ class ProductSupplierLink(BaseModel):
 
 class ProductDetail(ProductSummary):
     description: str | None
+    origin_country_recorded: str | None
     identifiers: list[IdentifierOut]
     suppliers: list[ProductSupplierLink]
     source_record: SourceOut

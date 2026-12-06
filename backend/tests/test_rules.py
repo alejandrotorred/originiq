@@ -1,0 +1,267 @@
+"""Unit tests for rules R001-R009 with small hand-made facts (no database)."""
+
+from datetime import date
+from decimal import Decimal
+
+from app.rules.base import CaseFacts, ClaimFact, DocFact, FieldFact, Place
+from app.rules.definitions import RULES, RULES_BY_ID
+
+CHECK = date(2026, 12, 1)
+DOC_PLACE = Place("doc.pdf · page 1", document_id="d1", page=1)
+ROW_PLACE = Place("suppliers.csv · row 2", source_record_id="s1")
+
+
+def claim(claim_type, value, kind="document", by="Supplier X", place=DOC_PLACE):
+    return ClaimFact(claim_type, value, kind, by, place)
+
+
+def field_(name, value, raw=None, confidence="0.95", status="pending", details=None, ext="e1"):
+    return FieldFact(
+        extraction_id=ext,
+        field_name=name,
+        raw_value=raw or value or "?",
+        value=value,
+        confidence=Decimal(confidence),
+        review_status=status,
+        place=DOC_PLACE,
+        details=details,
+    )
+
+
+def doc(doc_type, *fields, name="doc.pdf", id_="d1"):
+    return DocFact(id=id_, file_name=name, doc_type=doc_type, fields=tuple(fields))
+
+
+def run(rule_id, facts):
+    rule = RULES_BY_ID[rule_id]
+    return rule.check(facts, dict(rule.default_params))
+
+
+def test_every_rule_has_id_version_and_action():
+    assert [r.rule_id for r in RULES] == [f"R00{i}" for i in range(1, 10)]
+    for r in RULES:
+        assert r.version and r.suggested_action and r.description
+        assert r.severity in ("info", "low", "medium", "high")
+
+
+# R001
+
+
+def test_r001_fires_when_no_document_declares_origin():
+    facts = CaseFacts(
+        CHECK, documents=(doc("invoice"),), claims=(claim("hq_country", "IE", "master_data"),)
+    )
+    (finding,) = run("R001", facts)
+    assert finding.evidence[0].place.document_id == "d1"
+
+
+def test_r001_ignores_master_data_origin():
+    facts = CaseFacts(
+        CHECK,
+        documents=(doc("invoice"),),
+        claims=(claim("declared_origin", "IE", "master_data", place=ROW_PLACE),),
+    )
+    assert len(run("R001", facts)) == 1
+    facts = CaseFacts(CHECK, documents=(doc("invoice"),), claims=(claim("declared_origin", "DE"),))
+    assert run("R001", facts) == []
+
+
+# R002
+
+
+def test_r002_needs_two_different_document_origins():
+    same = CaseFacts(CHECK, claims=(claim("declared_origin", "DE"), claim("declared_origin", "DE")))
+    assert run("R002", same) == []
+    different = CaseFacts(
+        CHECK, claims=(claim("declared_origin", "DE"), claim("declared_origin", "CN"))
+    )
+    (finding,) = run("R002", different)
+    assert finding.inputs == {"declared_origins": ["CN", "DE"]}
+    assert len(finding.evidence) == 2
+
+
+def test_r002_does_not_count_your_own_records():
+    facts = CaseFacts(
+        CHECK,
+        claims=(claim("declared_origin", "DE"), claim("declared_origin", "IE", "master_data")),
+    )
+    assert run("R002", facts) == []
+
+
+# R003
+
+
+def test_r003_recorded_origin_equal_to_hq_without_manufacturing_evidence():
+    base = (
+        claim("declared_origin", "IE", "master_data", by="Product master data", place=ROW_PLACE),
+        claim("hq_country", "IE", "master_data", place=ROW_PLACE),
+    )
+    (finding,) = run("R003", CaseFacts(CHECK, claims=base))
+    assert finding.inputs["recorded_origin"] == "IE"
+    # A manufacturing site in that country supports the recorded origin: no flag.
+    supported = CaseFacts(CHECK, claims=(*base, claim("manufacturing_country", "IE")))
+    assert run("R003", supported) == []
+
+
+def test_r003_silent_when_recorded_origin_differs_from_hq():
+    facts = CaseFacts(
+        CHECK,
+        claims=(
+            claim("declared_origin", "VN", "master_data", place=ROW_PLACE),
+            claim("hq_country", "IE", "master_data", place=ROW_PLACE),
+        ),
+    )
+    assert run("R003", facts) == []
+
+
+# R004
+
+
+def test_r004_two_manufacturer_names():
+    facts = CaseFacts(
+        CHECK, claims=(claim("manufacturer", "velmora"), claim("manufacturer", "tessaline"))
+    )
+    assert len(run("R004", facts)) == 1
+
+
+def test_r004_manufacturer_supplier_named_differently():
+    facts = CaseFacts(
+        CHECK,
+        supplier_role="manufacturer",
+        supplier_names=frozenset({"quorvane components"}),
+        claims=(claim("manufacturer", "other works"),),
+    )
+    assert len(run("R004", facts)) == 1
+    trader = CaseFacts(
+        CHECK,
+        supplier_role="trader",
+        supplier_names=frozenset({"tessaline trading"}),
+        claims=(claim("manufacturer", "velmora"),),
+    )
+    assert run("R004", trader) == []
+
+
+# R005
+
+
+def test_r005_part_number_not_in_product_identifiers():
+    facts = CaseFacts(
+        CHECK,
+        product_sku="PRD-3001",
+        product_identifiers=frozenset({"PRD3001", "TVPS4810"}),
+        documents=(
+            doc("invoice", field_("part_number", "TVPS4810", raw="TV-PS4810", ext="ok")),
+            doc(
+                "origin_declaration",
+                field_("part_number", "TVPS4810B", raw="TV-PS4810-B", ext="x"),
+                id_="d2",
+            ),
+        ),
+        part_matches={"x": "confirmed"},
+    )
+    (finding,) = run("R005", facts)
+    assert finding.key == "ext:x" and finding.document_id == "d2"
+    assert "confirmed" in finding.explanation  # a confirmed match does not hide the difference
+
+
+# R006
+
+
+def test_r006_expired_and_stale():
+    expired = doc(
+        "origin_declaration",
+        field_("valid_to", "2025-05-09"),
+        field_("document_date", "2024-05-10"),
+    )
+    (finding,) = run("R006", CaseFacts(CHECK, documents=(expired,)))
+    assert "expired" in finding.title
+    stale = doc("origin_certificate", field_("document_date", "2025-10-01"))
+    (finding,) = run("R006", CaseFacts(CHECK, documents=(stale,)))
+    assert finding.inputs["age_months"] == 14
+    fresh = doc("origin_certificate", field_("document_date", "2026-01-15"))
+    assert run("R006", CaseFacts(CHECK, documents=(fresh,))) == []
+
+
+def test_r006_threshold_comes_from_params():
+    stale = doc("origin_certificate", field_("document_date", "2026-01-15"))
+    rule = RULES_BY_ID["R006"]
+    assert rule.check(CaseFacts(CHECK, documents=(stale,)), {"max_age_months": 6})
+
+
+def test_r006_ignores_invoices():
+    old_invoice = doc("invoice", field_("document_date", "2020-01-01"))
+    assert run("R006", CaseFacts(CHECK, documents=(old_invoice,))) == []
+
+
+# R007
+
+
+def bom_line(line, missing):
+    return field_(
+        "bom_line", f"line {line}", details={"line": line, "missing": missing}, ext=f"b{line}"
+    )
+
+
+def test_r007_missing_origin_is_medium_quantity_only_is_low():
+    bom = doc("bom", bom_line(1, []), bom_line(2, ["origin"]), bom_line(3, ["quantity"]))
+    (finding,) = run("R007", CaseFacts(CHECK, documents=(bom,)))
+    assert finding.severity == "medium" and len(finding.evidence) == 2
+    only_qty = doc("bom", bom_line(1, ["quantity"]))
+    (finding,) = run("R007", CaseFacts(CHECK, documents=(only_qty,)))
+    assert finding.severity == "low"
+
+
+def test_r007_empty_bom_and_complete_bom():
+    assert len(run("R007", CaseFacts(CHECK, documents=(doc("bom"),)))) == 1
+    assert run("R007", CaseFacts(CHECK, documents=(doc("bom", bom_line(1, [])),))) == []
+
+
+# R008
+
+
+def test_r008_ship_from_differs_without_manufacturing_site():
+    claims = (claim("declared_origin", "VN"), claim("ship_from_country", "NL"))
+    (finding,) = run("R008", CaseFacts(CHECK, claims=claims))
+    assert finding.inputs == {"ship_from": ["NL"], "declared_origin": "VN"}
+    with_site = CaseFacts(CHECK, claims=(*claims, claim("manufacturing_country", "VN")))
+    assert run("R008", with_site) == []
+
+
+def test_r008_leaves_conflicting_declarations_to_r002():
+    claims = (
+        claim("declared_origin", "DE"),
+        claim("declared_origin", "CN"),
+        claim("ship_from_country", "CN"),
+    )
+    assert run("R008", CaseFacts(CHECK, claims=claims)) == []
+
+
+# R009
+
+
+def test_r009_only_unreviewed_low_confidence_fields_rules_use():
+    d = doc(
+        "origin_declaration",
+        field_("declared_origin", None, raw="P.R. China", confidence="0.40", ext="a"),
+        field_("valid_from", "2024-05-10", confidence="0.70", ext="b"),  # no rule reads it
+        field_("valid_to", "2025-05-09", confidence="0.70", status="confirmed", ext="c"),
+        field_("document_date", "2024-05-10", confidence="0.70", ext="d"),
+    )
+    findings = run("R009", CaseFacts(CHECK, documents=(d,)))
+    assert sorted(f.key for f in findings) == ["ext:a", "ext:d"]
+
+
+def test_findings_always_carry_evidence():
+    facts = CaseFacts(
+        CHECK,
+        documents=(doc("bom"), doc("invoice", id_="d2")),
+        claims=(
+            claim("declared_origin", "DE"),
+            claim("declared_origin", "CN"),
+            claim("manufacturer", "a"),
+            claim("manufacturer", "b"),
+        ),
+    )
+    for rule in RULES:
+        for finding in rule.check(facts, dict(rule.default_params)):
+            assert finding.evidence, rule.rule_id

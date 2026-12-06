@@ -59,6 +59,12 @@ PRODUCT_FIELDS = (
     FieldSpec("mpn", "Manufacturer part number", False, ("mpn", "mfr part no", "manufacturer pn")),
     FieldSpec("gtin", "GTIN / EAN", False, ("ean", "barcode", "upc")),
     FieldSpec("hs_code_declared", "HS code (declared)", False, ("hs code", "hs", "tariff code")),
+    FieldSpec(
+        "origin_country_recorded",
+        "Country of origin (as recorded)",
+        False,
+        ("country of origin", "coo", "origin country", "origin"),
+    ),
     FieldSpec("supplier_code", "Supplier code", False, ("supplier id", "vendor id", "vendor code")),
     FieldSpec("relation", "Supplier relation", False, ("relationship",)),
 )
@@ -232,6 +238,10 @@ def check_product_row(
             message = "HS code must be 6-10 digits."
             chk.add("error", "hs_code_declared", "invalid_hs", message, hs_raw)
 
+    origin = _country(
+        chk, "origin_country_recorded", _get(values, mapping, "origin_country_recorded")
+    )
+
     identifiers = []
     mpn = _get(values, mapping, "mpn")
     if mpn:
@@ -257,6 +267,7 @@ def check_product_row(
         "name": name,
         "description": _get(values, mapping, "description"),
         "hs_code_declared": hs,
+        "origin_country_recorded": origin,
         "identifiers": identifiers,
         "supplier_code": supplier_code.upper() if supplier_code else None,
         "relation": relation,

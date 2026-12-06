@@ -64,6 +64,18 @@ CLAIM_TYPES = (
 CLAIM_SOURCE_KINDS = ("document", "master_data")
 CLAIM_STATUSES = ("unreviewed", "accepted", "disputed")
 EVIDENCE_RELATIONS = ("supports", "contradicts", "context")
+FLAG_SEVERITIES = ("info", "low", "medium", "high")
+FLAG_STATUSES = ("open", "resolved")  # resolved = the rule no longer fires
+FLAG_REVIEW_STATUSES = ("unreviewed", "accepted", "dismissed", "needs_info")
+DIMENSIONS = (
+    "evidence_completeness",
+    "data_consistency",
+    "supplier_identity",
+    "document_freshness",
+    "origin_conflict",
+)
+REVIEW_TARGETS = ("flag", "claim", "extraction", "match")
+REVIEW_DECISIONS = ("accept", "dismiss", "needs_info", "correct", "establish_origin")
 
 
 class Workspace(IdMixin, Base):
@@ -212,6 +224,9 @@ class Product(IdMixin, Base):
     description: Mapped[str | None] = mapped_column(Text)
     # As declared by a source. The system never computes a tariff code.
     hs_code_declared: Mapped[str | None] = mapped_column(String(12))
+    # Country of origin as recorded in the customer's own system (e.g. an ERP field).
+    # Only a statement: it may have been copied from the supplier's HQ country (R003).
+    origin_country_recorded: Mapped[str | None] = mapped_column(CHAR(2))
     source_record_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_record.id"))
 
     identifiers: Mapped[list["ProductIdentifier"]] = relationship(
@@ -475,3 +490,119 @@ class AuditLog(IdMixin, Base):
     entity_id: Mapped[uuid.UUID | None] = mapped_column()
     before: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     after: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
+# ---------------------------------------------------------------- rules, flags, reviews
+
+
+class RuleDefinition(IdMixin, Base):
+    """The active settings of one rule in one workspace.
+
+    The logic lives in app/rules (versioned code); thresholds live here, so they can
+    change without a code change. Rows are created from the code defaults on first use.
+    """
+
+    __tablename__ = "rule_definition"
+    __table_args__ = (UniqueConstraint("workspace_id", "rule_id"),)
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspace.id"), index=True)
+    rule_id: Mapped[str] = mapped_column(String(8))  # "R001"
+    enabled: Mapped[bool] = mapped_column(default=True)
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+
+
+class RiskFlag(IdMixin, Base):
+    """A problem a rule found in a case, with the rule id and version that found it.
+
+    fingerprint identifies "the same finding" across re-runs (e.g. R006 on one
+    document), so a person's decision on a flag survives re-analysis.
+    """
+
+    __tablename__ = "risk_flag"
+    __table_args__ = (UniqueConstraint("case_id", "fingerprint"),)
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspace.id"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("investigation_case.id", ondelete="CASCADE"), index=True
+    )
+    rule_id: Mapped[str] = mapped_column(String(8))
+    rule_version: Mapped[str] = mapped_column(String(16))
+    fingerprint: Mapped[str] = mapped_column(String(200))
+    severity: Mapped[str] = mapped_column(str_enum("flag_severity", *FLAG_SEVERITIES))
+    dimension: Mapped[str] = mapped_column(str_enum("flag_dimension", *DIMENSIONS))
+    title: Mapped[str] = mapped_column(Text)
+    explanation: Mapped[str] = mapped_column(Text)  # from a template, never an LLM
+    suggested_action: Mapped[str] = mapped_column(Text)
+    inputs: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)  # values the rule used
+    supplier_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("supplier.id"))
+    product_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("product.id"))
+    document_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("document.id", ondelete="SET NULL")
+    )
+    status: Mapped[str] = mapped_column(str_enum("flag_status", *FLAG_STATUSES))
+    review_status: Mapped[str] = mapped_column(
+        str_enum("flag_review_status", *FLAG_REVIEW_STATUSES)
+    )
+    first_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    evidence: Mapped[list["FlagEvidence"]] = relationship(
+        back_populates="flag", cascade="all, delete-orphan", order_by="FlagEvidence.position"
+    )
+
+
+class FlagEvidence(IdMixin, Base):
+    """One piece of evidence behind a flag: where it is and what it says.
+
+    The location is copied (document, page, span, excerpt), so the trace still works
+    after claims are rebuilt.
+    """
+
+    __tablename__ = "flag_evidence"
+
+    flag_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("risk_flag.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    source_record_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("source_record.id", ondelete="SET NULL")
+    )
+    document_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("document.id", ondelete="SET NULL")
+    )
+    extraction_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("document_extraction.id", ondelete="SET NULL")
+    )
+    label: Mapped[str] = mapped_column(Text)  # "case3_invoice.pdf · page 1"
+    page: Mapped[int | None] = mapped_column(Integer)
+    span_start: Mapped[int | None] = mapped_column(Integer)
+    span_end: Mapped[int | None] = mapped_column(Integer)
+    excerpt: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str] = mapped_column(Text)  # what this evidence shows, e.g. "declares DE"
+
+    flag: Mapped[RiskFlag] = relationship(back_populates="evidence")
+
+
+class ReviewDecision(IdMixin, Base):
+    """A person's decision on a flag (later also claims, extractions, matches).
+
+    Append-only: a new decision is a new row; the target keeps the latest status.
+    `establish_origin` is the only way an origin can ever be established.
+    """
+
+    __tablename__ = "review_decision"
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspace.id"), index=True)
+    case_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("investigation_case.id", ondelete="CASCADE"), index=True
+    )
+    target_type: Mapped[str] = mapped_column(str_enum("review_target", *REVIEW_TARGETS))
+    target_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    decision: Mapped[str] = mapped_column(str_enum("review_decision_kind", *REVIEW_DECISIONS))
+    note: Mapped[str | None] = mapped_column(Text)
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    decided_by: Mapped[str] = mapped_column(String(320))

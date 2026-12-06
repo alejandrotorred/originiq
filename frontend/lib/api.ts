@@ -245,6 +245,57 @@ export type CaseSummary = {
   document_count: number;
   pending_matches: number;
   claim_count: number;
+  open_flags: number;
+  flags_by_severity: Partial<Record<Severity, number>>;
+};
+
+export type Severity = "info" | "low" | "medium" | "high";
+export type FlagReviewStatus = "unreviewed" | "accepted" | "dismissed" | "needs_info";
+export type FlagDecision = "accept" | "dismiss" | "needs_info";
+
+export type FlagEvidence = {
+  label: string;
+  note: string;
+  document_id: string | null;
+  extraction_id: string | null;
+  page: number | null;
+  span_start: number | null;
+  span_end: number | null;
+  excerpt: string | null;
+};
+
+export type Flag = {
+  id: string;
+  rule_id: string;
+  rule_version: string;
+  rule_name: string;
+  rule_description: string;
+  severity: Severity;
+  dimension: DimensionKey;
+  title: string;
+  explanation: string;
+  suggested_action: string;
+  inputs: Record<string, unknown>;
+  document_id: string | null;
+  status: "open" | "resolved";
+  review_status: FlagReviewStatus;
+  first_seen_at: string;
+  last_seen_at: string;
+  evidence: FlagEvidence[];
+  decisions: { decision: FlagDecision; note: string | null; decided_by: string; decided_at: string }[];
+};
+
+export type DimensionKey =
+  | "evidence_completeness"
+  | "data_consistency"
+  | "supplier_identity"
+  | "document_freshness"
+  | "origin_conflict";
+
+export type Dimension = {
+  key: DimensionKey;
+  status: "good" | "warn" | "bad" | "unknown";
+  inputs: Record<string, unknown>;
 };
 
 export type MatchStatus = "pending" | "confirmed" | "rejected";
@@ -328,6 +379,8 @@ export type CaseDetail = {
   unmatched: Mention[];
   needs_review: Mention[];
   claims: Claim[];
+  flags: Flag[];
+  dimensions: Dimension[];
   analyzed_at: string | null;
 };
 
@@ -336,6 +389,9 @@ export type AnalyzeResult = {
   claims: number;
   evidence: number;
   contradictions: number;
+  open_flags: number;
+  new_flags: number;
+  resolved_flags: number;
   case: CaseDetail;
 };
 
@@ -383,6 +439,19 @@ export function decideMatch(
   note?: string,
 ): Promise<Match> {
   return request(`/workspaces/${workspaceId}/match-candidates/${candidateId}/decision`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ decision, note }),
+  });
+}
+
+export function decideFlag(
+  workspaceId: string,
+  flagId: string,
+  decision: FlagDecision,
+  note?: string,
+): Promise<Flag> {
+  return request(`/workspaces/${workspaceId}/flags/${flagId}/decision`, {
     method: "POST",
     headers: JSON_HEADERS,
     body: JSON.stringify({ decision, note }),

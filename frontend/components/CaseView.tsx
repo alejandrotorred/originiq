@@ -5,14 +5,17 @@
 //  2. the Analyse button (match mentions + rebuild the origin statements),
 //  3. match candidates with Confirm / Reject,
 //  4. mentions with no match, and fields that must be reviewed first,
-//  5. the "origin picture": every statement side by side, grouped by kind, with its source.
+//  5. the "origin picture": every statement side by side, grouped by kind, with its source,
+//  6. the dashboard (dimensions + flags, see CaseDashboard).
 // The backend does all the work; this screen only shows results and sends decisions.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import CaseDashboard from "@/components/CaseDashboard";
 import {
   analyzeCase,
   attachDocument,
+  decideFlag,
   decideMatch,
   detachDocument,
   getCase,
@@ -21,6 +24,8 @@ import {
   type Claim,
   type ClaimType,
   type DocumentSummary,
+  type Flag,
+  type FlagDecision,
   type Match,
   type Mention,
   type SourceRef,
@@ -177,7 +182,7 @@ export default function CaseView({ caseId }: { caseId: string }) {
     run("analyze", async () => {
       const result = await analyzeCase(ws, caseId);
       setDetail(result.case);
-      setMessage(t.caseAnalyzeDone(result.claims, result.contradictions, result.new_candidates));
+      setMessage(t.caseAnalyzeDone(result.claims, result.open_flags, result.new_flags, result.resolved_flags));
     });
   const onAttach = () =>
     run("attach", async () => {
@@ -189,6 +194,11 @@ export default function CaseView({ caseId }: { caseId: string }) {
     run(`detach-${documentId}`, async () => {
       setDetail(await detachDocument(ws, caseId, documentId));
       await refreshDocs();
+    });
+  const onFlagDecision = (flag: Flag, decision: FlagDecision, note: string) =>
+    run(`flag-${flag.id}`, async () => {
+      const updated = await decideFlag(ws, flag.id, decision, note.trim() || undefined);
+      setDetail({ ...detail, flags: detail.flags.map((f) => (f.id === updated.id ? updated : f)) });
     });
   const onDecide = (m: Match, decision: "confirm" | "reject") =>
     run(`match-${m.id}`, async () => {
@@ -228,6 +238,14 @@ export default function CaseView({ caseId }: { caseId: string }) {
           </span>
         </div>
       </section>
+
+      <CaseDashboard
+        dimensions={detail.dimensions}
+        flags={detail.flags}
+        analyzed={detail.analyzed_at !== null}
+        busy={busy !== null}
+        onDecide={onFlagDecision}
+      />
 
       <section className="card" aria-labelledby="picture-heading">
         <h2 id="picture-heading">{t.pictureTitle}</h2>

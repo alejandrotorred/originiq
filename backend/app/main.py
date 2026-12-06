@@ -11,6 +11,7 @@ from app.config import APP_DISPLAY_NAME, APP_VERSION, get_settings
 from app.services.cases import CaseProblem
 from app.services.doc_extract import CorrectionError
 from app.services.documents import DocumentProblem
+from app.services.flags import FlagProblem
 from app.services.imports import ImportProblem
 from app.services.pdf_text import PdfError
 
@@ -64,6 +65,10 @@ def create_app() -> FastAPI:
     @app.exception_handler(CaseProblem)
     async def case_problem(_: Request, exc: CaseProblem) -> JSONResponse:
         return JSONResponse(status_code=exc.status, content=error_body(exc.code, str(exc)))
+
+    @app.exception_handler(FlagProblem)
+    async def flag_problem(_: Request, exc: FlagProblem) -> JSONResponse:
+        return JSONResponse(status_code=exc.status, content=error_body(exc.code, exc.message))
 
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(catalog.router, prefix=API_PREFIX)

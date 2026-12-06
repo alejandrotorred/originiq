@@ -84,7 +84,13 @@ PRODUCT_HEADER = [
     "HS code",
     "Vendor ID",
     "Relationship",
+    "Country of origin",
 ]
+
+# "Country of origin" as the made-up ERP records it. Most rows are empty (normal for
+# ERP exports). PRD-2002 is planted: the ERP copied the trader's HQ country (IE) into
+# the origin field, although the goods are made in Viet Nam -> rule R003.
+RECORDED_ORIGIN = {"PRD-1001": "DE", "PRD-1002": "DE", "PRD-2002": "IE", "PRD-2003": "VN"}
 
 
 def products() -> list[list[str]]:
@@ -149,6 +155,8 @@ def products() -> list[list[str]]:
     # A wrong check digit -> warning.
     good = rows[1][4]
     rows[1][4] = good[:-1] + str((int(good[-1]) + 1) % 10)
+    for row in rows:
+        row.append(RECORDED_ORIGIN.get(row[0], ""))
     return rows
 
 

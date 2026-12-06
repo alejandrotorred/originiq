@@ -67,7 +67,8 @@ function PageText({
   );
 }
 
-export default function DocumentReview({ documentId }: { documentId: string }) {
+// focusField: an extraction id to select on load (links from a flag's evidence).
+export default function DocumentReview({ documentId, focusField }: { documentId: string; focusField?: string }) {
   const { workspace, error: workspaceError } = useWorkspace();
   const [doc, setDoc] = useState<DocumentDetail | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -79,9 +80,19 @@ export default function DocumentReview({ documentId }: { documentId: string }) {
   useEffect(() => {
     if (!workspace) return;
     getDocument(workspace.id, documentId)
-      .then(setDoc)
+      .then((loaded) => {
+        setDoc(loaded);
+        const focused = loaded.extractions.find((e) => e.id === focusField);
+        if (focused) {
+          setSelectedId(focused.id);
+          setPage(focused.page_number);
+          requestAnimationFrame(() =>
+            document.getElementById(`span-${focused.id}`)?.scrollIntoView({ block: "center" }),
+          );
+        }
+      })
       .catch((err) => setError(errorText(err)));
-  }, [workspace, documentId]);
+  }, [workspace, documentId, focusField]);
 
   function select(field: Extraction) {
     setSelectedId(field.id);

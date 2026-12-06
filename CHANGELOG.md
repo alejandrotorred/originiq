@@ -56,3 +56,13 @@
 - Document list now shows which case a document belongs to.
 - Frontend: `/cases` (list + create) and `/cases/[id]` (origin picture side by side, matches with Confirm / Reject, fields to review first, documents).
 - Tests: 25 new (195 backend tests in total): scoring rules, Case 2 side-by-side claims with sources, Case 3 near part number and the correction that creates a conflict, decisions kept on re-analysis, audit, workspace isolation.
+
+## 2026-12-06 — Stage 5 rules & dashboard
+- Migration `2d7627497114`: `rule_definition`, `risk_flag`, `flag_evidence`, `review_decision`; `product.origin_country_recorded`.
+- Rules R001–R009 (`app/rules`): versioned pure functions over plain case facts, template explanations, thresholds from `rule_definition` (D-025, D-027).
+- Analyse now also runs the rules. Flags keep their review status across re-analysis and are marked resolved when a rule stops firing (D-026).
+- API: flags inside the case detail, `GET /workspaces/{ws}/flags/{id}`, `POST .../flags/{id}/decision` (accept / dismiss with note / needs info, audited), `GET /workspaces/{ws}/rules`.
+- Case dashboard: evidence completeness, data consistency, supplier identity, document freshness, origin statements, each with its inputs and limits. No combined score.
+- Frontend: dashboard and expandable flags on `/cases/[id]` (rule + version, why, values used, evidence, decision buttons, history); evidence links open `/documents/[id]?field=…` with the field highlighted; open-flag counts on `/cases`.
+- Products: optional "Country of origin (as recorded)" import column; demo `products.xlsx` regenerated with it (PRD-2002 = IE, planted for R003).
+- Tests: 29 new (224 backend tests in total): every rule on hand-made facts, the golden answer key for the three demo cases, evidence trace for every flag, decisions kept on re-analysis, threshold from the table, disabled rule, workspace isolation.

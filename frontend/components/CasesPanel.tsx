@@ -88,6 +88,7 @@ export default function CasesPanel() {
                     <th>{t.caseColDocs}</th>
                     <th>{t.caseColPending}</th>
                     <th>{t.caseColClaims}</th>
+                    <th>{t.caseColFlags}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -107,6 +108,16 @@ export default function CasesPanel() {
                         )}
                       </td>
                       <td>{c.claim_count}</td>
+                      <td>
+                        {c.open_flags}
+                        {(["high", "medium"] as const).map((s) =>
+                          c.flags_by_severity[s] ? (
+                            <span key={s} className={`pill ${s === "high" ? "pill-bad" : "pill-warn"} spaced`}>
+                              {c.flags_by_severity[s]} {t.severities[s].toLowerCase()}
+                            </span>
+                          ) : null,
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

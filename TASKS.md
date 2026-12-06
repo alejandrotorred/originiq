@@ -37,14 +37,24 @@
 - [x] Screens: `/cases` (list + create) and `/cases/[id]` (origin picture side by side, matches with Confirm / Reject, fields to review, documents)
 - [x] Case 2 shows HQ / ship-from / manufacturing / declared values side by side with sources (test + browser check)
 
-## Waiting for owner
-- [ ] Review Stage 4 and push
-- [ ] Approve moving to Stage 5
+- [x] Stage 4 pushed; owner approved Stage 5
 
-## Next — Stage 5 (rules & dashboard)
-- [ ] Rules R001–R009 with unit tests, each flag storing rule id, version and evidence
-- [ ] Golden test: each demo case yields exactly its expected flags
-- [ ] Flag detail with evidence trace; review decisions; case dashboard
+## Done — Stage 5 (2026-12-06)
+- [x] Rules R001–R009 as versioned pure functions (`app/rules`), with unit tests; thresholds in the `rule_definition` table
+- [x] Flags store rule id, rule version, inputs and evidence (document, page, span, excerpt); kept across re-analysis by fingerprint; resolved when the rule stops firing
+- [x] Golden test: Case 1 → none; Case 2 → R003, R004, R006, R008, R009; Case 3 (after the scripted "China" correction) → R002, R005, R007
+- [x] Every flag traces to its sources (AC6 test); evidence links open the document with the field highlighted
+- [x] Review decisions on flags (accept / dismiss with note / needs info), append-only `review_decision` + audit log
+- [x] Case dashboard: five dimensions, each with its inputs and limits; open-flag counts on the case list
+- [x] Product "Country of origin (as recorded)" import field; seed PRD-2002 = IE (planted for R003)
+
+## Waiting for owner
+- [ ] Review Stage 5 and push
+- [ ] Approve moving to Stage 6 (optional LLM) or skipping to Stage 7 (report & demo)
+
+## Next — Stage 6 (optional LLM)
+- [ ] `llm_client` interface with `none` default; one adapter; schema + citation checks
+- [ ] Narrative that cites only supplied evidence, or a deterministic template fallback (AC7)
 
 ## Backlog
 See ROADMAP stages 3–9.

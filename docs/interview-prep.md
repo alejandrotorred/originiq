@@ -2,7 +2,7 @@
 
 **Rule:** answers describe only what is implemented and measured. Until then, each answer is marked **[PLANNED]** and must be rewritten from real code and results. Never claim a feature, metric or deployment that does not exist.
 
-Status on 2026-12-05: Stages 1–4 implemented (health API, schema, spreadsheet import with provenance, supplier/product search, PDF upload with page text, field extraction and review, cases with entity matching and origin claims). Answers below marked **[DONE]** are backed by code and tests.
+Status on 2026-12-06: Stages 1–5 implemented (health API, schema, spreadsheet import with provenance, supplier/product search, PDF upload with page text, field extraction and review, cases with entity matching and origin claims, rules R001–R009 with flags, evidence trace, review decisions and a case dashboard). Answers below marked **[DONE]** are backed by code and tests.
 
 ---
 
@@ -30,8 +30,8 @@ Three steps: upload (parse + suggest a column mapping from header names and syno
 **How do you keep one customer's data away from another's?** [DONE, no auth yet]
 Every table has a `workspace_id`; every URL contains the workspace and every query filters by it. A record from another workspace returns 404, and there is a test for it. Login is planned before any shared deployment (Stage 8).
 
-**How do you handle conflicting documents?** [Claims DONE; flags PLANNED]
-Both statements are kept as separate claims, each with its source (file, page, exact text). Each claim gets evidence links to the others of the same kind: "supports" if the value is the same, "contradicts" if not. In Case 3 the invoice says Germany and the declaration says China; both appear side by side marked "conflict". A rule (R002, Stage 5) will raise a flag on that; the analyst decides.
+**How do you handle conflicting documents?** [DONE]
+Both statements are kept as separate claims, each with its source (file, page, exact text). Each claim gets evidence links to the others of the same kind: "supports" if the value is the same, "contradicts" if not. In Case 3 the invoice says Germany and the declaration says China; both appear side by side marked "conflict". Rule R002 raises a high-severity flag listing both statements with their pages; the analyst accepts, dismisses (with a note) or asks for more information, and that decision is stored separately and audited. Before a person corrects the unreadable "P.R. China", the system shows R009 ("check this value") instead of guessing, so the conflict only appears once a human has confirmed what the document says.
 
 **How do you match messy supplier names and part numbers?** [DONE]
 Three methods, from strict to loose: identical identifier after removing spaces and dashes (the only automatic one), identical cleaned name (score 0.95), and similar text (difflib ratio at least 0.80, capped below 0.95 so it never outranks an identical name). Names are never merged automatically, because two companies can share a cleaned name. A near part number shows what differs ("document has extra 'B'"). Every confirm or reject is audited, and re-analysing keeps the decisions. Tested on the demo cases.
@@ -45,8 +45,17 @@ Evidence passed with ids; output must be JSON matching a schema; every cited id 
 **What runs without an LLM?** [PLANNED]
 Everything except the optional AI narrative and optional AI field extraction.
 
-**How do you evaluate extraction and discrepancy detection?** [Extraction DONE; flags PLANNED]
-Three synthetic golden cases. For extraction, `data/demo/documents/expected_fields.json` lists all 58 expected fields (page, raw text, normalised value, confidence) and a test asserts an exact match for all 8 PDFs. Flags come in Stage 5. Stage 7 benchmark compares manual vs assisted. *(Numbers go here only after measuring. Synthetic results do not prove real-world accuracy.)*
+**How do you evaluate extraction and discrepancy detection?** [DONE on synthetic data]
+Three synthetic golden cases. For extraction, `data/demo/documents/expected_fields.json` lists all 58 expected fields (page, raw text, normalised value, confidence) and a test asserts an exact match for all 8 PDFs. For flags, a golden test fixes the answer key: Case 1 raises no flags, Case 2 exactly R003, R004, R006, R008, R009, and Case 3 (after the scripted correction) exactly R002, R005, R007. Another test checks that every flag has evidence and that document evidence points at a page and text span. Stage 7 benchmark compares manual vs assisted. *(Numbers go here only after measuring. Synthetic results do not prove real-world accuracy.)*
+
+**How do the rules work, and why not an LLM?** [DONE]
+Nine small Python functions. Each takes plain facts about a case (claims, document fields, match decisions, check date) and returns findings with evidence; no database, clock or AI inside, so each has unit tests with a few hand-made facts. Every flag stores the rule id and version, the values the rule used and where the evidence is (document, page, character span). Thresholds such as "documents older than 12 months are stale" live in a table, so they can change without code. The explanation is a fixed template with values filled in, so it can only say what the data says.
+
+**What happens to a flag when the data changes?** [DONE]
+Each finding has a fingerprint (rule + what it is about, e.g. one document). Re-analysis updates the existing flag and keeps the reviewer's decision; if the rule no longer fires, the flag is marked resolved rather than deleted, so the history stays visible.
+
+**Why no single risk score?** [DONE]
+The dashboard shows five separate views (evidence completeness, data consistency, supplier identity, document freshness, origin statements), each with its inputs and its limits. A single number would hide why a case looks risky and invite people to trust it more than the evidence allows.
 
 **Biggest data-quality risks?** [PLANNED]
 Name spelling variants, missing identifiers, intermediaries mistaken for manufacturers, stale declarations, and confusing HQ country with origin.

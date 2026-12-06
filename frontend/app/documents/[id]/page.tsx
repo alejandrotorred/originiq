@@ -6,22 +6,25 @@ import { t } from "@/lib/copy";
 export const metadata = { title: `${t.documentsTitle} · ${t.appName}` };
 
 type Params = Promise<{ id: string }>;
+type Search = Promise<{ field?: string | string[] }>;
 
 // The document id is only known at request time. With cacheComponents on, reading
 // it must happen inside <Suspense>, so the rest of the page can be built ahead of time.
-async function Review({ params }: { params: Params }) {
+// ?field=<extraction id> selects that field (used by links from flag evidence).
+async function Review({ params, searchParams }: { params: Params; searchParams: Search }) {
   const { id } = await params;
-  return <DocumentReview documentId={id} />;
+  const { field } = await searchParams;
+  return <DocumentReview documentId={id} focusField={typeof field === "string" ? field : undefined} />;
 }
 
-export default function DocumentReviewPage({ params }: { params: Params }) {
+export default function DocumentReviewPage({ params, searchParams }: { params: Params; searchParams: Search }) {
   return (
     <main className="container xwide">
       <p>
         <Link href="/documents">{t.backToDocuments}</Link>
       </p>
       <Suspense fallback={<p>{t.checking}</p>}>
-        <Review params={params} />
+        <Review params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );

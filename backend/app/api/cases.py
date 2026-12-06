@@ -5,6 +5,7 @@ shape the response. Every path includes the workspace id (D-014).
 """
 
 import uuid
+from collections import Counter
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
@@ -16,8 +17,10 @@ from app.db.models import (
     EntityMatchCandidate,
     InvestigationCase,
     OriginClaim,
+    RiskFlag,
     SourceRecord,
 )
+from app.rules.definitions import RULES, RULES_BY_ID
 from app.schemas.cases import (
     AnalyzeOut,
     AttachIn,
@@ -25,16 +28,22 @@ from app.schemas.cases import (
     CaseIn,
     CaseSummary,
     ClaimOut,
+    DimensionOut,
     EvidenceOut,
+    FlagDecisionIn,
+    FlagDecisionOut,
+    FlagEvidenceOut,
+    FlagOut,
     MatchDecisionIn,
     MatchEntity,
     MatchOut,
     MentionOut,
+    RuleOut,
     SourceRef,
 )
 from app.schemas.catalog import ProductSummary, SupplierSummary
 from app.schemas.documents import DocumentSummary
-from app.services import cases, claims, matching
+from app.services import cases, claims, dashboard, flags, matching
 
 router = APIRouter(tags=["cases"])
 
@@ -127,6 +136,47 @@ def claim_out(c: OriginClaim) -> ClaimOut:
     )
 
 
+def flag_out(flag: RiskFlag, decisions: list) -> FlagOut:
+    rule = RULES_BY_ID[flag.rule_id]
+    return FlagOut(
+        id=flag.id,
+        rule_id=flag.rule_id,
+        rule_version=flag.rule_version,
+        rule_name=rule.name,
+        rule_description=rule.description,
+        severity=flag.severity,
+        dimension=flag.dimension,
+        title=flag.title,
+        explanation=flag.explanation,
+        suggested_action=flag.suggested_action,
+        inputs=flag.inputs,
+        document_id=flag.document_id,
+        status=flag.status,
+        review_status=flag.review_status,
+        first_seen_at=flag.first_seen_at,
+        last_seen_at=flag.last_seen_at,
+        evidence=[
+            FlagEvidenceOut(
+                label=ev.label,
+                note=ev.note,
+                document_id=ev.document_id,
+                extraction_id=ev.extraction_id,
+                page=ev.page,
+                span_start=ev.span_start,
+                span_end=ev.span_end,
+                excerpt=ev.excerpt,
+            )
+            for ev in flag.evidence
+        ],
+        decisions=[
+            FlagDecisionOut(
+                decision=d.decision, note=d.note, decided_by=d.decided_by, decided_at=d.created_at
+            )
+            for d in decisions
+        ],
+    )
+
+
 def detail_out(session: Session, case: InvestigationCase) -> CaseDetail:
     candidates = session.scalars(
         select(EntityMatchCandidate)
@@ -149,6 +199,9 @@ def detail_out(session: Session, case: InvestigationCase) -> CaseDetail:
         )
         .order_by(OriginClaim.claim_type, OriginClaim.source_kind.desc(), OriginClaim.asserted_by)
     ).all()
+    flag_rows = flags.case_flags(session, case)
+    decisions = flags.decisions_for(session, [f.id for f in flag_rows])
+    facts = flags.load_facts(session, case)
     order = {e.id: i for i, e in enumerate(mentions)}
     candidates = sorted(candidates, key=lambda c: (order.get(c.extraction_id, 0), -c.score))
     return CaseDetail(
@@ -166,6 +219,10 @@ def detail_out(session: Session, case: InvestigationCase) -> CaseDetail:
         unmatched=[mention_out(e) for e in mentions if e.id not in resolved],
         needs_review=[mention_out(e) for e in claims.needs_review(session, case)],
         claims=[claim_out(c) for c in claim_rows],
+        flags=[flag_out(f, decisions[f.id]) for f in flag_rows],
+        dimensions=[
+            DimensionOut(**d) for d in dashboard.dimensions(session, case, facts, flag_rows)
+        ],
         analyzed_at=cases.last_analyzed(session, case),
     )
 
@@ -190,6 +247,9 @@ def list_cases(workspace: WorkspaceDep, session: SessionDep):
         claim_count = len(
             session.scalars(select(OriginClaim.id).where(OriginClaim.case_id == case.id)).all()
         )
+        open_severities = session.scalars(
+            select(RiskFlag.severity).where(RiskFlag.case_id == case.id, RiskFlag.status == "open")
+        ).all()
         out.append(
             CaseSummary(
                 id=case.id,
@@ -201,6 +261,8 @@ def list_cases(workspace: WorkspaceDep, session: SessionDep):
                 document_count=len(cases.case_documents(session, case)),
                 pending_matches=sum(s == "pending" for s in candidates),
                 claim_count=claim_count,
+                open_flags=len(open_severities),
+                flags_by_severity=dict(Counter(open_severities)),
             )
         )
     return out
@@ -264,6 +326,9 @@ def analyze_case(workspace: WorkspaceDep, case_id: uuid.UUID, session: SessionDe
         claims=summary["claims"],
         evidence=summary["evidence"],
         contradictions=summary["contradictions"],
+        open_flags=summary["flags"]["open"],
+        new_flags=summary["flags"]["new"],
+        resolved_flags=summary["flags"]["resolved"],
         case=detail_out(session, case),
     )
 
@@ -282,3 +347,47 @@ def decide_match(
     if candidate is None:
         raise HTTPException(status_code=404, detail="Match candidate not found")
     return match_out(matching.decide(session, candidate, body.decision, actor, body.note))
+
+
+@router.get("/workspaces/{workspace_id}/flags/{flag_id}", response_model=FlagOut)
+def flag_detail(workspace: WorkspaceDep, flag_id: uuid.UUID, session: SessionDep):
+    flag = flags.get_flag(session, workspace.id, flag_id)
+    if flag is None:
+        raise HTTPException(status_code=404, detail="Flag not found")
+    return flag_out(flag, flags.decisions_for(session, [flag.id])[flag.id])
+
+
+@router.post("/workspaces/{workspace_id}/flags/{flag_id}/decision", response_model=FlagOut)
+def decide_flag(
+    workspace: WorkspaceDep,
+    flag_id: uuid.UUID,
+    body: FlagDecisionIn,
+    session: SessionDep,
+    actor: ActorDep,
+):
+    flag = flags.get_flag(session, workspace.id, flag_id)
+    if flag is None:
+        raise HTTPException(status_code=404, detail="Flag not found")
+    flags.decide(session, flag, body.decision, actor, body.note)
+    return flag_out(flag, flags.decisions_for(session, [flag.id])[flag.id])
+
+
+@router.get("/workspaces/{workspace_id}/rules", response_model=list[RuleOut])
+def list_rules(workspace: WorkspaceDep, session: SessionDep):
+    """The rules with this workspace's settings (thresholds live in rule_definition)."""
+    settings = flags.rule_settings(session, workspace.id)
+    session.commit()
+    return [
+        RuleOut(
+            rule_id=r.rule_id,
+            version=r.version,
+            name=r.name,
+            severity=r.severity,
+            dimension=r.dimension,
+            description=r.description,
+            suggested_action=r.suggested_action,
+            enabled=settings[r.rule_id].enabled,
+            params=flags.effective_params(r, settings[r.rule_id]),
+        )
+        for r in RULES
+    ]

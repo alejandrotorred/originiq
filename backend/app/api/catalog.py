@@ -205,6 +205,7 @@ def product_detail(workspace: WorkspaceDep, product_id: uuid.UUID, session: Sess
         name=product.name,
         hs_code_declared=product.hs_code_declared,
         description=product.description,
+        origin_country_recorded=product.origin_country_recorded,
         identifiers=product.identifiers,
         suppliers=[
             ProductSupplierLink(

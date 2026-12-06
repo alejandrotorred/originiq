@@ -2,6 +2,8 @@
 
 A claim records *what a source says*, never what is true (D-003):
 - From supplier master data: HQ country, operating country, ship-from country.
+- From product master data: the origin country recorded in the customer's own system
+  (a declared_origin claim by "Product master data"; it may be a copied HQ country).
 - From the case's documents: declared origin, ship-from country, manufacturing-site
   country and manufacturer name, each pointing to the exact page and text span.
 
@@ -28,6 +30,7 @@ from app.db.models import (
     EvidenceItem,
     InvestigationCase,
     OriginClaim,
+    Product,
     SourceRecord,
     Supplier,
 )
@@ -43,6 +46,7 @@ FIELD_TO_CLAIM = {
 # Supplier address type -> claim type (a "registered" address is the HQ, already covered).
 ADDRESS_TO_CLAIM = {"operating": "operating_country", "ship_from": "ship_from_country"}
 MASTER_DATA = "Supplier master data"
+PRODUCT_MASTER_DATA = "Product master data"
 CLAIM_LABELS = {
     "hq_country": "HQ country",
     "operating_country": "Operating country",
@@ -178,6 +182,22 @@ def build_claims(session: Session, case: InvestigationCase) -> BuildSummary:
                 source = session.get(SourceRecord, address.source_record_id)
                 assert source is not None
                 add(claim_type, address.country, source, **common)
+
+    if case.product_id:
+        product = session.scalar(
+            select(Product)
+            .where(Product.id == case.product_id)
+            .options(selectinload(Product.source_record))
+        )
+        assert product is not None
+        if product.origin_country_recorded:
+            add(
+                "declared_origin",
+                product.origin_country_recorded,
+                product.source_record,
+                asserted_by=PRODUCT_MASTER_DATA,
+                source_kind="master_data",
+            )
 
     # 2. The case's documents.
     documents = session.scalars(

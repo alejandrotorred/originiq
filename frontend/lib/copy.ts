@@ -20,7 +20,7 @@ export const copy = {
     statusNotConfigured: "Not configured",
     retry: "Check again",
     stageNote:
-      "Stage 4: cases. Import spreadsheets, upload and review PDFs, then group them in a case to match names and part numbers and compare who says what about origin. Rules and flags arrive in Stage 5.",
+      "Stage 5: rules and dashboard. Import spreadsheets, upload and review PDFs, group them in a case, and let nine rules flag what looks wrong or missing, each flag traced to its source.",
     goToImport: "Import a spreadsheet →",
     goToDocuments: "Upload and review documents →",
     goToCases: "Open investigation cases →",
@@ -155,6 +155,7 @@ export const copy = {
     caseColDocs: "Documents",
     caseColPending: "Matches to check",
     caseColClaims: "Statements",
+    caseColFlags: "Open flags",
     caseNewTitle: "New case",
     caseTitleLabel: "Title",
     caseSupplierLabel: "Supplier",
@@ -171,8 +172,8 @@ export const copy = {
     caseAnalyzing: "Analysing…",
     caseAnalyzedAt: (when: string) => `Last analysed ${when}.`,
     caseNeverAnalyzed: "Not analysed yet. Analyse the case after attaching or reviewing documents.",
-    caseAnalyzeDone: (claims: number, contradictions: number, candidates: number) =>
-      `Found ${claims} statement${claims === 1 ? "" : "s"}, ${contradictions} contradiction${contradictions === 1 ? "" : "s"}, ${candidates} new match candidate${candidates === 1 ? "" : "s"}.`,
+    caseAnalyzeDone: (claims: number, flags: number, newFlags: number, resolved: number) =>
+      `Found ${claims} statement${claims === 1 ? "" : "s"} and ${flags} open flag${flags === 1 ? "" : "s"} (${newFlags} new, ${resolved} resolved since last time).`,
     caseDocsTitle: "Documents in this case",
     caseNoDocs: "No documents attached.",
     caseAttachLabel: "Attach a document",
@@ -226,6 +227,88 @@ export const copy = {
       manufacturer: "Manufacturer",
     } as Record<string, string>,
     masterData: "your records",
+
+    // Dashboard: dimensions
+    dashboardTitle: "Case dashboard",
+    dashboardIntro:
+      "Five separate views of the evidence. There is deliberately no single score: each view shows what it is based on.",
+    dimensionStatus: { good: "OK", warn: "Check", bad: "Problem", unknown: "No data" } as Record<string, string>,
+    dimensionLabels: {
+      evidence_completeness: "Evidence completeness",
+      data_consistency: "Data consistency",
+      supplier_identity: "Supplier identity",
+      document_freshness: "Document freshness",
+      origin_conflict: "Origin statements",
+    } as Record<string, string>,
+    dimensionLimits: {
+      evidence_completeness: "Counts document types present, not whether they are correct.",
+      data_consistency: "Based on open flags R002, R004 and R005.",
+      supplier_identity: "Based on matches between the documents' seller name and the case supplier.",
+      document_freshness: "Only declarations and certificates of origin are checked.",
+      origin_conflict: "Document statements only; your own records are shown separately.",
+    } as Record<string, string>,
+    evidenceTypes: {
+      origin_document: "declaration or certificate",
+      invoice: "invoice",
+      tech_sheet: "technical sheet",
+      bom: "bill of materials",
+      manufacturer: "manufacturer named",
+    } as Record<string, string>,
+    dimPresent: (items: string) => `Have: ${items}`,
+    dimMissing: (items: string) => `Missing: ${items}`,
+    dimNothing: "none",
+    dimConsistency: (n: number, rules: string) =>
+      n === 0 ? "No open conflict flags." : `${n} open conflict flag${n === 1 ? "" : "s"} (${rules}).`,
+    identityLevels: {
+      person: "Seller name confirmed by a person.",
+      exact: "Matched by an exact identifier.",
+      candidate: "Only possible matches so far: confirm one below.",
+      unresolved: "The documents' seller does not match the case supplier.",
+      no_supplier: "No supplier set for this case.",
+    } as Record<string, string>,
+    freshnessStates: {
+      current: "current",
+      expired: "expired",
+      stale: "too old",
+      undated: "no date",
+    } as Record<string, string>,
+    dimFreshDoc: (file: string, state: string, date: string | null) =>
+      `${file}: ${state}${date ? ` (dated ${date})` : ""}`,
+    dimNoOriginDocs: "No declaration or certificate in the case.",
+    dimDeclared: (value: string, n: number) => `${value} in ${n} document${n === 1 ? "" : "s"}`,
+    dimNoDeclared: "No document declares an origin.",
+    dimRecorded: (value: string) => `Your records say ${value}.`,
+
+    // Dashboard: flags
+    flagsTitle: "Flags",
+    flagsIntro:
+      "What the rules found. A flag is a reason to look closer, not a conclusion. Open one to see the rule, the values it used and the evidence.",
+    flagsNone: "No open flags.",
+    flagsNotRun: "Analyse the case to run the rules.",
+    flagsResolvedTitle: (n: number) => `Resolved (${n}): the rule no longer fires`,
+    severities: { high: "High", medium: "Medium", low: "Low", info: "Info" } as Record<string, string>,
+    flagReviewStatuses: {
+      unreviewed: "Not reviewed",
+      accepted: "Accepted",
+      dismissed: "Dismissed",
+      needs_info: "Needs info",
+    } as Record<string, string>,
+    flagRule: (id: string, version: string, name: string) => `${id} v${version} · ${name}`,
+    flagWhenFires: "Fires when",
+    flagWhy: "Why it fired",
+    flagInputs: "Values the rule used",
+    flagEvidence: "Evidence",
+    flagAction: "Suggested action",
+    flagOpenSource: "open",
+    flagDecisionTitle: "Your decision",
+    flagNoteLabel: "Note (required to dismiss)",
+    flagAccept: "Accept",
+    flagDismiss: "Dismiss",
+    flagNeedsInfo: "Needs info",
+    flagHistory: "History",
+    flagDecisionLine: (decision: string, who: string, when: string, note: string | null) =>
+      `${decision} by ${who}, ${when}${note ? `: “${note}”` : ""}`,
+    flagDecisionWords: { accept: "Accepted", dismiss: "Dismissed", needs_info: "Needs info" } as Record<string, string>,
   },
 } as const;
 

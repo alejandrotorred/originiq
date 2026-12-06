@@ -172,12 +172,15 @@ def test_case2_shows_hq_ship_from_manufacturing_and_declared_separately(client, 
     assert by_type == {
         "hq_country": {"IE"},
         "ship_from_country": {"NL"},
-        "declared_origin": {"VN"},
+        # VN from the two documents; IE is what the (made-up) ERP recorded: the HQ
+        # country copied into the origin field (planted for rule R003).
+        "declared_origin": {"VN", "IE"},
         "manufacturer": {"velmora precision", "tessaline trading"},
     }
     # No manufacturing-site evidence at all: shown as missing, never guessed from HQ.
     assert "manufacturing_country" not in by_type
-    assert result["contradictions"] == 1  # the two manufacturer names
+    # The two manufacturer names, plus the ERP origin against each document.
+    assert result["contradictions"] == 3
 
     # Every claim has a source; document claims point at the exact text.
     for claim in case["claims"]:
@@ -185,6 +188,8 @@ def test_case2_shows_hq_ship_from_manufacturing_and_declared_separately(client, 
         if claim["source_kind"] == "document":
             assert source["page"] == 1 and source["excerpt"] == claim["value_as_printed"]
             assert source["label"].endswith("· page 1")
+        elif claim["asserted_by"] == "Product master data":
+            assert source["label"].startswith("products.xlsx · row ")
         else:
             assert source["label"] == "suppliers.csv · row 3"
     ship_doc = next(

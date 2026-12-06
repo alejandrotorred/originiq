@@ -198,6 +198,7 @@ def _write_product(
         name=clean["name"],
         description=clean["description"],
         hs_code_declared=clean["hs_code_declared"],
+        origin_country_recorded=clean.get("origin_country_recorded"),
         source_record_id=source_id,
     )
     product.identifiers.append(
