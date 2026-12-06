@@ -1,7 +1,7 @@
 "use client";
 
-// Loads the workspace to work in. There is no login until Stage 8, so this is the
-// first (demo) workspace. undefined = loading, null = none found.
+// Loads the workspace to work in: the first (demo) workspace. Sign-in uses one shared
+// access code (D-032), so there is no per-user workspace choice yet. undefined = loading, null = none found.
 
 import { useEffect, useState } from "react";
 import { ApiError, listWorkspaces, type Workspace } from "@/lib/api";

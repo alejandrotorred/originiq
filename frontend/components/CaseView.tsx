@@ -18,7 +18,8 @@ import NarrativePanel from "@/components/NarrativePanel";
 import {
   analyzeCase,
   attachDocument,
-  caseReportUrl,
+  downloadCaseReport,
+  openCaseReport,
   decideFlag,
   decideMatch,
   detachDocument,
@@ -242,10 +243,21 @@ export default function CaseView({ caseId }: { caseId: string }) {
           </span>
         </div>
         <div className="actions">
-          <a href={caseReportUrl(ws, caseId)} target="_blank" rel="noopener noreferrer" data-testid="report-link">
+          <button
+            type="button"
+            className="secondary"
+            data-testid="report-link"
+            onClick={() => openCaseReport(ws, caseId).catch((err) => setError(errorText(err)))}
+          >
             {t.reportOpen}
-          </a>
-          <a href={caseReportUrl(ws, caseId, true)}>{t.reportDownload}</a>
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => downloadCaseReport(ws, caseId).catch((err) => setError(errorText(err)))}
+          >
+            {t.reportDownload}
+          </button>
         </div>
         <p className="note compact">{t.reportHint}</p>
       </section>

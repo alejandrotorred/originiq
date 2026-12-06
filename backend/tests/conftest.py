@@ -5,7 +5,15 @@ app's sessions run inside it using SAVEPOINTs, so their commit() calls succeed, 
 everything is rolled back when the test ends. The real database stays unchanged.
 """
 
-import uuid
+import os
+
+# Tests start from known settings, whatever the developer's .env says. Tests that
+# need sign-in, rate limits or the PDF child process switch them on themselves.
+os.environ["ACCESS_CODE"] = ""
+os.environ["RATE_LIMITS_ENABLED"] = "false"
+os.environ["PDF_ISOLATION"] = "inline"
+
+import uuid  # noqa: E402
 from collections.abc import Callable, Iterator
 from pathlib import Path
 

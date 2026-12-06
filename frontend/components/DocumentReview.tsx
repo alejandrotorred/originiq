@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  documentFileUrl,
+  downloadDocumentFile,
   getDocument,
   reviewExtraction,
   type DocumentDetail,
@@ -145,7 +145,15 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
             {t.reviewSummary(doc.extractions.length, pending.length, lowCount)}
           </span>
           {" · "}
-          <a href={documentFileUrl(workspace.id, doc.id)}>{t.reviewDownload}</a>
+          <button
+            type="button"
+            className="linklike"
+            onClick={() =>
+              downloadDocumentFile(workspace.id, doc.id, doc.file_name).catch((err) => setError(errorText(err)))
+            }
+          >
+            {t.reviewDownload}
+          </button>
         </p>
         <p className="note compact">{t.reviewIntro}</p>
         {doc.status === "no_text" && <p className="alert">{t.docNoText}</p>}

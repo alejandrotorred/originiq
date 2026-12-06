@@ -28,9 +28,59 @@ class Settings(BaseSettings):
     # Uploaded PDFs are saved here as <workspace id>/<sha256>.pdf (git-ignored).
     upload_dir: Path = REPO_ROOT / "data" / "uploads"
 
+    # Sign-in (D-032). Empty access_code = no sign-in (local development only).
+    # Production refuses to start without both values (see check_production_settings).
+    access_code: str = ""
+    session_secret: str = ""
+    session_hours: float = 8.0
+
+    # Rate limits per client address, requests per minute (D-033).
+    rate_limits_enabled: bool = True
+    rate_limit_default: int = 300
+    rate_limit_heavy: int = 20
+    rate_limit_sign_in: int = 10
+
+    # PDF reading in a separate process (D-035): "auto" = process outside development.
+    pdf_isolation: str = "auto"
+    pdf_timeout_seconds: float = 20.0
+    pdf_memory_mb: int = 1024  # address-space cap for the child (Linux/macOS only)
+    pdf_max_parallel: int = 2
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def auth_required(self) -> bool:
+        return bool(self.access_code)
+
+    @property
+    def pdf_in_process(self) -> bool:
+        if self.pdf_isolation == "auto":
+            return self.app_env != "development"
+        return self.pdf_isolation == "process"
+
+
+MIN_SECRET_LENGTH = 32
+
+
+def check_production_settings(settings: Settings) -> list[str]:
+    """Problems that make the settings unsafe to serve to the internet (empty = fine).
+
+    Applies when APP_ENV is anything but "development", so a typo fails closed.
+    """
+    if settings.app_env == "development":
+        return []
+    problems = []
+    if len(settings.access_code) < 8:
+        problems.append("ACCESS_CODE must be set (at least 8 characters).")
+    if len(settings.session_secret) < MIN_SECRET_LENGTH:
+        problems.append(f"SESSION_SECRET must be at least {MIN_SECRET_LENGTH} characters.")
+    if not settings.rate_limits_enabled:
+        problems.append("RATE_LIMITS_ENABLED must stay on.")
+    if any("localhost" in o or "127.0.0.1" in o for o in settings.cors_origin_list):
+        problems.append("CORS_ORIGINS must list only the deployed frontend address.")
+    return problems
 
 
 @lru_cache

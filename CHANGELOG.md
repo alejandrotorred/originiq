@@ -86,3 +86,12 @@
 - The flag answer key moved to `services/demo.py` (`EXPECTED_FLAGS`), shared by tests, reset and benchmark.
 - Tests: 13 new (272 backend tests in total): report content, escaping, CSP, download name, stale summary, workspace isolation; reset (known flags, wipes changes, keeps audit log, refuses non-demo, other workspaces untouched); benchmark end to end.
 
+## 2026-12-06 — Stage 8 (part 1): ready to deploy, nothing deployed yet
+- Sign-in with a shared access code and signed, expiring session tokens; every route except health and sign-in needs it when `ACCESS_CODE` is set; frontend sign-in form and sign-out; report and PDF downloads fetched with the token (D-032).
+- Production settings check: any `APP_ENV` other than development refuses to start without access code, session secret, rate limits and a real CORS origin; API docs hidden outside development.
+- Rate limits per client address (sign-in 10/min, heavy 20/min, other 300/min) with 429 + `Retry-After` (D-033).
+- JSON request logs with request ids, route templates and durations; unhandled errors answered as `internal_error` with the request id; basic security headers (D-034).
+- PDF parsing in a separate process with a 20 s timeout, a memory cap on Linux/macOS and at most 2 at once (D-035).
+- Case report carries its no-script CSP as a `<meta>` tag as well.
+- Tests: 62 new backend tests (sign-in, tokens, production guard, rate limits, logging, child process).
+

@@ -1,13 +1,15 @@
 """FastAPI application factory. Routes stay thin; logic lives in app/services."""
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from app.api import cases, catalog, demo, documents, health, narrative, report
-from app.config import APP_DISPLAY_NAME, APP_VERSION, get_settings
+from app.api import auth, cases, catalog, demo, documents, health, narrative, report
+from app.api.deps import require_sign_in
+from app.config import APP_DISPLAY_NAME, APP_VERSION, check_production_settings, get_settings
+from app.middleware import add_middleware, configure_logging, error_body
 from app.services.cases import CaseProblem
 from app.services.demo import DemoProblem
 from app.services.doc_extract import CorrectionError
@@ -15,28 +17,53 @@ from app.services.documents import DocumentProblem
 from app.services.flags import FlagProblem
 from app.services.imports import ImportProblem
 from app.services.pdf_text import PdfError
+from app.services.rate_limit import RateLimiter
 
 API_PREFIX = "/api/v1"
 
 
-def error_body(code: str, message: str, details: object | None = None) -> dict:
-    return {"error": {"code": code, "message": message, "details": details or {}}}
-
-
 def create_app() -> FastAPI:
-    app = FastAPI(title=f"{APP_DISPLAY_NAME} API", version=APP_VERSION)
+    settings = get_settings()
+    problems = check_production_settings(settings)
+    if problems:
+        # Fail closed: an unsafe deployment does not start at all.
+        detail = " ".join(problems)
+        raise RuntimeError(f"Unsafe settings for APP_ENV={settings.app_env}: {detail}")
+    configure_logging()
 
+    # The interactive API docs are for development only.
+    dev = settings.app_env == "development"
+    app = FastAPI(
+        title=f"{APP_DISPLAY_NAME} API",
+        version=APP_VERSION,
+        docs_url="/docs" if dev else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if dev else None,
+    )
+
+    limiter = None
+    if settings.rate_limits_enabled:
+        limiter = RateLimiter(
+            limits={
+                "default": settings.rate_limit_default,
+                "heavy": settings.rate_limit_heavy,
+                "sign_in": settings.rate_limit_sign_in,
+            }
+        )
+    add_middleware(app, limiter)
+    # Added last, so it runs first: even 429 and 500 answers get CORS headers.
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=get_settings().cors_origin_list,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_origins=settings.cors_origin_list,
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["Content-Disposition", "X-Request-ID", "Retry-After"],
     )
 
     @app.exception_handler(HTTPException)
     async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
         body = error_body(f"http_{exc.status_code}", str(exc.detail))
-        return JSONResponse(status_code=exc.status_code, content=body)
+        return JSONResponse(status_code=exc.status_code, content=body, headers=exc.headers)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -75,13 +102,13 @@ def create_app() -> FastAPI:
     async def demo_problem(_: Request, exc: DemoProblem) -> JSONResponse:
         return JSONResponse(status_code=403, content=error_body("not_demo", str(exc)))
 
+    # Open to everyone: health (for the host's checks) and sign-in itself.
     app.include_router(health.router, prefix=API_PREFIX)
-    app.include_router(catalog.router, prefix=API_PREFIX)
-    app.include_router(documents.router, prefix=API_PREFIX)
-    app.include_router(cases.router, prefix=API_PREFIX)
-    app.include_router(narrative.router, prefix=API_PREFIX)
-    app.include_router(report.router, prefix=API_PREFIX)
-    app.include_router(demo.router, prefix=API_PREFIX)
+    app.include_router(auth.router, prefix=API_PREFIX)
+    # Everything else needs a session token when an access code is configured.
+    signed_in = [Depends(require_sign_in)]
+    for module in (catalog, documents, cases, narrative, report, demo):
+        app.include_router(module.router, prefix=API_PREFIX, dependencies=signed_in)
     return app
 
 

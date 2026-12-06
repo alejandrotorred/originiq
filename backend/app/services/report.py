@@ -482,6 +482,10 @@ def render_case_report(
     return (
         "<!DOCTYPE html>\n"
         '<html lang="en"><head><meta charset="utf-8">'
+        # The same no-script policy as the HTTP header, inside the page itself, so it
+        # still applies when the page is opened from a saved file or a blob: URL (D-032).
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
+        "style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">"
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<meta name="robots" content="noindex">'
         f"<title>{esc(APP_DISPLAY_NAME)} case report · {esc(detail.title)}</title>"

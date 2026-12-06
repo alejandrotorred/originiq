@@ -66,15 +66,25 @@
 - [x] Five-minute demo script (`docs/demo-script.md`), screenshots (`docs/screenshots/`), AC1–AC9 evidence (`docs/acceptance.md`)
 - [x] Case event timestamps set in Python (stale-summary check right inside one transaction)
 
+## Done — Stage 8 part 1: hardening, no accounts needed (2026-12-06)
+- [x] Sign-in with shared access code + signed session tokens; frontend sign-in form; files fetched with the token (D-032)
+- [x] Production settings guard (fail closed); API docs off outside development
+- [x] Rate limits per client and bucket, 429 with `Retry-After` (D-033)
+- [x] JSON request logs, request ids, safe 500s, security headers (D-034)
+- [x] PDF parsing in a child process with timeout, memory cap (Linux), max 2 parallel (D-035)
+- [x] Browser check with sign-in on: wrong code refused, right code works, report 401 without token / 200 with, PDF upload through the child process
+
 ## Waiting for owner
-- [ ] Review Stage 7 and push
+- [ ] Review Stage 8 part 1 and push
+- [ ] Pick a host for the backend, the database and the frontend (I re-check current free-tier limits first; needs accounts, no card)
 - [ ] Manual baseline: time the 3 cases by hand with the protocol in `docs/benchmark/README.md` (needs a person; ideally someone who has not seen the answer keys)
 - [ ] Hosted LLM adapter: pick a provider (or none) — needs an account/API key and may cost money (D-008)
 - [ ] Playwright for AC1/AC3 browser tests? (new tool; optional)
-- [ ] Approve moving to Stage 8 (deploy: re-check free tiers, auth before sharing, health checks, logs, rate limits)
 
-## Next — Stage 8 (deploy)
-- [ ] Re-check free-tier limits; auth before sharing (the demo reset route must be protected); structured logs; rate limits; PDF parsing in a separate process with limits
+## Next — Stage 8 part 2 (deploy)
+- [ ] Re-check free-tier limits; choose host with owner; create accounts (owner)
+- [ ] Production start commands (`alembic upgrade head`, `uvicorn --proxy-headers --no-access-log`), env vars, `init-demo`
+- [ ] Backups plan, cost alerts, uptime check; public link with "Demo data" label
 
 ## Backlog
 See ROADMAP stages 3–9.

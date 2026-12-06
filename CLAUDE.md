@@ -1,6 +1,6 @@
 # CLAUDE.md — OriginIQ
 
-Source of truth: `docs/MASTER_BRIEF.md` (§21 is the operating protocol). Read `docs/00-stage0-summary.md`, `DECISIONS.md` and `TASKS.md` at the start of a session.
+Source of truth: `docs/MASTER_BRIEF.md` (§21 is the operating protocol). At the start of a session read only `docs/00-stage0-summary.md` and `TASKS.md` (they say where we are and what is pending). Open `DECISIONS.md` or `MASTER_BRIEF.md` only when a task needs them, and read just the relevant part (search first, then read those lines).
 
 ## Working rules
 - English for all code, docs, UI text and replies (owner may write in Spanish; answer in English unless asked).

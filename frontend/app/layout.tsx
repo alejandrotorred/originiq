@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import AuthGate from "@/components/AuthGate";
 import { t } from "@/lib/copy";
 
 export const metadata: Metadata = {
@@ -12,7 +13,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body>
         <div className="demo-banner" role="note">{t.demoBanner}</div>
-        {children}
+        <AuthGate>{children}</AuthGate>
         <footer className="disclaimer">{t.disclaimer}</footer>
       </body>
     </html>

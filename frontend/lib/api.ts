@@ -36,14 +36,109 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${path}`, { cache: "no-store", ...init });
-  const body = await res.json().catch(() => null);
-  if (!res.ok) {
-    const err = body?.error ?? {};
-    throw new ApiError(res.status, err.code ?? `http_${res.status}`, err.message ?? res.statusText, err.details);
+// ---------------------------------------------------------------- sign-in (Stage 8, D-032)
+
+// The session token lives in sessionStorage: it is gone when the tab closes, and it is
+// sent as an Authorization header (never a cookie), so other sites cannot make the
+// browser use it (no CSRF). The trade-off: a script injected into this page could read
+// it, which is why the app never renders untrusted HTML.
+const TOKEN_KEY = "originiq.session";
+export const SIGNED_OUT_EVENT = "originiq:signed-out";
+
+export function getToken(): string | null {
+  return typeof window === "undefined" ? null : window.sessionStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(token: string | null): void {
+  if (token) window.sessionStorage.setItem(TOKEN_KEY, token);
+  else window.sessionStorage.removeItem(TOKEN_KEY);
+}
+
+function authHeaders(init?: RequestInit): Headers {
+  const headers = new Headers(init?.headers);
+  const token = getToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  return headers;
+}
+
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(`${API_BASE_URL}${path}`, { cache: "no-store", ...init, headers: authHeaders(init) });
+  if (res.status === 401 && !path.startsWith("/auth/")) {
+    // The token expired or the secret changed: forget it and show the sign-in form.
+    setToken(null);
+    window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   }
-  return body as T;
+  return res;
+}
+
+async function failure(res: Response): Promise<ApiError> {
+  const body = await res.json().catch(() => null);
+  const err = body?.error ?? {};
+  return new ApiError(res.status, err.code ?? `http_${res.status}`, err.message ?? res.statusText, err.details);
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await send(path, init);
+  if (!res.ok) throw await failure(res);
+  return (await res.json()) as T;
+}
+
+export type SessionState = {
+  auth_required: boolean;
+  signed_in: boolean;
+  token: string | null;
+  expires_at: number | null;
+};
+
+export function getSessionState(): Promise<SessionState> {
+  return request("/auth/session");
+}
+
+export async function signIn(code: string): Promise<SessionState> {
+  const state = await request<SessionState>("/auth/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+  if (state.token) setToken(state.token);
+  return state;
+}
+
+// Files (PDFs, reports) need the Authorization header too, so they are fetched here
+// and handed to the browser as a blob: URL instead of a plain link.
+async function fetchBlob(path: string): Promise<Blob> {
+  const res = await send(path);
+  if (!res.ok) throw await failure(res);
+  return res.blob();
+}
+
+function saveBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Open a backend page in a new tab. The tab is opened first (inside the click) so
+ * pop-up blockers allow it, then pointed at the downloaded copy. If pop-ups are
+ * blocked anyway, the page is saved as a file instead of leaving the app. */
+async function openBlobInNewTab(path: string, fallbackName: string): Promise<void> {
+  const tab = window.open("", "_blank");
+  try {
+    const blob = await fetchBlob(path);
+    if (!tab) {
+      saveBlob(blob, fallbackName);
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    tab.location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err) {
+    tab?.close();
+    throw err;
+  }
 }
 
 // ---------------------------------------------------------------- workspaces + imports
@@ -207,8 +302,8 @@ export function reviewExtraction(
   });
 }
 
-export function documentFileUrl(workspaceId: string, documentId: string): string {
-  return `${API_BASE_URL}/workspaces/${workspaceId}/documents/${documentId}/file`;
+export async function downloadDocumentFile(workspaceId: string, documentId: string, fileName: string): Promise<void> {
+  saveBlob(await fetchBlob(`/workspaces/${workspaceId}/documents/${documentId}/file`), fileName);
 }
 
 // ---------------------------------------------------------------- suppliers + products (for pickers)
@@ -510,10 +605,15 @@ export function generateNarrative(workspaceId: string, caseId: string): Promise<
 
 // ---------------------------------------------------------------- report + demo reset (Stage 7)
 
-/** The case report is an HTML page served by the backend; open it in a new tab. */
-export function caseReportUrl(workspaceId: string, caseId: string, download = false): string {
-  const url = `${API_BASE_URL}/workspaces/${workspaceId}/cases/${caseId}/report`;
-  return download ? `${url}?download=true` : url;
+/** The case report is an HTML page served by the backend (it carries its own
+ * no-script policy, so it stays safe as a blob: URL or a saved file). */
+export function openCaseReport(workspaceId: string, caseId: string): Promise<void> {
+  return openBlobInNewTab(`/workspaces/${workspaceId}/cases/${caseId}/report`, `case-report-${caseId}.html`);
+}
+
+export async function downloadCaseReport(workspaceId: string, caseId: string): Promise<void> {
+  const blob = await fetchBlob(`/workspaces/${workspaceId}/cases/${caseId}/report?download=true`);
+  saveBlob(blob, `case-report-${caseId}.html`);
 }
 
 export type ResetResult = { spreadsheets: number; documents: number; cases: number; open_flags: number };

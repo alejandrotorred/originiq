@@ -98,6 +98,8 @@ def test_report_escapes_untrusted_text_and_forbids_scripts(client, demo):
     assert "&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; co" in page
     csp = page_res.headers["content-security-policy"]
     assert "default-src 'none'" in csp and "script-src" not in csp
+    # The page carries the policy itself too (saved file, blob: URL in the frontend).
+    assert '<meta http-equiv="Content-Security-Policy" content="default-src \'none\';' in page
 
 
 def test_report_download_sets_a_safe_file_name(client, demo):

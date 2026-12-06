@@ -20,7 +20,7 @@ export const copy = {
     statusNotConfigured: "Not configured",
     retry: "Check again",
     stageNote:
-      "Stage 7: report and demo. Import spreadsheets, upload and review PDFs, group them in a case, let nine rules flag what looks wrong or missing, read a summary in which every sentence cites its evidence (AI optional, off by default), and export the case as a printable report.",
+      "Stage 8: ready to deploy (sign-in, rate limits, logs, isolated PDF reading). Import spreadsheets, upload and review PDFs, group them in a case, let nine rules flag what looks wrong or missing, read a summary in which every sentence cites its evidence (AI optional, off by default), and export the case as a printable report.",
     goToImport: "Import a spreadsheet →",
     goToDocuments: "Upload and review documents →",
     goToCases: "Open investigation cases →",
@@ -331,6 +331,18 @@ export const copy = {
     narrativeOpen: "open",
     narrativeGoToFlag: "see flag",
     narrativeStale: "Written before the latest analysis: write it again to include changes.",
+
+    // Sign-in (Stage 8)
+    signInTitle: "Sign in",
+    signInIntro:
+      "This demo is shared with a single access code. Ask the owner for it. All data inside is fictional.",
+    signInCodeLabel: "Access code",
+    signInButton: "Sign in",
+    signInBusy: "Signing in…",
+    signInChecking: "Checking sign-in…",
+    signInExpired: "Your session ended. Please sign in again.",
+    signInUnreachable: "The server cannot be reached right now. It may be waking up; try again in a minute.",
+    signOut: "Sign out",
 
     // Report + demo reset (Stage 7)
     reportOpen: "Open report",
