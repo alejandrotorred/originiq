@@ -20,7 +20,7 @@ export const copy = {
     statusNotConfigured: "Not configured",
     retry: "Check again",
     stageNote:
-      "Stage 6: case summary. Import spreadsheets, upload and review PDFs, group them in a case, let nine rules flag what looks wrong or missing, and read a short summary in which every sentence cites its evidence (AI optional, off by default).",
+      "Stage 7: report and demo. Import spreadsheets, upload and review PDFs, group them in a case, let nine rules flag what looks wrong or missing, read a summary in which every sentence cites its evidence (AI optional, off by default), and export the case as a printable report.",
     goToImport: "Import a spreadsheet →",
     goToDocuments: "Upload and review documents →",
     goToCases: "Open investigation cases →",
@@ -331,6 +331,19 @@ export const copy = {
     narrativeOpen: "open",
     narrativeGoToFlag: "see flag",
     narrativeStale: "Written before the latest analysis: write it again to include changes.",
+
+    // Report + demo reset (Stage 7)
+    reportOpen: "Open report",
+    reportDownload: "Download report (HTML)",
+    reportHint: "A printable page with the summary, statements, evidence, gaps, flags and sources. Use the browser's Print → Save as PDF for a PDF.",
+    resetTitle: "Demo data",
+    resetIntro:
+      "Reload the three ready-made cases with their known flags. This deletes every case, document, import and decision in the demo workspace (the audit log is kept).",
+    resetButton: "Reset demo data",
+    resetBusy: "Resetting…",
+    resetConfirm: "Reset the demo workspace? All cases, documents, imports and decisions in it will be deleted and reloaded.",
+    resetDone: (cases: number, documents: number, flags: number) =>
+      `Done: ${cases} cases, ${documents} documents, ${flags} open flags after analysis.`,
   },
 } as const;
 

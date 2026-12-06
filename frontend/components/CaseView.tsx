@@ -7,7 +7,8 @@
 //  4. mentions with no match, and fields that must be reviewed first,
 //  5. the "origin picture": every statement side by side, grouped by kind, with its source,
 //  6. the dashboard (dimensions + flags, see CaseDashboard),
-//  7. the case summary that cites its evidence (see NarrativePanel).
+//  7. the case summary that cites its evidence (see NarrativePanel),
+//  8. links to the printable case report (served as HTML by the backend).
 // The backend does all the work; this screen only shows results and sends decisions.
 
 import Link from "next/link";
@@ -17,6 +18,7 @@ import NarrativePanel from "@/components/NarrativePanel";
 import {
   analyzeCase,
   attachDocument,
+  caseReportUrl,
   decideFlag,
   decideMatch,
   detachDocument,
@@ -239,6 +241,13 @@ export default function CaseView({ caseId }: { caseId: string }) {
                 : t.caseNeverAnalyzed)}
           </span>
         </div>
+        <div className="actions">
+          <a href={caseReportUrl(ws, caseId)} target="_blank" rel="noopener noreferrer" data-testid="report-link">
+            {t.reportOpen}
+          </a>
+          <a href={caseReportUrl(ws, caseId, true)}>{t.reportDownload}</a>
+        </div>
+        <p className="note compact">{t.reportHint}</p>
       </section>
 
       <CaseDashboard

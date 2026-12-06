@@ -6,7 +6,7 @@ supported?" Its documents, match candidates and claims all hang off the case.
 
 import uuid
 from dataclasses import asdict
-from datetime import date
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -56,7 +56,11 @@ def _in_workspace(session: Session, model, entity_id: uuid.UUID | None, workspac
 
 
 def _event(session: Session, case: InvestigationCase, type_: str, **payload) -> None:
-    session.add(CaseEvent(case_id=case.id, type=type_, payload=payload))
+    # Timestamp set here, not by the database: now() is fixed for a whole transaction,
+    # and "was the summary written after the last analysis?" must still be right then.
+    session.add(
+        CaseEvent(case_id=case.id, type=type_, payload=payload, created_at=datetime.now(UTC))
+    )
 
 
 def _audit(session: Session, case: InvestigationCase, actor: str, action: str, after: dict):

@@ -8,11 +8,22 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.config import REPO_ROOT
-from app.db.models import InvestigationCase, Product, Supplier, Workspace
+from app.db.models import (
+    AuditLog,
+    Document,
+    ImportBatch,
+    InvestigationCase,
+    Product,
+    ReviewDecision,
+    RuleDefinition,
+    SourceRecord,
+    Supplier,
+    Workspace,
+)
 from app.services import cases, documents, imports
 
 DEMO_DIR = REPO_ROOT / "data" / "demo"
@@ -48,6 +59,16 @@ GOLDEN_CASES = (
         ("case3_invoice.pdf", "case3_declaration.pdf", "case3_bom.pdf"),
     ),
 )
+
+# The answer key: the open flags each case must have after analysis (D-027). Case 3
+# is after the scripted review step ("P.R. China" corrected to China).
+EXPECTED_FLAGS = {
+    1: frozenset(),
+    2: frozenset({"R003", "R004", "R006", "R008", "R009"}),
+    3: frozenset({"R002", "R005", "R007"}),
+}
+# Case 3 before that review step (what "Reset demo data" leaves on screen).
+CASE3_BEFORE_REVIEW = frozenset({"R005", "R007", "R008", "R009"})
 
 
 def _import_spreadsheet(session: Session, workspace: Workspace, name: str, kind: str, actor):
@@ -104,3 +125,62 @@ def load_demo(
             if document.case_id is None:
                 cases.attach_document(session, case, document.id, actor)
     return done
+
+
+class DemoProblem(ValueError):
+    """Reset was asked for a workspace that is not a demo workspace."""
+
+
+def clear_workspace(session: Session, workspace: Workspace) -> None:
+    """Delete the workspace's data, keeping the workspace, its users and its audit log.
+
+    Order matters because of foreign keys. Deleting a case removes, through ON DELETE
+    CASCADE, its events, match candidates, claims + evidence, flags + flag evidence,
+    review decisions and narratives. Supplier/product children (aliases, identifiers,
+    addresses, links) and document pages/extractions cascade the same way.
+    Uploaded files stay on disk: they are stored by hash, so re-uploading the same
+    PDF reuses the same file name.
+    """
+    ws = workspace.id
+    session.execute(update(Document).where(Document.workspace_id == ws).values(case_id=None))
+    session.execute(delete(InvestigationCase).where(InvestigationCase.workspace_id == ws))
+    session.execute(delete(ReviewDecision).where(ReviewDecision.workspace_id == ws))
+    session.execute(delete(Supplier).where(Supplier.workspace_id == ws))
+    session.execute(delete(Product).where(Product.workspace_id == ws))
+    session.execute(delete(SourceRecord).where(SourceRecord.workspace_id == ws))
+    session.execute(delete(Document).where(Document.workspace_id == ws))
+    session.execute(delete(ImportBatch).where(ImportBatch.workspace_id == ws))
+    session.execute(delete(RuleDefinition).where(RuleDefinition.workspace_id == ws))
+
+
+def reset_demo(
+    session: Session, workspace: Workspace, actor: str, upload_dir: Path
+) -> dict[str, int]:
+    """Flow D: wipe the demo workspace, reload the demo data and analyse the 3 cases.
+
+    Refuses any workspace not marked is_demo, so real work can never be wiped by it.
+    The audit log is kept (it is append-only, D-030) and gets one "demo.reset" entry.
+    The Case 3 review ("P.R. China" -> China) is NOT done here: it is a step of the
+    demo script, so the presenter can show a correction changing the flags.
+    """
+    if not workspace.is_demo:
+        raise DemoProblem("Only a demo workspace can be reset.")
+    clear_workspace(session, workspace)
+    session.commit()
+    added = load_demo(session, workspace, actor, upload_dir)
+    open_flags = 0
+    for case in cases.list_cases(session, workspace.id):
+        open_flags += cases.analyze(session, case, actor)["flags"]["open"]
+    result = {**added, "open_flags": open_flags}
+    session.add(
+        AuditLog(
+            workspace_id=workspace.id,
+            actor=actor,
+            action="demo.reset",
+            entity_type="workspace",
+            entity_id=workspace.id,
+            after=result,
+        )
+    )
+    session.commit()
+    return result

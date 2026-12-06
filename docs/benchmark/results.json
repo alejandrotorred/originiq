@@ -1,0 +1,213 @@
+{
+  "load_seconds": 0.562,
+  "extraction": {
+    "documents": [
+      {
+        "document": "case1_declaration.pdf",
+        "expected": 9,
+        "exact": 9,
+        "wrong_value": 0,
+        "missed": 0,
+        "extra": 0,
+        "needs_person": 0
+      },
+      {
+        "document": "case1_invoice.pdf",
+        "expected": 6,
+        "exact": 6,
+        "wrong_value": 0,
+        "missed": 0,
+        "extra": 0,
+        "needs_person": 0
+      },
+      {
+        "document": "case2_certificate.pdf",
+        "expected": 6,
+        "exact": 6,
+        "wrong_value": 0,
+        "missed": 0,
+        "extra": 0,
+        "needs_person": 0
+      },
+      {
+        "document": "case2_declaration.pdf",
+        "expected": 8,
+        "exact": 8,
+        "wrong_value": 0,
+        "missed": 0,
+        "extra": 0,
+        "needs_person": 3
+      },
+      {
+        "document": "case2_invoice.pdf",
+        "expected": 5,
+        "exact": 5,
+        "wrong_value": 0,
+        "missed": 0,
+        "extra": 0,
+        "needs_person": 0
+      },
+      {
+        "document": "case3_bom.pdf",
+        "expected": 10,
+        "exact": 10,
+        "wrong_value": 0,
+        "missed": 0,
+        "extra": 0,
+        "needs_person": 0
+      },
+      {
+        "document": "case3_declaration.pdf",
+        "expected": 8,
+        "exact": 8,
+        "wrong_value": 0,
+        "missed": 0,
+        "extra": 0,
+        "needs_person": 1
+      },
+      {
+        "document": "case3_invoice.pdf",
+        "expected": 6,
+        "exact": 6,
+        "wrong_value": 0,
+        "missed": 0,
+        "extra": 0,
+        "needs_person": 0
+      }
+    ],
+    "expected": 58,
+    "exact": 58,
+    "wrong_value": 0,
+    "missed": 0,
+    "extra": 0,
+    "exact_rate": 1.0,
+    "needs_person": 4
+  },
+  "cases": [
+    {
+      "case": 1,
+      "title": "Case 1 \u2014 Brushless DC motor from Quorvane (clean)",
+      "documents": 2,
+      "pages": 2,
+      "flags_expected": [],
+      "flags_found": [],
+      "true_positives": 0,
+      "false_positives": [],
+      "false_negatives": [],
+      "precision": 1.0,
+      "recall": 1.0,
+      "corrections_made": 0,
+      "decisions_left": {
+        "fields_to_review": 0,
+        "pending_matches": 3,
+        "open_flags_to_review": 0
+      },
+      "narrative": {
+        "method": "template",
+        "provider": "none",
+        "model": null,
+        "llm_calls": 0,
+        "fallback_reason": "No LLM is configured (LLM_PROVIDER=none).",
+        "statements": 6,
+        "unsupported_statements": 0
+      },
+      "analysis_seconds": 0.092,
+      "narrative_seconds": 0.02
+    },
+    {
+      "case": 2,
+      "title": "Case 2 \u2014 Linear guide rail via trader Tessaline",
+      "documents": 3,
+      "pages": 3,
+      "flags_expected": [
+        "R003",
+        "R004",
+        "R006",
+        "R008",
+        "R009"
+      ],
+      "flags_found": [
+        "R003",
+        "R004",
+        "R006",
+        "R008",
+        "R009"
+      ],
+      "true_positives": 5,
+      "false_positives": [],
+      "false_negatives": [],
+      "precision": 1.0,
+      "recall": 1.0,
+      "corrections_made": 0,
+      "decisions_left": {
+        "fields_to_review": 0,
+        "pending_matches": 5,
+        "open_flags_to_review": 6
+      },
+      "narrative": {
+        "method": "template",
+        "provider": "none",
+        "model": null,
+        "llm_calls": 0,
+        "fallback_reason": "No LLM is configured (LLM_PROVIDER=none).",
+        "statements": 11,
+        "unsupported_statements": 0
+      },
+      "analysis_seconds": 0.1,
+      "narrative_seconds": 0.025
+    },
+    {
+      "case": 3,
+      "title": "Case 3 \u2014 48 V power supply from Tecvoro (conflicting paperwork)",
+      "documents": 3,
+      "pages": 4,
+      "flags_expected": [
+        "R002",
+        "R005",
+        "R007"
+      ],
+      "flags_found": [
+        "R002",
+        "R005",
+        "R007"
+      ],
+      "true_positives": 3,
+      "false_positives": [],
+      "false_negatives": [],
+      "precision": 1.0,
+      "recall": 1.0,
+      "corrections_made": 1,
+      "decisions_left": {
+        "fields_to_review": 0,
+        "pending_matches": 5,
+        "open_flags_to_review": 3
+      },
+      "narrative": {
+        "method": "template",
+        "provider": "none",
+        "model": null,
+        "llm_calls": 0,
+        "fallback_reason": "No LLM is configured (LLM_PROVIDER=none).",
+        "statements": 8,
+        "unsupported_statements": 0
+      },
+      "analysis_seconds": 0.152,
+      "narrative_seconds": 0.023
+    }
+  ],
+  "totals": {
+    "flags_expected": 8,
+    "flags_found": 8,
+    "true_positives": 8,
+    "precision": 1.0,
+    "recall": 1.0,
+    "narrative_statements": 25,
+    "unsupported_statements": 0,
+    "unsupported_rate": 0.0,
+    "corrections_made": 1
+  },
+  "runs": 3,
+  "generated_at": "2026-12-06 01:51 UTC",
+  "machine": "Windows 10, Python 3.13.15",
+  "llm_provider": "none"
+}

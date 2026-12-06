@@ -6,9 +6,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from app.api import cases, catalog, documents, health, narrative
+from app.api import cases, catalog, demo, documents, health, narrative, report
 from app.config import APP_DISPLAY_NAME, APP_VERSION, get_settings
 from app.services.cases import CaseProblem
+from app.services.demo import DemoProblem
 from app.services.doc_extract import CorrectionError
 from app.services.documents import DocumentProblem
 from app.services.flags import FlagProblem
@@ -70,11 +71,17 @@ def create_app() -> FastAPI:
     async def flag_problem(_: Request, exc: FlagProblem) -> JSONResponse:
         return JSONResponse(status_code=exc.status, content=error_body(exc.code, exc.message))
 
+    @app.exception_handler(DemoProblem)
+    async def demo_problem(_: Request, exc: DemoProblem) -> JSONResponse:
+        return JSONResponse(status_code=403, content=error_body("not_demo", str(exc)))
+
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(catalog.router, prefix=API_PREFIX)
     app.include_router(documents.router, prefix=API_PREFIX)
     app.include_router(cases.router, prefix=API_PREFIX)
     app.include_router(narrative.router, prefix=API_PREFIX)
+    app.include_router(report.router, prefix=API_PREFIX)
+    app.include_router(demo.router, prefix=API_PREFIX)
     return app
 
 

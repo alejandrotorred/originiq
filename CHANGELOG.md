@@ -75,3 +75,14 @@
 - Frontend: "Case summary" panel on the case page: each sentence with clickable citations, "Written without AI" / "Written by AI" label, gaps, caveat, cited evidence with links to the document field or flag.
 - Fixed: flag decision history order could flip inside one transaction (flaky test).
 - Tests: 35 new (259 backend tests in total).
+
+## 2026-12-06 — Stage 7 report and demo
+- Case report (`app/services/report.py`): `GET /api/v1/workspaces/{ws}/cases/{case}/report` returns one self-contained HTML page (summary with citations, case facts, dashboard, flags with evidence and decisions, statements with supports/contradicts, gaps, sources, rules + versions, case history, reviewer caveat). `?download=true` saves it. Escaped output plus a no-script Content-Security-Policy (D-029). Print → Save as PDF for a PDF; no new dependency.
+- Demo reset: `POST /api/v1/workspaces/{ws}/demo/reset`, `cli reset-demo`, and a "Reset demo data" card on the home page. Wipes and reloads a demo workspace, analyses the 3 cases, keeps the audit log, refuses non-demo workspaces (D-030).
+- Benchmark: `cli benchmark` runs the demo flow in a rolled-back transaction (3 runs) and writes `docs/benchmark/results.md` / `.json`: 8/8 expected rule hits, 58/58 answer-key fields, 0/25 unsupported summary statements, 1 scripted correction. Manual baseline protocol written; not measured (D-031).
+- Docs: five-minute demo script, AC1–AC9 evidence (`docs/acceptance.md`), screenshots in `docs/screenshots/`.
+- Frontend: "Open report" / "Download report (HTML)" on the case page; reset card on the home page.
+- Case event timestamps are set in Python, so the stale-summary check is right inside one transaction.
+- The flag answer key moved to `services/demo.py` (`EXPECTED_FLAGS`), shared by tests, reset and benchmark.
+- Tests: 13 new (272 backend tests in total): report content, escaping, CSP, download name, stale summary, workspace isolation; reset (known flags, wipes changes, keeps audit log, refuses non-demo, other workspaces untouched); benchmark end to end.
+

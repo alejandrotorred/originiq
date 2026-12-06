@@ -1,4 +1,5 @@
 import Link from "next/link";
+import DemoResetCard from "@/components/DemoResetCard";
 import HealthCard from "@/components/HealthCard";
 import { t } from "@/lib/copy";
 
@@ -17,6 +18,7 @@ export default function Home() {
         <br />
         <Link href="/cases">{t.goToCases}</Link>
       </p>
+      <DemoResetCard />
       <p className="note">{t.stageNote}</p>
     </main>
   );

@@ -6,18 +6,14 @@ import pytest
 from sqlalchemy import select
 
 from app.db.models import AuditLog, ReviewDecision, RuleDefinition, Workspace
-from app.services.demo import load_demo
+from app.services.demo import CASE3_BEFORE_REVIEW, EXPECTED_FLAGS, load_demo
 from tests.conftest import requires_db
 
 pytestmark = requires_db
 
 # The answer key for the scripted demo (data/demo/README.md, decisions D-025..D-027).
 # Case 3 is checked after the scripted review step: "P.R. China" corrected to China.
-GOLDEN = {
-    1: set(),
-    2: {"R003", "R004", "R006", "R008", "R009"},
-    3: {"R002", "R005", "R007"},
-}
+GOLDEN = EXPECTED_FLAGS
 
 
 @pytest.fixture
@@ -64,7 +60,7 @@ def test_golden_cases_yield_exactly_their_expected_flags(client, demo):
 
 def test_case3_before_review_asks_for_the_review_first(client, demo):
     result = analyze(client, demo, 3)
-    assert open_rules(result["case"]) == {"R005", "R007", "R008", "R009"}
+    assert open_rules(result["case"]) == CASE3_BEFORE_REVIEW
     r009 = next(f for f in result["case"]["flags"] if f["rule_id"] == "R009")
     assert r009["inputs"]["field"] == "declared_origin"
 

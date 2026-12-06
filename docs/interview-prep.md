@@ -39,14 +39,14 @@ Three methods, from strict to loose: identical identifier after removing spaces 
 **Why not just use the supplier's country as the origin?** [DONE]
 The head office, ship-from address, manufacturing site and declared origin are different things, so they are stored as different claim types. In Case 2 the seller is in Ireland, ships from the Netherlands, the certificate says Vietnam, and no document names a manufacturing site. The screen shows "no statement" there instead of guessing. No claim type can say the origin is established.
 
-**How do you prevent LLM hallucinations?** [PLANNED]
-Evidence passed with ids; output must be JSON matching a schema; every cited id must exist; unsupported statements must say "insufficient evidence"; one retry then a template fallback; prompt and model versions stored. Tests check this. *(Add measured unsupported-claim rate after Stage 7.)*
+**How do you prevent LLM hallucinations?** [DONE; measured for the template only]
+Evidence passed with ids; output must be JSON matching a schema; every cited id must exist; a country or rule id must appear in the cited items; "origin established" wording and a missing caveat are rejected; one retry then a template fallback; prompt and model versions stored. Tests use a scripted fake LLM that invents ids and countries. The benchmark re-checks every summary statement: 0 of 25 unsupported, but that is the template, which passes by construction. A real model has not been measured yet (no local model on my laptop).
 
-**What runs without an LLM?** [PLANNED]
+**What runs without an LLM?** [DONE]
 Everything except the optional AI narrative and optional AI field extraction.
 
 **How do you evaluate extraction and discrepancy detection?** [DONE on synthetic data]
-Three synthetic golden cases. For extraction, `data/demo/documents/expected_fields.json` lists all 58 expected fields (page, raw text, normalised value, confidence) and a test asserts an exact match for all 8 PDFs. For flags, a golden test fixes the answer key: Case 1 raises no flags, Case 2 exactly R003, R004, R006, R008, R009, and Case 3 (after the scripted correction) exactly R002, R005, R007. Another test checks that every flag has evidence and that document evidence points at a page and text span. Stage 7 benchmark compares manual vs assisted. *(Numbers go here only after measuring. Synthetic results do not prove real-world accuracy.)*
+Three synthetic golden cases. For extraction, `data/demo/documents/expected_fields.json` lists all 58 expected fields (page, raw text, normalised value, confidence) and a test asserts an exact match for all 8 PDFs. For flags, a golden test fixes the answer key: Case 1 raises no flags, Case 2 exactly R003, R004, R006, R008, R009, and Case 3 (after the scripted correction) exactly R002, R005, R007. Another test checks that every flag has evidence and that document evidence points at a page and text span. The Stage 7 benchmark (`cli benchmark`) runs the whole flow on the three cases and scores it: 8 of 8 expected rule hits, 58 of 58 fields read exactly, 4 low-confidence fields sent to a person, 1 human correction. I say clearly that the extractor was written for these layouts, so this shows the pipeline works as designed, not real-world accuracy, and the manual-vs-assisted timing still needs a real reviewer with a stopwatch; I wrote the protocol but did not invent the number.
 
 **How do the rules work, and why not an LLM?** [DONE]
 Nine small Python functions. Each takes plain facts about a case (claims, document fields, match decisions, check date) and returns findings with evidence; no database, clock or AI inside, so each has unit tests with a few hand-made facts. Every flag stores the rule id and version, the values the rule used and where the evidence is (document, page, character span). Thresholds such as "documents older than 12 months are stale" live in a table, so they can change without code. The explanation is a fixed template with values filled in, so it can only say what the data says.
@@ -71,3 +71,10 @@ It does not make legal origin determinations, classify goods or file declaration
 
 **What did you learn from competitors?** [PLANNED]
 Enterprise tools (e.g. Thomson Reuters ONESOURCE FTA Management) already handle supplier origin certificates. I did not compete; I built the investigation layer in front of those systems. (Source: `docs/02-competitors-and-gap.md`.)
+
+**What is in the case report, and how do you keep it safe?** [DONE]
+One HTML page from the backend: summary with citations, case facts, the five dashboard views, flags with rule version, evidence and decisions, every statement with supports/contradicts, the gaps still open, sources (file, type, hash), the rules that ran and the case history, with the reviewer caveat at top and bottom. It is built from the same data object as the case screen, so they cannot disagree. Document text is untrusted, so every value is HTML-escaped, and the response forbids scripts with a Content-Security-Policy; a test puts `<script>` in a case title. PDF comes from the browser's Print, so no PDF library.
+
+**How do you demo it reliably?** [DONE]
+"Reset demo data" wipes and reloads the demo workspace and analyses the three cases, so they always start with the same known flags. It only works on a workspace marked as demo, and it keeps the audit log (append-only) with one extra "demo.reset" entry.
+

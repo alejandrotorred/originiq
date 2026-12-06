@@ -507,3 +507,17 @@ export function getNarrative(workspaceId: string, caseId: string): Promise<Narra
 export function generateNarrative(workspaceId: string, caseId: string): Promise<NarrativeState> {
   return request(`/workspaces/${workspaceId}/cases/${caseId}/narrative`, { method: "POST" });
 }
+
+// ---------------------------------------------------------------- report + demo reset (Stage 7)
+
+/** The case report is an HTML page served by the backend; open it in a new tab. */
+export function caseReportUrl(workspaceId: string, caseId: string, download = false): string {
+  const url = `${API_BASE_URL}/workspaces/${workspaceId}/cases/${caseId}/report`;
+  return download ? `${url}?download=true` : url;
+}
+
+export type ResetResult = { spreadsheets: number; documents: number; cases: number; open_flags: number };
+
+export function resetDemo(workspaceId: string): Promise<ResetResult> {
+  return request(`/workspaces/${workspaceId}/demo/reset`, { method: "POST" });
+}

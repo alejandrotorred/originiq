@@ -59,13 +59,22 @@
 - [x] AC7 tests with the LLM off (all three golden cases) and on (scripted fake LLM), plus hallucination tests (invented id, unsupported country, deciding origin, not JSON, provider down)
 - [x] Fixed a flaky Stage 5 test: flag decisions now get their timestamp in Python, so history order is stable
 
-## Waiting for owner
-- [ ] Review Stage 6 and push
-- [ ] Hosted LLM adapter: pick a provider (or none) — needs an account/API key and may cost money (D-008)
-- [ ] Approve moving to Stage 7 (report & demo)
+## Done — Stage 7 (2026-12-06)
+- [x] Case report: `GET /workspaces/{ws}/cases/{case}/report` (HTML, `?download=true`), escaped + no-script CSP; "Open report" / "Download report" on the case page (D-029)
+- [x] Demo reset: `POST /workspaces/{ws}/demo/reset`, `cli reset-demo`, "Reset demo data" on the home page; demo workspaces only; audit log kept (D-030)
+- [x] Benchmark: `cli benchmark` → `docs/benchmark/results.{md,json}`; method + manual protocol in `docs/benchmark/README.md` (D-031)
+- [x] Five-minute demo script (`docs/demo-script.md`), screenshots (`docs/screenshots/`), AC1–AC9 evidence (`docs/acceptance.md`)
+- [x] Case event timestamps set in Python (stale-summary check right inside one transaction)
 
-## Next — Stage 7 (report & demo)
-- [ ] HTML report (with the narrative), demo reset, 5-minute script, screenshots, benchmark
+## Waiting for owner
+- [ ] Review Stage 7 and push
+- [ ] Manual baseline: time the 3 cases by hand with the protocol in `docs/benchmark/README.md` (needs a person; ideally someone who has not seen the answer keys)
+- [ ] Hosted LLM adapter: pick a provider (or none) — needs an account/API key and may cost money (D-008)
+- [ ] Playwright for AC1/AC3 browser tests? (new tool; optional)
+- [ ] Approve moving to Stage 8 (deploy: re-check free tiers, auth before sharing, health checks, logs, rate limits)
+
+## Next — Stage 8 (deploy)
+- [ ] Re-check free-tier limits; auth before sharing (the demo reset route must be protected); structured logs; rate limits; PDF parsing in a separate process with limits
 
 ## Backlog
 See ROADMAP stages 3–9.
