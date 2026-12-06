@@ -48,13 +48,24 @@
 - [x] Case dashboard: five dimensions, each with its inputs and limits; open-flag counts on the case list
 - [x] Product "Country of origin (as recorded)" import field; seed PRD-2002 = IE (planted for R003)
 
-## Waiting for owner
-- [ ] Review Stage 5 and push
-- [ ] Approve moving to Stage 6 (optional LLM) or skipping to Stage 7 (report & demo)
+- [x] Stage 5 pushed; owner approved Stage 6
 
-## Next — Stage 6 (optional LLM)
-- [ ] `llm_client` interface with `none` default; one adapter; schema + citation checks
-- [ ] Narrative that cites only supplied evidence, or a deterministic template fallback (AC7)
+## Done — Stage 6 (2026-12-06)
+- [x] `app/llm`: `LLMClient` interface, `NoLLM` default, Ollama adapter (standard library only), validate → retry once → give up loop
+- [x] Evidence pack (EV / FL / RS ids) and deterministic template narrative; both paths pass the same checks (D-028)
+- [x] Checks: schema, unknown citation ids, countries / rule ids not in cited evidence, "origin established" wording, required caveat
+- [x] `narrative` table (migration 16d24d3a673c) with provider, model, prompt version + hash, attempts, tokens, cost, pack snapshot; audited + case timeline
+- [x] API `GET/POST /workspaces/{ws}/cases/{case}/narrative`; "Case summary" panel on the case page with citation links
+- [x] AC7 tests with the LLM off (all three golden cases) and on (scripted fake LLM), plus hallucination tests (invented id, unsupported country, deciding origin, not JSON, provider down)
+- [x] Fixed a flaky Stage 5 test: flag decisions now get their timestamp in Python, so history order is stable
+
+## Waiting for owner
+- [ ] Review Stage 6 and push
+- [ ] Hosted LLM adapter: pick a provider (or none) — needs an account/API key and may cost money (D-008)
+- [ ] Approve moving to Stage 7 (report & demo)
+
+## Next — Stage 7 (report & demo)
+- [ ] HTML report (with the narrative), demo reset, 5-minute script, screenshots, benchmark
 
 ## Backlog
 See ROADMAP stages 3–9.

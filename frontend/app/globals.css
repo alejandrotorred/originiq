@@ -171,3 +171,7 @@ mark.span-active { background: #ffd666; color: inherit; outline: 2px solid #c994
 .evidence-label { font-weight: 600; }
 .resolved { margin-top: 0.75rem; }
 .resolved summary { cursor: pointer; }
+
+/* Case summary (Stage 6) */
+.narrative-statements li { margin-bottom: 0.4rem; }
+.citation { font-size: 0.8em; margin-left: 0.2rem; text-decoration: none; }

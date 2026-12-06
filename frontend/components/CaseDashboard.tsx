@@ -100,7 +100,7 @@ function FlagCard({
 }) {
   const [note, setNote] = useState("");
   return (
-    <details className={`flag flag-${flag.severity}`} data-testid="flag" data-rule={flag.rule_id}>
+    <details id={`flag-${flag.id}`} className={`flag flag-${flag.severity}`} data-testid="flag" data-rule={flag.rule_id}>
       <summary>
         <span className={`pill ${SEVERITY_PILL[flag.severity]}`}>{t.severities[flag.severity]}</span>{" "}
         <span className="muted">{flag.rule_id}</span> {flag.title}

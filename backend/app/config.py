@@ -20,7 +20,11 @@ class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str | None = None
     cors_origins: str = "http://localhost:3000"
+    # Optional LLM (D-008): "none" (default) or "ollama". See app/llm/.
     llm_provider: str = "none"
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "llama3.2:3b"
+    llm_timeout_seconds: float = 60.0
     # Uploaded PDFs are saved here as <workspace id>/<sha256>.pdf (git-ignored).
     upload_dir: Path = REPO_ROOT / "data" / "uploads"
 

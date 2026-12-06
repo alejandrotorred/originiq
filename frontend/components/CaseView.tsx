@@ -6,12 +6,14 @@
 //  3. match candidates with Confirm / Reject,
 //  4. mentions with no match, and fields that must be reviewed first,
 //  5. the "origin picture": every statement side by side, grouped by kind, with its source,
-//  6. the dashboard (dimensions + flags, see CaseDashboard).
+//  6. the dashboard (dimensions + flags, see CaseDashboard),
+//  7. the case summary that cites its evidence (see NarrativePanel).
 // The backend does all the work; this screen only shows results and sends decisions.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import CaseDashboard from "@/components/CaseDashboard";
+import NarrativePanel from "@/components/NarrativePanel";
 import {
   analyzeCase,
   attachDocument,
@@ -245,6 +247,13 @@ export default function CaseView({ caseId }: { caseId: string }) {
         analyzed={detail.analyzed_at !== null}
         busy={busy !== null}
         onDecide={onFlagDecision}
+      />
+
+      <NarrativePanel
+        workspaceId={ws}
+        caseId={caseId}
+        analyzed={detail.analyzed_at !== null}
+        analyzedAt={detail.analyzed_at}
       />
 
       <section className="card" aria-labelledby="picture-heading">

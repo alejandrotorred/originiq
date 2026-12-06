@@ -5,7 +5,7 @@
 
 An evidence-first copilot that helps trade and supply-chain analysts investigate supplier and product origin, reconcile documents, surface compliance risks, and produce auditable case reports.
 
-**Status:** Stage 5 (rules & dashboard). You can import supplier and product spreadsheets, upload supplier PDFs and review the fields read from them, and group documents in a case. Analysing a case matches names and part numbers to your records, shows every statement about origin with its source, and runs nine rules whose flags each trace back to the exact document text. See [ROADMAP.md](ROADMAP.md).
+**Status:** Stage 6 (optional LLM narrative). You can import supplier and product spreadsheets, upload supplier PDFs and review the fields read from them, and group documents in a case. Analysing a case matches names and part numbers to your records, shows every statement about origin with its source, and runs nine rules whose flags each trace back to the exact document text. A short case summary cites the evidence behind every sentence; it is written by a fixed template, or by a local AI model (Ollama) if you turn one on, and an AI answer is only shown if every citation and country checks out. See [ROADMAP.md](ROADMAP.md).
 
 ## Planning documents
 

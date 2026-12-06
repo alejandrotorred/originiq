@@ -350,6 +350,9 @@ def decide(
             decision=decision,
             note=note,
             decided_by=actor,
+            # Set here, not by the database: now() is fixed for a whole transaction,
+            # and the history must keep its order even then.
+            created_at=datetime.now(UTC),
         )
     )
     session.add(

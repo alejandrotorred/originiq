@@ -1,4 +1,4 @@
-"""Shared route dependencies: database session, current workspace, current actor."""
+"""Shared route dependencies: database session, workspace, actor, LLM client."""
 
 import uuid
 from typing import Annotated
@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Workspace
 from app.db.session import get_session
+from app.llm.client import LLMClient, get_llm_client
 from app.services import workspaces
 
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -29,3 +30,11 @@ def get_ws(workspace_id: uuid.UUID, session: SessionDep) -> Workspace:
 
 
 WorkspaceDep = Annotated[Workspace, Depends(get_ws)]
+
+
+def llm_client() -> LLMClient:
+    """The configured LLM client (NoLLM by default). Tests replace this dependency."""
+    return get_llm_client()
+
+
+LLMDep = Annotated[LLMClient, Depends(llm_client)]

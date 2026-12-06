@@ -457,3 +457,53 @@ export function decideFlag(
     body: JSON.stringify({ decision, note }),
   });
 }
+
+// ---------------------------------------------------------------- narrative (Stage 6)
+
+export type NarrativeStatement = { text: string; citations: string[] };
+
+export type NarrativeEvidence = {
+  id: string; // "EV-1", "FL-1", "RS-1"
+  kind: "claim" | "flag" | "rules";
+  text: string;
+  label: string | null;
+  document_id: string | null;
+  extraction_id: string | null;
+  page: number | null;
+  flag_id: string | null;
+};
+
+export type Narrative = {
+  id: string;
+  method: "llm" | "template";
+  provider: string;
+  model: string | null;
+  prompt_version: string;
+  prompt_hash: string | null;
+  attempts: number;
+  tokens_in: number | null;
+  tokens_out: number | null;
+  cost_estimate: string;
+  fallback_reason: string | null;
+  created_at: string;
+  created_by: string;
+  statements: NarrativeStatement[];
+  insufficient_evidence: string[];
+  caveat: string;
+  evidence: NarrativeEvidence[];
+};
+
+export type NarrativeState = {
+  llm_provider: string;
+  llm_available: boolean;
+  llm_unavailable_reason: string | null;
+  narrative: Narrative | null;
+};
+
+export function getNarrative(workspaceId: string, caseId: string): Promise<NarrativeState> {
+  return request(`/workspaces/${workspaceId}/cases/${caseId}/narrative`);
+}
+
+export function generateNarrative(workspaceId: string, caseId: string): Promise<NarrativeState> {
+  return request(`/workspaces/${workspaceId}/cases/${caseId}/narrative`, { method: "POST" });
+}

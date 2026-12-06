@@ -606,3 +606,38 @@ class ReviewDecision(IdMixin, Base):
     note: Mapped[str | None] = mapped_column(Text)
     payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     decided_by: Mapped[str] = mapped_column(String(320))
+
+
+# ---------------------------------------------------------------- narratives (Stage 6)
+
+NARRATIVE_METHODS = ("llm", "template")
+
+
+class Narrative(IdMixin, Base):
+    """A plain-English case summary, written by an LLM or by the fixed template.
+
+    Append-only: each "Generate" adds a row; the screen shows the newest. `evidence`
+    is a snapshot of what each citation id (EV-1, FL-1, ...) meant at that moment,
+    because claim ids change on every analysis (D-022). The metadata columns make a
+    run reproducible: which provider/model, which prompt version, the prompt's hash.
+    """
+
+    __tablename__ = "narrative"
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspace.id"), index=True)
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("investigation_case.id", ondelete="CASCADE"), index=True
+    )
+    method: Mapped[str] = mapped_column(str_enum("narrative_method", *NARRATIVE_METHODS))
+    provider: Mapped[str] = mapped_column(String(32))  # "none", "ollama", ...
+    model: Mapped[str | None] = mapped_column(String(100))
+    prompt_version: Mapped[str] = mapped_column(String(32))
+    prompt_hash: Mapped[str | None] = mapped_column(CHAR(64))  # sha256 of the prompt sent
+    attempts: Mapped[int] = mapped_column(Integer, default=0)  # LLM calls made (0 = none)
+    tokens_in: Mapped[int | None] = mapped_column(Integer)
+    tokens_out: Mapped[int | None] = mapped_column(Integer)
+    cost_estimate: Mapped[Decimal] = mapped_column(Numeric(10, 4), default=Decimal("0"))
+    fallback_reason: Mapped[str | None] = mapped_column(Text)  # why the template was used
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)  # validated NarrativeDraft
+    evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)  # citation id -> source
+    created_by: Mapped[str] = mapped_column(String(320))

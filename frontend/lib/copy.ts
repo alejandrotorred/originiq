@@ -20,7 +20,7 @@ export const copy = {
     statusNotConfigured: "Not configured",
     retry: "Check again",
     stageNote:
-      "Stage 5: rules and dashboard. Import spreadsheets, upload and review PDFs, group them in a case, and let nine rules flag what looks wrong or missing, each flag traced to its source.",
+      "Stage 6: case summary. Import spreadsheets, upload and review PDFs, group them in a case, let nine rules flag what looks wrong or missing, and read a short summary in which every sentence cites its evidence (AI optional, off by default).",
     goToImport: "Import a spreadsheet →",
     goToDocuments: "Upload and review documents →",
     goToCases: "Open investigation cases →",
@@ -309,6 +309,28 @@ export const copy = {
     flagDecisionLine: (decision: string, who: string, when: string, note: string | null) =>
       `${decision} by ${who}, ${when}${note ? `: “${note}”` : ""}`,
     flagDecisionWords: { accept: "Accepted", dismiss: "Dismissed", needs_info: "Needs info" } as Record<string, string>,
+
+    // Narrative (Stage 6)
+    narrativeTitle: "Case summary",
+    narrativeIntro:
+      "A short written summary of the evidence. Every sentence cites the evidence it comes from (EV = a statement from a source, FL = a flag, RS = the rules run). It rewords findings; it does not add any.",
+    narrativeGenerate: "Write summary",
+    narrativeRegenerate: "Write again",
+    narrativeGenerating: "Writing…",
+    narrativeNone: "No summary yet.",
+    narrativeNotAnalyzed: "Analyse the case first, so the summary has evidence to cite.",
+    narrativeWillUse: (provider: string, available: boolean) =>
+      available ? `Next summary: AI model (${provider}), checked against the evidence.` : "Next summary: fixed template (no AI configured).",
+    narrativeByTemplate: "Written without AI (fixed template)",
+    narrativeByLlm: (provider: string, model: string | null) => `Written by AI: ${provider}${model ? ` · ${model}` : ""}, checked against the evidence`,
+    narrativeFallback: "Why the template was used",
+    narrativeGaps: "Not enough evidence for",
+    narrativeEvidenceTitle: "Cited evidence",
+    narrativeMeta: (when: string, who: string, prompt: string, attempts: number) =>
+      `${when} · ${who} · ${prompt} · ${attempts} AI call${attempts === 1 ? "" : "s"}`,
+    narrativeOpen: "open",
+    narrativeGoToFlag: "see flag",
+    narrativeStale: "Written before the latest analysis: write it again to include changes.",
   },
 } as const;
 

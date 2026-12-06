@@ -66,3 +66,12 @@
 - Frontend: dashboard and expandable flags on `/cases/[id]` (rule + version, why, values used, evidence, decision buttons, history); evidence links open `/documents/[id]?field=…` with the field highlighted; open-flag counts on `/cases`.
 - Products: optional "Country of origin (as recorded)" import column; demo `products.xlsx` regenerated with it (PRD-2002 = IE, planted for R003).
 - Tests: 29 new (224 backend tests in total): every rule on hand-made facts, the golden answer key for the three demo cases, evidence trace for every flag, decisions kept on re-analysis, threshold from the table, disabled rule, workspace isolation.
+
+## 2026-12-06 — Stage 6 optional LLM narrative
+- `app/llm`: one `LLMClient` interface; `NoLLM` (default) and an Ollama adapter using only the standard library (no new dependency); `generate_structured` validates JSON against a Pydantic schema plus extra checks, retries once with the reasons, then gives up.
+- Case narrative (`app/services/narrative.py`): evidence pack with citation ids (EV claims, FL open flags, RS rules run); deterministic template; LLM answers rejected for unknown ids, unsupported countries or rule ids, "origin established" wording or a missing caveat; fallback reason stored (D-028).
+- Migration `16d24d3a673c`: `narrative` table (append-only, with provider/model/prompt hash/tokens/cost and a snapshot of the cited evidence).
+- API: `GET` / `POST /api/v1/workspaces/{ws}/cases/{case}/narrative`. Settings: `LLM_PROVIDER`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `LLM_TIMEOUT_SECONDS`.
+- Frontend: "Case summary" panel on the case page: each sentence with clickable citations, "Written without AI" / "Written by AI" label, gaps, caveat, cited evidence with links to the document field or flag.
+- Fixed: flag decision history order could flip inside one transaction (flaky test).
+- Tests: 35 new (259 backend tests in total).
