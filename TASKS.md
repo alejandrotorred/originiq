@@ -74,17 +74,22 @@
 - [x] PDF parsing in a child process with timeout, memory cap (Linux), max 2 parallel (D-035)
 - [x] Browser check with sign-in on: wrong code refused, right code works, report 401 without token / 200 with, PDF upload through the child process
 
+- [x] Stage 8 part 1 pushed; security review follow-ups pushed; CI actions on Node 24 (frontend job on Node 24), CI green
+
+## Done — Stage 8 part 2 prep, no accounts needed (2026-12-06)
+- [x] `cli prestart` (settings check → `alembic upgrade head` → load demo) + `backend/scripts/start.sh` (uvicorn with proxy headers, no access log), tests (D-036)
+- [x] Free-tier limits re-checked; proposal Render + Neon + Vercel (D-037); `docs/deploy.md` with env vars, checks, backups, uptime
+
 ## Waiting for owner
-- [ ] Review Stage 8 part 1 and push
-- [ ] Pick a host for the backend, the database and the frontend (I re-check current free-tier limits first; needs accounts, no card)
+- [ ] Pick a host (proposal in D-037 / `docs/deploy.md`) and create the accounts (no card)
 - [ ] Manual baseline: time the 3 cases by hand with the protocol in `docs/benchmark/README.md` (needs a person; ideally someone who has not seen the answer keys)
 - [ ] Hosted LLM adapter: pick a provider (or none) — needs an account/API key and may cost money (D-008)
 - [ ] Playwright for AC1/AC3 browser tests? (new tool; optional)
 
 ## Next — Stage 8 part 2 (deploy)
-- [ ] Re-check free-tier limits; choose host with owner; create accounts (owner)
-- [ ] Production start commands (`alembic upgrade head`, `uvicorn --proxy-headers --no-access-log`), env vars, `init-demo`
-- [ ] Backups plan, cost alerts, uptime check; public link with "Demo data" label
+- [ ] Host-specific config once chosen (e.g. `render.yaml`); set env vars from `docs/deploy.md`
+- [ ] First deploy + the checks in `docs/deploy.md` §3; set `FORWARDED_ALLOW_IPS` from the host's docs
+- [ ] Public link with "Demo data" label; add it to README
 
 ## Backlog
 See ROADMAP stages 3–9.

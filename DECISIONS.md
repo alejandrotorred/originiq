@@ -173,3 +173,13 @@ Golden answer key: Case 1 → no flags; Case 2 → R003, R004, R006, R008, R009 
 **Measured:** on the owner's Windows laptop an upload through the child took about 0.8 s end to end (most of it starting Python).
 **Alternatives:** a process pool (faster, but a stuck task cannot be killed alone); a job queue (Celery/Redis: another service).
 **Limits:** Windows has no memory cap (timeout only). The cap is on total virtual memory and is set after Python + pdfplumber are loaded, so it stops new growth, not what is already there: set it with headroom over the loaded child (~200 MB virtual). The memory-cap test runs only on Linux (CI); its first version used a tiny PDF that needed no new memory and so passed the cap, and now reads a page that unpacks 30 MB (with a no-cap control).
+
+### D-036 — Production start: `prestart` command + `scripts/start.sh` · Proposed 2026-12-06
+**Why:** one host-agnostic start for any Linux host. `python -m app.cli prestart` checks production settings (same check as the app, before touching the database), runs `alembic upgrade head`, then loads the demo data (keeps what exists, so it is safe on every start). The script then `exec`s uvicorn with `--proxy-headers --forwarded-allow-ips "$FORWARDED_ALLOW_IPS"` (D-033) and `--no-access-log` (D-034), on `$PORT`.
+**Alternatives:** a host-specific config file (render.yaml, Procfile) — written once the host is chosen; migrations in the app's startup (runs again in every worker, harder to see failures).
+**Limits:** two backend processes starting at the same moment would both run migrations; we run one.
+
+### D-037 — Hosting: Render (backend) + Neon (database) + Vercel (frontend) · Proposed 2026-12-06, owner decides
+**Why:** all three have free plans with no card, deploy from GitHub, and need no Docker. Details, limits and sources in `docs/deploy.md` (checked 2026-12-06).
+**Alternatives:** Koyeb (reports disagree on a free plan for new accounts without a card); Supabase (pauses idle free projects); Cloudflare Workers for the frontend (needs a Next.js adapter).
+**Limits:** Render's free server sleeps after 15 min (about 1 min to wake) and wipes its disk on restart; Neon's compute sleeps after 5 min.

@@ -104,3 +104,11 @@
 
 ## 2026-12-06 — CI actions on Node 24
 - GitHub Actions bumped to releases that run on Node 24: `actions/checkout@v7`, `actions/setup-node@v7`, `astral-sh/setup-uv@v10.4.2` (setup-uv no longer publishes major tags like `@v10`, so it is pinned to an exact release) (Node 20 action runtime is deprecated).
+- Frontend CI job runs on Node 24 (was 22).
+
+## 2026-12-06 — Stage 8 (part 2) prep: ready-to-run start, deploy guide
+- `python -m app.cli prestart`: refuses unsafe production settings, runs `alembic upgrade head`, loads the demo data (keeps existing items) (D-036).
+- `backend/scripts/start.sh`: `prestart`, then uvicorn on `$PORT` with `--proxy-headers --forwarded-allow-ips` and `--no-access-log`.
+- `docs/deploy.md`: free-tier comparison (checked 2026-12-06, with sources), proposed Render + Neon + Vercel (D-037), env vars, post-deploy checks, backups, uptime and known limits.
+- Interview prep status brought up to date; new answer on the production start.
+- Tests: 4 new (`tests/test_cli.py`).
