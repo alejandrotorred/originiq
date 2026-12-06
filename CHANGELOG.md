@@ -103,4 +103,4 @@
 
 
 ## 2026-12-06 — CI actions on Node 24
-- GitHub Actions bumped to releases that run on Node 24: `actions/checkout@v7`, `actions/setup-node@v7`, `astral-sh/setup-uv@v10` (Node 20 action runtime is deprecated).
+- GitHub Actions bumped to releases that run on Node 24: `actions/checkout@v7`, `actions/setup-node@v7`, `astral-sh/setup-uv@v10.4.2` (setup-uv no longer publishes major tags like `@v10`, so it is pinned to an exact release) (Node 20 action runtime is deprecated).
