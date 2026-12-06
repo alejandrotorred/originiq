@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
@@ -34,12 +34,24 @@ def session_status(authorization: Annotated[str | None, Header()] = None) -> Ses
 
 
 @router.post("/auth/session", response_model=SessionOut)
-def sign_in(body: SignInIn) -> SessionOut:
-    """Swap the shared access code for a session token. Rate-limited (D-033)."""
+def sign_in(body: SignInIn, request: Request) -> SessionOut:
+    """Swap the shared access code for a session token.
+
+    Rate-limited per client (D-033) and, for wrong codes, for all clients together.
+    """
     settings = get_settings()
     if not settings.auth_required:
         return SessionOut(auth_required=False, signed_in=True)
+    failures = request.app.state.failed_sign_ins
+    paused = failures.blocked()
+    if not paused.allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many wrong access codes. Sign-in is paused for a moment.",
+            headers={"Retry-After": str(paused.retry_after)},
+        )
     if not auth.code_matches(settings.access_code, body.code):
+        failures.record_failure()
         # Same answer for every wrong code; the code itself is never logged.
         raise HTTPException(status_code=401, detail="The access code is not right.")
     issued = auth.issue_token(settings.session_secret, settings.session_hours)

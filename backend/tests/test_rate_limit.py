@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.config import get_settings
 from app.main import create_app
-from app.services.rate_limit import RateLimiter, bucket_for
+from app.services.rate_limit import FailedSignIns, RateLimiter, bucket_for, client_key
 
 
 @pytest.mark.parametrize(
@@ -105,3 +105,31 @@ def test_429_carries_cors_headers(monkeypatch, limited_client):
     res = limited_client.get("/api/v1/auth/session", headers={"Origin": origin})
     assert res.status_code == 429
     assert res.headers["access-control-allow-origin"] == origin
+
+
+@pytest.mark.parametrize(
+    ("host", "key"),
+    [
+        ("203.0.113.7", "203.0.113.7"),
+        ("2001:db8:1:2:aaaa::1", "2001:db8:1:2::/64"),
+        ("2001:db8:1:2:ffff:ffff:ffff:ffff", "2001:db8:1:2::/64"),  # same /64, same key
+        ("2001:db8:1:3::1", "2001:db8:1:3::/64"),
+        ("::ffff:203.0.113.7", "203.0.113.7"),
+        ("testclient", "testclient"),
+        (None, "unknown"),
+    ],
+)
+def test_client_key_groups_ipv6_by_64(host, key):
+    assert client_key(host) == key
+
+
+def test_failed_sign_ins_block_until_the_window_ends():
+    clock = FakeClock(0)
+    failures = FailedSignIns(limit=2, clock=clock)
+    assert failures.blocked().allowed
+    failures.record_failure()
+    failures.record_failure()
+    blocked = failures.blocked()
+    assert not blocked.allowed and blocked.retry_after == 61
+    clock.now = 60
+    assert failures.blocked().allowed

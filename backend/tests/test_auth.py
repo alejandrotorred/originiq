@@ -8,7 +8,7 @@ from app.main import create_app
 from app.services import auth
 
 SECRET = "s" * 40
-CODE = "demo-code-123"
+CODE = "demo-code-1234567890"
 
 
 # ------------------------------------------------------------------ tokens
@@ -171,3 +171,37 @@ def test_any_unknown_environment_name_counts_as_production(monkeypatch):
     monkeypatch.setattr(get_settings(), "app_env", "prod")  # a typo still fails closed
     with pytest.raises(RuntimeError):
         create_app()
+
+
+def test_short_access_code_is_refused_in_production():
+    settings = Settings(
+        app_env="production",
+        access_code="eight-ch",
+        session_secret=SECRET,
+        cors_origins="https://originiq.example.org",
+    )
+    assert any("ACCESS_CODE" in p for p in check_production_settings(settings))
+
+
+def test_many_wrong_codes_pause_sign_in_for_everyone(monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "access_code", CODE)
+    monkeypatch.setattr(settings, "session_secret", SECRET)
+    monkeypatch.setattr(settings, "failed_sign_in_limit", 3)
+    client = TestClient(create_app())
+    for _ in range(3):
+        assert client.post("/api/v1/auth/session", json={"code": "guess"}).status_code == 401
+    # Now even the right code waits: guesses spread over many addresses cannot go on.
+    res = client.post("/api/v1/auth/session", json={"code": CODE})
+    assert res.status_code == 429
+    assert int(res.headers["Retry-After"]) > 0
+
+
+def test_right_codes_do_not_count_as_failures(monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "access_code", CODE)
+    monkeypatch.setattr(settings, "session_secret", SECRET)
+    monkeypatch.setattr(settings, "failed_sign_in_limit", 2)
+    client = TestClient(create_app())
+    for _ in range(5):
+        assert client.post("/api/v1/auth/session", json={"code": CODE}).status_code == 200

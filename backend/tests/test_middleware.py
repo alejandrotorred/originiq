@@ -104,7 +104,7 @@ def test_docs_are_hidden_outside_development(monkeypatch):
 
     settings = get_settings()
     monkeypatch.setattr(settings, "app_env", "production")
-    monkeypatch.setattr(settings, "access_code", "a-long-code")
+    monkeypatch.setattr(settings, "access_code", "a-long-code-1234567")
     monkeypatch.setattr(settings, "session_secret", "s" * 40)
     monkeypatch.setattr(settings, "rate_limits_enabled", True)
     monkeypatch.setattr(settings, "cors_origins", "https://originiq.example.org")

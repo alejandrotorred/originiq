@@ -17,7 +17,7 @@ from app.services.documents import DocumentProblem
 from app.services.flags import FlagProblem
 from app.services.imports import ImportProblem
 from app.services.pdf_text import PdfError
-from app.services.rate_limit import RateLimiter
+from app.services.rate_limit import FailedSignIns, RateLimiter
 
 API_PREFIX = "/api/v1"
 
@@ -51,6 +51,7 @@ def create_app() -> FastAPI:
             }
         )
     add_middleware(app, limiter)
+    app.state.failed_sign_ins = FailedSignIns(settings.failed_sign_in_limit)
     # Added last, so it runs first: even 429 and 500 answers get CORS headers.
     app.add_middleware(
         CORSMiddleware,

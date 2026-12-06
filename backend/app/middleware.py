@@ -24,7 +24,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
-from app.services.rate_limit import RateLimiter, bucket_for
+from app.services.rate_limit import RateLimiter, bucket_for, client_key
 
 logger = logging.getLogger("originiq.request")
 SAFE_REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
@@ -127,7 +127,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         if request.method == "OPTIONS" or request.url.path.endswith("/health"):
             return await call_next(request)
-        client = request.client.host if request.client else "unknown"
+        client = client_key(request.client.host if request.client else None)
         bucket = bucket_for(request.method, request.url.path)
         decision = self.limiter.check(client, bucket)
         if not decision.allowed:

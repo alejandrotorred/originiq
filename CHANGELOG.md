@@ -95,3 +95,9 @@
 - Case report carries its no-script CSP as a `<meta>` tag as well.
 - Tests: 62 new backend tests (sign-in, tokens, production guard, rate limits, logging, child process).
 
+## 2026-12-06 — Stage 8 security review follow-up
+- Rate limits count IPv6 clients per /64 block, so one network cannot get a fresh limit per address.
+- Wrong access codes are also limited across all clients (30/min, then sign-in pauses until the minute ends).
+- Production now requires an access code of at least 16 random characters.
+- 11 new backend tests (344 in total).
+
