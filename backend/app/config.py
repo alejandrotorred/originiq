@@ -66,6 +66,25 @@ MIN_SECRET_LENGTH = 32
 # addresses at 10 tries a minute each would need far longer than the age of the
 # universe. Generate one; do not pick a word.
 MIN_ACCESS_CODE_LENGTH = 16
+MIN_DISTINCT_CHARACTERS = 10
+
+
+def access_code_looks_random(code: str) -> bool:
+    """A rough check that the code was generated, not typed: long enough, at least 10
+    different characters, and at least two of lowercase / uppercase / digits / other.
+    It rejects "aaaaaaaaaaaaaaaa" and "passwordpassword"; it cannot prove randomness,
+    so the docs say to generate the code (secrets.token_urlsafe)."""
+    classes = [
+        any(c.islower() for c in code),
+        any(c.isupper() for c in code),
+        any(c.isdigit() for c in code),
+        any(not c.isalnum() for c in code),
+    ]
+    return (
+        len(code) >= MIN_ACCESS_CODE_LENGTH
+        and len(set(code)) >= MIN_DISTINCT_CHARACTERS
+        and sum(classes) >= 2
+    )
 
 
 def check_production_settings(settings: Settings) -> list[str]:
@@ -76,9 +95,11 @@ def check_production_settings(settings: Settings) -> list[str]:
     if settings.app_env == "development":
         return []
     problems = []
-    if len(settings.access_code) < MIN_ACCESS_CODE_LENGTH:
+    if not access_code_looks_random(settings.access_code):
         problems.append(
-            f"ACCESS_CODE must be set (at least {MIN_ACCESS_CODE_LENGTH} random characters)."
+            f"ACCESS_CODE must be at least {MIN_ACCESS_CODE_LENGTH} random characters "
+            f"({MIN_DISTINCT_CHARACTERS}+ different, mixing letters and digits); "
+            'generate one with: python -c "import secrets; print(secrets.token_urlsafe(16))"'
         )
     if len(settings.session_secret) < MIN_SECRET_LENGTH:
         problems.append(f"SESSION_SECRET must be at least {MIN_SECRET_LENGTH} characters.")

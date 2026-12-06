@@ -5,7 +5,7 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings, check_production_settings, get_settings
+from app.config import Settings, access_code_looks_random, check_production_settings, get_settings
 from app.main import create_app
 from app.services import auth
 
@@ -206,3 +206,18 @@ def test_wrong_code_is_logged_without_the_code(monkeypatch, caplog):
         TestClient(create_app()).post("/api/v1/auth/session", json={"code": "guess-xyz"})
     assert "wrong access code" in caplog.text
     assert "guess-xyz" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("code", "ok"),
+    [
+        ("Xq7-pL2mZ9rT4vBw", True),  # like secrets.token_urlsafe output
+        ("demo-code-1234567890", True),
+        ("aaaaaaaaaaaaaaaa", False),  # one character repeated
+        ("passwordpassword", False),  # few different characters, letters only
+        ("abcdefghijklmnop", False),  # only lowercase
+        ("Ab1-short", False),  # too short
+    ],
+)
+def test_access_code_must_look_generated(code, ok):
+    assert access_code_looks_random(code) is ok
