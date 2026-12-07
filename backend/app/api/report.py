@@ -7,7 +7,7 @@ from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
 from app.api.cases import detail_out, get_case_or_404
-from app.api.deps import SessionDep, WorkspaceDep
+from app.api.deps import LocaleDep, SessionDep, WorkspaceDep
 from app.services import report
 
 router = APIRouter(tags=["report"])
@@ -30,15 +30,21 @@ REPORT_HEADERS = {
     responses={200: {"content": {"text/html": {}}}},
 )
 def case_report(
-    workspace: WorkspaceDep, case_id: uuid.UUID, session: SessionDep, download: bool = False
+    workspace: WorkspaceDep,
+    case_id: uuid.UUID,
+    session: SessionDep,
+    locale: LocaleDep,
+    download: bool = False,
 ):
-    """The case report as one HTML page. `?download=true` saves it as a file instead."""
+    """The case report as one HTML page, in the Accept-Language language (D-041).
+    `?download=true` saves it as a file instead."""
     case = get_case_or_404(session, workspace, case_id)
     page = report.render_case_report(
-        detail_out(session, case),
-        report.summary_for_report(session, case),
+        detail_out(session, case, locale),
+        report.summary_for_report(session, case, locale),
         report.case_timeline(session, case),
         datetime.now(UTC),
+        locale,
     )
     headers = dict(REPORT_HEADERS)
     if download:

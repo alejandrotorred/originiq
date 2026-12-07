@@ -170,3 +170,30 @@ def test_narrative_of_another_workspace_case_is_404(client, demo, db_session):
     db_session.commit()
     cid = case_id(client, demo, 1)
     assert client.post(f"{base(other)}/cases/{cid}/narrative").status_code == 404
+
+
+def test_template_summary_in_spanish_when_asked(client, demo):
+    """D-041: a stored template summary is shown in Spanish; the English stays stored."""
+    analyze(client, demo, 2)
+    english = narrate(client, demo, 2)["narrative"]
+    cid = case_id(client, demo, 2)
+    res = client.get(f"{base(demo)}/cases/{cid}/narrative", headers={"Accept-Language": "es"})
+    spanish = res.json()["narrative"]
+    assert spanish["id"] == english["id"]
+    assert [s["citations"] for s in spanish["statements"]] == [
+        s["citations"] for s in english["statements"]
+    ]
+    assert spanish["statements"][0]["text"].startswith("Se aplicaron las reglas")
+    assert spanish["caveat"] != english["caveat"]
+    labels = [e["label"] for e in spanish["evidence"] if e["label"]]
+    assert labels and all("página" in label or "fila" in label for label in labels)
+
+
+def test_llm_summary_stays_as_written(client, demo):
+    use_llm(client, ScriptedLLM(grounded_answer))
+    analyze(client, demo, 1)
+    english = narrate(client, demo, 1)["narrative"]
+    assert english["method"] == "llm"
+    cid = case_id(client, demo, 1)
+    res = client.get(f"{base(demo)}/cases/{cid}/narrative", headers={"Accept-Language": "es"})
+    assert res.json()["narrative"]["statements"] == english["statements"]

@@ -100,6 +100,11 @@
 - [x] Rule names, descriptions and suggested actions in Spanish; the frontend sends the EN | ES choice and reloads the case when it changes
 - [x] Tests: catalog parity, rendering, language choice, Spanish flags API, old rows stay English (18 new); lint, types, build; browser check of case 3 in ES
 
+## Done — Spanish backend text, part 2 (2026-12-07, owner request)
+- [x] Extraction notes, template case summary, printable report, place labels ("· página 1") and API error messages in Spanish (D-041)
+- [x] Document and summary screens reload when the language changes; the report and errors follow the same switch
+- [x] Tests: 9 new (error table in sync with the code, labels, notes, summary, report, documents API, LLM summary stays as written); 392 backend tests pass; lint, types, build; browser check of case 3 summary and report in ES
+
 ## Waiting for owner
 - [ ] Create the Neon, Render and Vercel accounts and follow `docs/deploy.md` §0 (no card); then share the two addresses
 - [ ] Manual baseline: time the 3 cases by hand with the protocol in `docs/benchmark/README.md` (needs a person; ideally someone who has not seen the answer keys)
@@ -111,5 +116,5 @@
 - [ ] Public link with "Demo data" label; add it to README
 
 ## Backlog
-- [ ] Spanish backend text, part 2: extraction notes, summary template, printable report, evidence place labels ("· page 1"), API error messages (same message approach as D-041)
+- [ ] Spanish for spreadsheet import issues (validation report) and spreadsheet parse errors (same message approach as D-041)
 See ROADMAP stages 3–9.

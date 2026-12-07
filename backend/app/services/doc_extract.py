@@ -23,6 +23,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from app.i18n import Msg
 from app.services.normalize import (
     clean_text,
     normalize_country,
@@ -130,36 +131,30 @@ class Reading:
 
     normalized: str | None
     confidence: Decimal
-    reason: str
+    reason: Msg  # shown to the reviewer; a message so it can be shown in Spanish (D-041)
     details: dict[str, Any] | None = None
 
 
 def read_text(raw: str, label: str) -> Reading:
-    return Reading(clean_text(raw), HIGH, f'Found after the label "{label}:".')
+    return Reading(clean_text(raw), HIGH, Msg("ext.after_label", label=label))
 
 
 def read_name(raw: str, label: str) -> Reading:
     key = normalize_name(raw)
     if not key:
-        return Reading(None, NOT_UNDERSTOOD, f'"{label}:" is followed by no usable name.')
-    return Reading(key, HIGH, f'Found after the label "{label}:". Normalised for matching.')
+        return Reading(None, NOT_UNDERSTOOD, Msg("ext.no_name", label=label))
+    return Reading(key, HIGH, Msg("ext.name", label=label))
 
 
 def read_identifier(raw: str, label: str) -> Reading:
-    return Reading(
-        normalize_identifier(raw),
-        HIGH,
-        f'Found after the label "{label}:". Spaces, dots and dashes removed for matching.',
-    )
+    return Reading(normalize_identifier(raw), HIGH, Msg("ext.identifier", label=label))
 
 
 def read_country(raw: str, label: str) -> Reading:
     code = normalize_country(raw)
     if code is None:
-        return Reading(
-            None, NOT_UNDERSTOOD, f'"{raw}" after "{label}:" is not a country name we know.'
-        )
-    return Reading(code, HIGH, f'Found after the label "{label}:" and converted to ISO code.')
+        return Reading(None, NOT_UNDERSTOOD, Msg("ext.country_unknown", raw=raw, label=label))
+    return Reading(code, HIGH, Msg("ext.country", label=label))
 
 
 def read_place_country(raw: str, label: str) -> Reading:
@@ -167,28 +162,20 @@ def read_place_country(raw: str, label: str) -> Reading:
     last = raw.rsplit(",", 1)[-1]
     code = normalize_country(last)
     if code is None:
-        return Reading(
-            None, NOT_UNDERSTOOD, f'No known country at the end of "{raw}" after "{label}:".'
-        )
+        return Reading(None, NOT_UNDERSTOOD, Msg("ext.place_unknown", raw=raw, label=label))
     if "," not in raw:
-        return Reading(code, HIGH, f'Found after the label "{label}:" and converted to ISO code.')
-    return Reading(
-        code, ASSUMED, f'Country taken from the last part of the place after "{label}:".'
-    )
+        return Reading(code, HIGH, Msg("ext.country", label=label))
+    return Reading(code, ASSUMED, Msg("ext.place_last", label=label))
 
 
 def read_date(raw: str, label: str) -> Reading:
     parsed = parse_date(raw)
     if parsed is None:
-        return Reading(None, NOT_UNDERSTOOD, f'"{raw}" after "{label}:" is not a date we can read.')
+        return Reading(None, NOT_UNDERSTOOD, Msg("ext.date_unknown", raw=raw, label=label))
     iso = parsed.value.isoformat()
     if parsed.ambiguous:
-        return Reading(
-            iso,
-            AMBIGUOUS,
-            f'"{raw}" could be day/month or month/day. Read as day/month ({iso}); please check.',
-        )
-    return Reading(iso, HIGH, f'Found after the label "{label}:" and converted to an ISO date.')
+        return Reading(iso, AMBIGUOUS, Msg("ext.date_ambiguous", raw=raw, iso=iso))
+    return Reading(iso, HIGH, Msg("ext.date", label=label))
 
 
 # ---------------------------------------------------------------- label fields
@@ -281,7 +268,7 @@ class ExtractedField:
     span_end: int
     extractor: str
     confidence: Decimal
-    confidence_reason: str
+    confidence_reason: Msg
     details: dict[str, Any] | None = field(default=None)
 
 
@@ -311,12 +298,11 @@ def _bom_line(match: re.Match[str], page_number: int) -> ExtractedField:
     }
     if origin_raw is not None and origin is None:
         confidence = NOT_UNDERSTOOD
-        reason = f'BOM line read, but origin "{origin_raw}" is not a country we know.'
+        reason = Msg("ext.bom_origin_unknown", origin=origin_raw)
     else:
         confidence = ASSUMED
-        reason = "BOM line read by its column layout."
-        if missing:
-            reason += f" Not filled in: {', '.join(missing)}."
+        gaps = Msg("ext.bom_missing", fields=[Msg(f"bom.field.{m}") for m in missing])
+        reason = Msg("ext.bom", missing=gaps if missing else "")
     summary = " · ".join([component or "?", part or "?", f"qty {qty or '?'}", origin or "origin ?"])
     raw, start, end = _trimmed(match, "all")
     return ExtractedField(

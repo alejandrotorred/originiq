@@ -154,7 +154,7 @@ def test_unknown_country_is_kept_raw_with_low_confidence():
     (origin,) = fields("Country of origin: Atlantis")["declared_origin"]
     assert origin.normalized_value is None
     assert origin.confidence == Decimal("0.40")
-    assert "not a country name we know" in origin.confidence_reason
+    assert "not a country name we know" in str(origin.confidence_reason)
 
 
 def test_ship_from_without_a_city_is_high_confidence():

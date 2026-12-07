@@ -19,6 +19,10 @@ How one narrative is made (docs/04-architecture.md §5, D-028):
 
 The LLM never sets flags, matches, scores or origin: it only rewords evidence that
 the deterministic pipeline already produced.
+
+Language (D-041): the pack and the template are English (the LLM and the checks read
+English). Each pack item and template sentence is also kept as a message, so a template
+summary can be shown in Spanish. LLM summaries stay in the language they were written in.
 """
 
 import hashlib
@@ -30,6 +34,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import AuditLog, CaseEvent, InvestigationCase, Narrative, RiskFlag
+from app.i18n import Msg, localize_label, render
 from app.llm.client import LLMClient
 from app.llm.structured import generate_structured
 from app.rules.base import CaseFacts
@@ -43,6 +48,7 @@ CAVEAT = (
     "This summary only reports what the sources say; it is not a legal origin "
     "determination. Only a reviewer's decision can establish origin."
 )
+# Claim types in the order the summary lists them; the words are messages "nar.claim.<type>".
 CLAIM_LABELS = {
     "declared_origin": "declared origin",
     "manufacturing_country": "manufacturing site country",
@@ -53,12 +59,6 @@ CLAIM_LABELS = {
 }
 # Claim types whose absence is itself worth saying ("no source states ...").
 KEY_CLAIMS = ("declared_origin", "manufacturing_country", "manufacturer")
-REVIEW_WORDS = {
-    "unreviewed": "not yet reviewed",
-    "accepted": "accepted by a reviewer",
-    "dismissed": "dismissed by a reviewer",
-    "needs_info": "reviewer asked for more information",
-}
 MAX_STATEMENTS = 12
 MAX_CITATIONS = 12
 
@@ -80,6 +80,8 @@ class PackItem:
     page: int | None = None
     flag_id: str | None = None
     headline: str | None = None  # flags: the one-line form used by the template
+    text_msg: Msg | None = None  # the same text as a message (D-041)
+    headline_msg: Msg | None = None
 
     @property
     def grounded_text(self) -> str:
@@ -87,15 +89,30 @@ class PackItem:
         return f"{self.text} {self.excerpt or ''}"
 
 
+def label_msg(label: str) -> Msg | str:
+    """ "cert.pdf · page 1" as a message, so "page" can be translated; else the text."""
+    file, sep, where = label.rpartition(" · ")
+    word, _, n = where.partition(" ")
+    if sep and word in ("page", "row") and n.isdigit():
+        return Msg("place.label", file=file, where=Msg(f"place.{word}", n=n))
+    return label
+
+
+def _stored(message: dict | None, text: str) -> Msg | dict | str:
+    """A flag text for a message value: its stored message, or the saved English."""
+    return message or text
+
+
 def build_pack(facts: CaseFacts, open_flags: list[RiskFlag], analyzed: bool) -> list[PackItem]:
     rule_ids = ", ".join(r.rule_id for r in RULES)
     if analyzed:
-        rules_text = f"Rules {rule_ids} were run on this evidence; " + (
-            "1 flag is open." if len(open_flags) == 1 else f"{len(open_flags)} flags are open."
+        count = (
+            Msg("nar.open_one") if len(open_flags) == 1 else Msg("nar.open_many", n=len(open_flags))
         )
+        rules_msg = Msg("nar.rules_ran", rules=rule_ids, open=count)
     else:
-        rules_text = "The case has not been analysed yet, so no rules have been run."
-    items = [PackItem(id="RS-1", kind="rules", text=rules_text)]
+        rules_msg = Msg("nar.not_analyzed")
+    items = [PackItem(id="RS-1", kind="rules", text=str(rules_msg), text_msg=rules_msg)]
 
     order = list(CLAIM_LABELS)
     claims = sorted(
@@ -103,16 +120,24 @@ def build_pack(facts: CaseFacts, open_flags: list[RiskFlag], analyzed: bool) -> 
         key=lambda c: (order.index(c.claim_type), c.source_kind != "document", c.place.label),
     )
     for n, c in enumerate(claims, start=1):
-        shown = c.value
+        shown: Msg | str = c.value
         if c.value_as_printed and c.value_as_printed.strip().upper() != c.value.upper():
-            shown = f'{c.value} (printed as "{c.value_as_printed}")'
-        source = "document" if c.source_kind == "document" else "master data"
+            shown = Msg("nar.printed_as", value=c.value, printed=c.value_as_printed)
+        source = "document" if c.source_kind == "document" else "master"
+        text_msg = Msg(
+            "nar.claim",
+            who=c.asserted_by,
+            source=Msg(f"nar.source.{source}"),
+            label=label_msg(c.place.label),
+            claim=Msg(f"nar.claim.{c.claim_type}"),
+            shown=shown,
+        )
         items.append(
             PackItem(
                 id=f"EV-{n}",
                 kind="claim",
-                text=f"{c.asserted_by} ({source}, {c.place.label}) states the "
-                f"{CLAIM_LABELS[c.claim_type]} is {shown}.",
+                text=str(text_msg),
+                text_msg=text_msg,
                 excerpt=c.place.excerpt,
                 label=c.place.label,
                 claim_type=c.claim_type,
@@ -123,15 +148,27 @@ def build_pack(facts: CaseFacts, open_flags: list[RiskFlag], analyzed: bool) -> 
             )
         )
     for n, f in enumerate(open_flags, start=1):
-        review = REVIEW_WORDS.get(f.review_status, f.review_status)
-        headline = f"Flag {f.rule_id} ({f.severity}, {review}): {f.title.rstrip('.')}."
+        headline_msg = Msg(
+            "nar.flag_headline",
+            rule=f.rule_id,
+            severity=Msg(f"sev.{f.severity}"),
+            review=Msg(f"nar.review.{f.review_status}"),
+            title=_stored(getattr(f, "title_msg", None), f.title.rstrip(".")),
+        )
+        text_msg = Msg(
+            "nar.flag_text",
+            headline=headline_msg,
+            explanation=_stored(getattr(f, "explanation_msg", None), f.explanation),
+        )
         items.append(
             PackItem(
                 id=f"FL-{n}",
                 kind="flag",
-                text=f"{headline} {f.explanation}",
+                text=str(text_msg),
                 flag_id=str(f.id),
-                headline=headline[:400],
+                headline=str(headline_msg)[:400],
+                text_msg=text_msg,
+                headline_msg=headline_msg,
             )
         )
     return items
@@ -144,51 +181,97 @@ def _str(value) -> str | None:
 # ---------------------------------------------------------------- deterministic template
 
 
-def template_draft(pack: list[PackItem]) -> NarrativeDraft:
+def template_messages(pack: list[PackItem]) -> dict:
+    """The template summary as messages: {"statements": [{"text", "citations"}],
+    "insufficient_evidence": [...], "caveat": ...}, every text a Msg."""
     rules = next(i for i in pack if i.kind == "rules")
     claims = [i for i in pack if i.kind == "claim"]
     flags = [i for i in pack if i.kind == "flag"]
-    statements = [Statement(text=rules.text, citations=[rules.id])]
+    statements = [{"text": rules.text_msg or rules.text, "citations": [rules.id]}]
 
     present = set()
-    for claim_type, label in CLAIM_LABELS.items():
+    for claim_type in CLAIM_LABELS:
         group = [i for i in claims if i.claim_type == claim_type]
         if not group:
             continue
         present.add(claim_type)
+        claim = Msg(f"nar.claim.{claim_type}")
         counts: dict[str, int] = {}
         for i in group:
             counts[i.value or ""] = counts.get(i.value or "", 0) + 1
         if len(counts) == 1:
             (value,) = counts
             text = (
-                f"One source gives the {label}: {value}."
+                Msg("nar.one_source", claim=claim, value=value)
                 if len(group) == 1
-                else f"Both sources give the same {label}: {value}."
+                else Msg("nar.two_sources", claim=claim, value=value)
                 if len(group) == 2
-                else f"All {len(group)} sources give the same {label}: {value}."
+                else Msg("nar.all_sources", n=len(group), claim=claim, value=value)
             )
         else:
-            parts = ", ".join(f"{v} ({n} source{'s' if n > 1 else ''})" for v, n in counts.items())
-            text = f"Sources disagree on the {label}: {parts}."
-        statements.append(Statement(text=text, citations=[i.id for i in group][:MAX_CITATIONS]))
+            parts = [
+                Msg("nar.count_one", value=v) if n == 1 else Msg("nar.count_many", value=v, n=n)
+                for v, n in counts.items()
+            ]
+            text = Msg("nar.disagree", claim=claim, parts=parts)
+        statements.append({"text": text, "citations": [i.id for i in group][:MAX_CITATIONS]})
 
     room = MAX_STATEMENTS - len(statements)
     shown_flags = flags if len(flags) <= room else flags[: room - 1]
     for f in shown_flags:
         # "Flag R003 (high, not yet reviewed): <title>." without the long explanation.
-        statements.append(Statement(text=f.headline or f.text[:400], citations=[f.id]))
+        statements.append({"text": f.headline_msg or f.headline or f.text, "citations": [f.id]})
     rest = flags[len(shown_flags) :]
     if rest:
         statements.append(
-            Statement(
-                text=f"{len(rest)} more open flags are listed on the dashboard.",
-                citations=[f.id for f in rest][:MAX_CITATIONS],
-            )
+            {
+                "text": Msg("nar.more_flags", n=len(rest)),
+                "citations": [f.id for f in rest][:MAX_CITATIONS],
+            }
         )
 
-    missing = [f"No source states the {CLAIM_LABELS[t]}." for t in KEY_CLAIMS if t not in present]
-    return NarrativeDraft(statements=statements, insufficient_evidence=missing, caveat=CAVEAT)
+    missing = [
+        Msg("nar.no_source", claim=Msg(f"nar.claim.{t}")) for t in KEY_CLAIMS if t not in present
+    ]
+    return {"statements": statements, "insufficient_evidence": missing, "caveat": Msg("nar.caveat")}
+
+
+def _text(value: Msg | dict | str, locale: str) -> str:
+    if isinstance(value, Msg | dict):
+        return render(value, locale)[:400]  # Statement.text allows at most 400 characters
+    return value[:400]
+
+
+def draft_from_messages(messages: dict, locale: str) -> NarrativeDraft:
+    """Render template messages (live or stored as JSON) in one language."""
+    return NarrativeDraft(
+        statements=[
+            Statement(text=_text(s["text"], locale), citations=s["citations"])
+            for s in messages["statements"]
+        ],
+        insufficient_evidence=[_text(m, locale) for m in messages["insufficient_evidence"]],
+        caveat=_text(messages["caveat"], locale),
+    )
+
+
+def messages_json(messages: dict) -> dict:
+    """Template messages as plain JSON for the database."""
+
+    def one(value):
+        return value.to_json() if isinstance(value, Msg) else value
+
+    return {
+        "statements": [
+            {"text": one(s["text"]), "citations": s["citations"]} for s in messages["statements"]
+        ],
+        "insufficient_evidence": [one(m) for m in messages["insufficient_evidence"]],
+        "caveat": one(messages["caveat"]),
+    }
+
+
+def template_draft(pack: list[PackItem]) -> NarrativeDraft:
+    """The English template summary (what the checks and the record use)."""
+    return draft_from_messages(template_messages(pack), "en")
 
 
 # ---------------------------------------------------------------- checks
@@ -302,7 +385,8 @@ def generate(
 ) -> Narrative:
     """Make and store a narrative: the LLM's if it passes every check, else the template."""
     pack = build_pack(facts, open_flags, analyzed)
-    template = template_draft(pack)
+    template_msgs = template_messages(pack)
+    template = draft_from_messages(template_msgs, "en")
     # The template is held to the same checks; failing here is a bug in this file.
     template_problems = check_draft(template, pack)
     assert not template_problems, template_problems
@@ -322,6 +406,7 @@ def generate(
         row.method, row.prompt_version, row.attempts = "template", TEMPLATE_VERSION, 0
         row.fallback_reason = client.unavailable_reason
         row.content = template.model_dump()
+        row.content_msg = messages_json(template_msgs)
     else:
         user = build_prompt(case, pack)
         row.prompt_version = PROMPT_VERSION
@@ -339,6 +424,7 @@ def generate(
             row.method, row.content = "llm", result.value.model_dump()
         else:
             row.method, row.content = "template", template.model_dump()
+            row.content_msg = messages_json(template_msgs)
             row.fallback_reason = "The LLM answer was rejected: " + " | ".join(result.errors)
     session.add(row)
     session.flush()
@@ -376,7 +462,29 @@ def _pack_json(item: PackItem) -> dict:
     data.pop("value")
     data.pop("excerpt")
     data.pop("headline")
+    data.pop("headline_msg")
+    data["text_msg"] = item.text_msg.to_json() if item.text_msg else None
     return data
+
+
+def localized_content(row: Narrative, locale: str) -> tuple[NarrativeDraft, list[dict]]:
+    """The stored summary and its evidence list in this language (D-041).
+
+    Template summaries are rendered from their messages. LLM summaries, and rows saved
+    before messages existed, are returned as stored (English); evidence labels still
+    get translated words for "page" and "row"."""
+    draft = NarrativeDraft.model_validate(row.content)
+    if locale != "en" and row.content_msg:
+        draft = draft_from_messages(row.content_msg, locale)
+    evidence = [
+        {
+            **item,
+            "text": render(item["text_msg"], locale) if item.get("text_msg") else item["text"],
+            "label": localize_label(item.get("label"), locale),
+        }
+        for item in row.evidence
+    ]
+    return draft, evidence
 
 
 def latest(session: Session, case: InvestigationCase) -> Narrative | None:

@@ -192,3 +192,28 @@ def test_invalid_correction_is_refused(client, workspace, upload_dir, golden_pdf
     assert res.json()["error"]["code"] == "value_required"
     ok = review(client, workspace, date_field["id"], action="correct", value="2024-05-10")
     assert ok.json()["value"] == "2024-05-10"
+
+
+def test_extraction_notes_and_errors_in_spanish(client, workspace, upload_dir, golden_pdf):
+    """D-041: extraction notes and error messages follow Accept-Language; codes do not."""
+    es = {"Accept-Language": "es"}
+    body = upload(client, workspace, "case1.pdf", golden_pdf("case1_declaration.pdf")).json()
+    detail = client.get(f"/api/v1/workspaces/{workspace.id}/documents/{body['id']}", headers=es)
+    reasons = [e["confidence_reason"] for e in detail.json()["extractions"]]
+    assert reasons and all(
+        r.startswith(("Encontrado", "«", "País", "Tras", "No hay")) for r in reasons
+    )
+
+    missing = client.get(f"/api/v1/workspaces/{workspace.id}/documents/{uuid.uuid4()}", headers=es)
+    assert missing.status_code == 404
+    assert missing.json()["error"] == {
+        "code": "http_404",
+        "message": "No se encontró el documento",
+        "details": {},
+    }
+    bad = client.post(
+        f"/api/v1/workspaces/{workspace.id}/documents",
+        files={"file": ("x.pdf", b"not a pdf at all")},
+        headers=es,
+    )
+    assert bad.json()["error"]["message"] == "El archivo no es un PDF."

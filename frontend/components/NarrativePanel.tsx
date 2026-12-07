@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { generateNarrative, getNarrative, type NarrativeEvidence, type NarrativeState } from "@/lib/api";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
 import { errorText } from "@/lib/useWorkspace";
 
 function evidenceHref(ev: NarrativeEvidence): string | null {
@@ -35,6 +35,8 @@ export default function NarrativePanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Reload when the language changes: a template summary can be shown in Spanish (D-041).
+  const locale = useLocale();
   useEffect(() => {
     let alive = true;
     getNarrative(workspaceId, caseId)
@@ -43,7 +45,7 @@ export default function NarrativePanel({
     return () => {
       alive = false;
     };
-  }, [workspaceId, caseId]);
+  }, [workspaceId, caseId, locale]);
 
   const onGenerate = async () => {
     setBusy(true);

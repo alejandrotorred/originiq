@@ -376,6 +376,7 @@ class DocumentExtraction(IdMixin, Base):
     extractor: Mapped[str] = mapped_column(String(64))  # which pattern found it
     confidence: Mapped[Decimal] = mapped_column(Numeric(3, 2))
     confidence_reason: Mapped[str] = mapped_column(Text)
+    confidence_reason_msg: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # D-041
     review_status: Mapped[str] = mapped_column(str_enum("review_status", *REVIEW_STATUSES))
     corrected_value: Mapped[str | None] = mapped_column(Text)
     review_note: Mapped[str | None] = mapped_column(Text)
@@ -644,5 +645,8 @@ class Narrative(IdMixin, Base):
     cost_estimate: Mapped[Decimal] = mapped_column(Numeric(10, 4), default=Decimal("0"))
     fallback_reason: Mapped[str | None] = mapped_column(Text)  # why the template was used
     content: Mapped[dict[str, Any]] = mapped_column(JSONB)  # validated NarrativeDraft
+    # Template summaries only: the same draft as messages, so it can be shown in Spanish
+    # (D-041). Null for LLM summaries (they stay in the language they were written in).
+    content_msg: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)  # citation id -> source
     created_by: Mapped[str] = mapped_column(String(320))

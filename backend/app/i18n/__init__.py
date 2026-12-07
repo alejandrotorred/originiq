@@ -9,6 +9,7 @@ A value can be text, a number, a list (joined with ", ") or another message (ren
 in the same language), so small pieces such as "not understood" translate too.
 """
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -44,6 +45,8 @@ class Msg:
 def _to_json(value: Any) -> Any:
     if isinstance(value, Msg):
         return value.to_json()
+    if isinstance(value, dict) and "key" in value:  # a message already stored as JSON
+        return value
     if isinstance(value, list | tuple):
         return [_to_json(v) for v in value]
     if value is None or isinstance(value, bool | int | float | str):
@@ -72,7 +75,23 @@ def render(message: "Msg | Mapping[str, Any]", locale: str = DEFAULT_LOCALE) -> 
     return template.format_map({k: _value(v, locale) for k, v in params.items()})
 
 
-def localized(stored_text: str, message: Mapping[str, Any] | None, locale: str) -> str:
+def t(locale: str, key: str, **params: Any) -> str:
+    """Shortcut: the text for a key in this language, e.g. t("es", "report.title")."""
+    return Msg(key, **params).render(locale)
+
+
+# Place labels are built as "<file> · page <n>" or "<file> · row <n>" (flags.place_of).
+_PLACE = re.compile(r" · (page|row) (\d+)$")
+
+
+def localize_label(label: str | None, locale: str) -> str | None:
+    """ "cert.pdf · page 1" -> "cert.pdf · página 1". File names are left as they are."""
+    if not label or locale == DEFAULT_LOCALE:
+        return label
+    return _PLACE.sub(lambda m: " · " + t(locale, f"place.{m[1]}", n=m[2]), label)
+
+
+def localized(stored_text: str, message: "Msg | Mapping[str, Any] | None", locale: str) -> str:
     """Text to show for a stored row: the saved English, or the message in another
     language. Rows saved before messages existed (message is None) stay English."""
     if locale == DEFAULT_LOCALE or not message:
@@ -91,6 +110,32 @@ def pick_locale(accept_language: str | None) -> str:
         if primary in LOCALES:
             return primary
     return DEFAULT_LOCALE
+
+
+def _error_pattern(template: str) -> re.Pattern[str]:
+    """ "The PDF has more than {n} pages." -> a regex that captures n."""
+    parts = re.split(r"\{(\w+)\}", template)
+    regex = "".join(
+        f"(?P<{part}>.+?)" if i % 2 else re.escape(part) for i, part in enumerate(parts)
+    )
+    return re.compile(regex)
+
+
+# Every "err." message, matched against the English text an error carries.
+_ERRORS = [
+    (key, _error_pattern(text)) for key, text in MESSAGES["en"].items() if key.startswith("err.")
+]
+
+
+def error_text(message: str, locale: str) -> str:
+    """An API error message in this language. Errors are raised with English text; a
+    message with an "err." template is translated, any other stays English."""
+    if locale == DEFAULT_LOCALE:
+        return message
+    for key, pattern in _ERRORS:
+        if m := pattern.fullmatch(message):
+            return t(locale, key, **m.groupdict())
+    return message
 
 
 def rule_text(rule: Any, locale: str) -> tuple[str, str, str]:

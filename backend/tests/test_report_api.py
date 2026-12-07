@@ -116,3 +116,20 @@ def test_report_of_another_workspace_is_404(client, demo, db_session):
     db_session.commit()
     res = client.get(f"/api/v1/workspaces/{other.id}/cases/{case_id(client, demo, 1)}/report")
     assert res.status_code == 404
+
+
+def test_report_in_spanish_when_asked(client, demo):
+    """D-041: Accept-Language: es gives the whole report in Spanish."""
+    cid = case_id(client, demo, 2)
+    analyze(client, demo, 2)
+    res = client.get(f"{base(demo)}/cases/{cid}/report", headers={"Accept-Language": "es"})
+    assert res.status_code == 200
+    page = res.text
+    assert '<html lang="es">' in page
+    for title in ("Resumen", "Datos del caso", "Alertas", "Fuentes", "Historial del caso"):
+        assert f"<h2>{title}</h2>" in page, title
+    assert page.count("No es una determinación legal del país de origen") == 2
+    assert "Datos de demo" in page
+    assert "case2_certificate.pdf · página 1" in page
+    assert "Acción sugerida:" in page and "Suggested action" not in page
+    assert "Escrito sin IA (plantilla fija) para este informe." in page

@@ -139,7 +139,8 @@ def upload_document(
                 method="rule",
                 extractor=found.extractor,
                 confidence=found.confidence,
-                confidence_reason=found.confidence_reason,
+                confidence_reason=str(found.confidence_reason),
+                confidence_reason_msg=found.confidence_reason.to_json(),
                 review_status="pending",
             )
         )

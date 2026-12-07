@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
+from app.i18n import error_text, pick_locale
 from app.services.rate_limit import RateLimiter, bucket_for, client_key
 
 logger = logging.getLogger("originiq.request")
@@ -66,7 +67,13 @@ def configure_logging() -> None:
     root.propagate = False
 
 
-def error_body(code: str, message: str, details: object | None = None) -> dict:
+def error_body(
+    code: str, message: str, details: object | None = None, request: Request | None = None
+) -> dict:
+    """The standard error shape. With the request, the message follows its
+    Accept-Language (English or Spanish, D-041); the code never changes."""
+    if request is not None:
+        message = error_text(message, pick_locale(request.headers.get("accept-language")))
     return {"error": {"code": code, "message": message, "details": details or {}}}
 
 
@@ -100,6 +107,7 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
                     "internal_error",
                     "Something went wrong on the server.",
                     {"request_id": request_id},
+                    request,
                 ),
             )
         duration_ms = round((time.perf_counter() - started) * 1000, 1)
@@ -142,6 +150,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                     "rate_limited",
                     "Too many requests. Please wait a moment and try again.",
                     {"retry_after_seconds": decision.retry_after},
+                    request,
                 ),
             )
         return await call_next(request)

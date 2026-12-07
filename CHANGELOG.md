@@ -142,3 +142,11 @@
 - Migration `5b1e0c7a9d21`: nullable `title_msg`, `explanation_msg` (risk_flag) and `note_msg` (flag_evidence). The English text columns are unchanged.
 - Case, flag and rule endpoints answer in the `Accept-Language` language (`en` default, `es`). The frontend sends the EN | ES choice and reloads the case screen when it changes.
 - Tests: 18 new (catalog parity, rendering, language choice, Spanish flags API, old rows stay English); 383 backend tests pass.
+
+## 2026-12-07 — Spanish backend text, part 2
+- Extraction notes, the template case summary, the printable report, place labels and API error messages follow the EN | ES switch (D-041).
+- Migration `8c4f2d6e1a37`: nullable `confidence_reason_msg` (document_extraction) and `content_msg` (narrative).
+- Report wording moved from `services/report.py` into the message catalog (`rep.` keys); English output unchanged.
+- Error handlers translate the message by its English text (`err.` templates); error codes never change.
+- Frontend: document and summary screens reload when the language changes.
+- Tests: 9 new; 392 backend tests pass.

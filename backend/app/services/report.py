@@ -13,7 +13,7 @@ How it is built:
   document text is untrusted (a PDF could contain "<script>"). The route also sends a
   Content-Security-Policy that forbids scripts, as a second guard (D-029).
 
-The report text lives in TEXT below (the backend's one place for report wording).
+The report text lives in app/i18n/messages.py ("rep." keys), in English and Spanish.
 """
 
 import html
@@ -26,63 +26,25 @@ from sqlalchemy.orm import Session
 
 from app.config import APP_DISPLAY_NAME
 from app.db.models import CaseEvent, InvestigationCase
+from app.i18n import DEFAULT_LOCALE, MESSAGES, localize_label, localized, rule_text, t
 from app.rules.definitions import RULES
 from app.schemas.cases import CaseDetail, ClaimOut, DimensionOut, FlagOut
 from app.services import cases, flags, narrative
 
 REPORT_VERSION = "report-1"
 
-TEXT = {
-    "demo": "Demo data — all companies, products and documents are fictional.",
-    "caveat": (
-        "Reviewer caveat: this report organises what the sources say and what the rules "
-        "found. It is not a legal country-of-origin determination, a tariff classification "
-        "or legal advice. Only a reviewer's decision can establish origin."
-    ),
-    "print_hint": "To make a PDF, use your browser's Print → Save as PDF.",
-    "not_analyzed": "The case has not been analysed yet: no claims or flags exist.",
-    "no_subject": "not set",
-}
-CLAIM_LABELS = {
-    "hq_country": "Head office",
-    "operating_country": "Operating site",
-    "ship_from_country": "Ship-from",
-    "manufacturing_country": "Manufacturing site",
-    "declared_origin": "Declared origin",
-    "manufacturer": "Manufacturer",
-}
-DIMENSION_LABELS = {
-    "evidence_completeness": "Evidence completeness",
-    "data_consistency": "Data consistency",
-    "supplier_identity": "Supplier identity",
-    "document_freshness": "Document freshness",
-    "origin_conflict": "Origin statements",
-}
-DIMENSION_STATUS = {"good": "OK", "warn": "Check", "bad": "Problem", "unknown": "No data"}
-REVIEW_WORDS = {
-    "unreviewed": "Not reviewed",
-    "accepted": "Accepted",
-    "dismissed": "Dismissed",
-    "needs_info": "Needs info",
-}
-DECISION_WORDS = {"accept": "Accepted", "dismiss": "Dismissed", "needs_info": "Needs info"}
-EVIDENCE_TYPES = {
-    "origin_document": "declaration or certificate",
-    "invoice": "invoice",
-    "tech_sheet": "technical sheet",
-    "bom": "bill of materials",
-    "manufacturer": "manufacturer named",
-}
-FIELD_LABELS = {
-    "declared_origin": "Declared origin",
-    "manufacturing_country": "Manufacturing site",
-    "ship_from_country": "Ship-from",
-    "supplier_name": "Supplier name",
-    "manufacturer_name": "Manufacturer",
-    "part_number": "Part number",
-    "document_date": "Document date",
-    "valid_to": "Valid until",
-}
+# Report wording lives in app/i18n/messages.py under "rep." keys, in English and Spanish
+# (D-041). Each function takes `loc`, the language the page is written in.
+
+
+def word(loc: str, group: str, value: str | None) -> str:
+    """A fixed value (status, type, relation...) in words: "rep.<group>.<value>".
+
+    Values we have no words for are shown as they are."""
+    if value is None:
+        return ""
+    key = f"rep.{group}.{value}"
+    return t(loc, key) if key in MESSAGES["en"] else value
 
 
 def esc(value: object) -> str:
@@ -103,42 +65,55 @@ class ReportSummary:
     note: str | None = None
 
 
-def summary_for_report(session: Session, case: InvestigationCase) -> ReportSummary:
+def summary_for_report(
+    session: Session, case: InvestigationCase, loc: str = DEFAULT_LOCALE
+) -> ReportSummary:
     """Newest narrative if it is up to date; else a fresh template narrative (not stored)."""
     analyzed_at = cases.last_analyzed(session, case)
     row = narrative.latest(session, case)
     if row is not None and (analyzed_at is None or row.created_at >= analyzed_at):
         if row.method == "llm":
-            source = f"Written by AI ({row.provider}, {row.model}) and checked against the evidence"
+            source = t(loc, "rep.src.llm", provider=row.provider, model=row.model)
         else:
-            source = "Written without AI (fixed template)"
-        source += f" on {row.created_at:%Y-%m-%d %H:%M} UTC by {row.created_by}."
-        content = row.content
+            source = t(loc, "rep.src.template")
+        source = t(
+            loc,
+            "rep.src.when",
+            source=source,
+            when=f"{row.created_at:%Y-%m-%d %H:%M}",
+            who=row.created_by,
+        )
+        draft, evidence = narrative.localized_content(row, loc)
         return ReportSummary(
             source=source,
-            statements=content["statements"],
-            insufficient_evidence=content.get("insufficient_evidence", []),
-            caveat=content["caveat"],
-            evidence=row.evidence,
+            statements=[s.model_dump() for s in draft.statements],
+            insufficient_evidence=draft.insufficient_evidence,
+            caveat=draft.caveat,
+            evidence=evidence,
         )
 
     facts = flags.load_facts(session, case)
     open_flags = [f for f in flags.case_flags(session, case) if f.status == "open"]
     pack = narrative.build_pack(facts, open_flags, analyzed_at is not None)
-    draft = narrative.template_draft(pack)
-    problems = narrative.check_draft(draft, pack)
+    messages = narrative.template_messages(pack)
+    problems = narrative.check_draft(narrative.draft_from_messages(messages, "en"), pack)
     assert not problems, problems  # same guarantee as narrative.generate()
+    draft = narrative.draft_from_messages(messages, loc)
     return ReportSummary(
-        source="Written without AI (fixed template) for this report.",
+        source=t(loc, "rep.src.fresh"),
         statements=[s.model_dump() for s in draft.statements],
         insufficient_evidence=draft.insufficient_evidence,
         caveat=draft.caveat,
-        evidence=[{"id": i.id, "text": i.text, "label": i.label, "page": i.page} for i in pack],
-        note=(
-            "The stored case summary is older than the latest analysis, so it was not used."
-            if row is not None
-            else None
-        ),
+        evidence=[
+            {
+                "id": i.id,
+                "text": localized(i.text, i.text_msg, loc),
+                "label": localize_label(i.label, loc),
+                "page": i.page,
+            }
+            for i in pack
+        ],
+        note=t(loc, "rep.src.stale") if row is not None else None,
     )
 
 
@@ -155,35 +130,32 @@ def case_timeline(session: Session, case: InvestigationCase) -> list[CaseEvent]:
 # ---------------------------------------------------------------- gaps
 
 
-def gaps_for(detail: CaseDetail, summary: ReportSummary) -> list[str]:
+def gaps_for(detail: CaseDetail, summary: ReportSummary, loc: str = DEFAULT_LOCALE) -> list[str]:
     """Everything still missing or undecided, in plain sentences."""
     out: list[str] = []
     if detail.analyzed_at is None:
-        out.append(TEXT["not_analyzed"])
+        out.append(t(loc, "rep.not_analyzed"))
     out.extend(summary.insufficient_evidence)
     completeness = next((d for d in detail.dimensions if d.key == "evidence_completeness"), None)
     if completeness:
         missing = completeness.inputs.get("missing", [])
         if missing:
-            names = ", ".join(EVIDENCE_TYPES.get(m, m) for m in missing)
-            out.append(f"Evidence types not in the case: {names}.")
+            names = ", ".join(word(loc, "evtype", m) for m in missing)
+            out.append(t(loc, "rep.gap.missing_types", names=names))
     for m in detail.needs_review:
-        label = FIELD_LABELS.get(m.field_name, m.field_name)
-        out.append(
-            f'{label} "{m.raw_value}" in {m.document_name} could not be read; '
-            "a reviewer must correct it before it counts as evidence."
-        )
+        label = word(loc, "field", m.field_name)
+        out.append(t(loc, "rep.gap.unreadable", label=label, raw=m.raw_value, doc=m.document_name))
     pending = [m for m in detail.matches if m.status == "pending"]
     if pending:
-        out.append(f"{len(pending)} supplier/product match(es) wait for a reviewer's decision.")
+        out.append(t(loc, "rep.gap.pending_matches", n=len(pending)))
     for m in detail.unmatched:
-        out.append(f'"{m.raw_value}" in {m.document_name} matches no record in your data.')
+        out.append(t(loc, "rep.gap.unmatched", raw=m.raw_value, doc=m.document_name))
     asked = [f for f in detail.flags if f.status == "open" and f.review_status == "needs_info"]
     for f in asked:
-        out.append(f"A reviewer asked for more information on flag {f.rule_id}: {f.title}.")
+        out.append(t(loc, "rep.gap.needs_info", rule=f.rule_id, title=f.title))
     unreviewed = [f for f in detail.flags if f.status == "open" and f.review_status == "unreviewed"]
     if unreviewed:
-        out.append(f"{len(unreviewed)} open flag(s) have not been reviewed yet.")
+        out.append(t(loc, "rep.gap.unreviewed", n=len(unreviewed)))
     return out
 
 
@@ -197,52 +169,59 @@ def _list(items: Iterable[str], empty: str) -> str:
     return "<ul>" + "".join(f"<li>{esc(i)}</li>" for i in items) + "</ul>"
 
 
-def _dimension_line(d: DimensionOut) -> str:
+def _head(loc: str, *keys: str) -> str:
+    """A table header row from message keys."""
+    return "<thead><tr>" + "".join(f"<th>{esc(t(loc, k))}</th>" for k in keys) + "</tr></thead>"
+
+
+def _dimension_line(d: DimensionOut, loc: str) -> str:
     i = d.inputs
+    none = t(loc, "rep.none")
     if d.key == "evidence_completeness":
-        have = ", ".join(EVIDENCE_TYPES.get(x, x) for x in i.get("present", [])) or "none"
-        miss = ", ".join(EVIDENCE_TYPES.get(x, x) for x in i.get("missing", [])) or "none"
-        return f"Have: {have}. Missing: {miss}."
+        have = ", ".join(word(loc, "evtype", x) for x in i.get("present", [])) or none
+        miss = ", ".join(word(loc, "evtype", x) for x in i.get("missing", [])) or none
+        return t(loc, "rep.dimline.completeness", have=have, miss=miss)
     if d.key == "data_consistency":
         n = i.get("open_flags", 0)
-        return (
-            "No open conflict flags."
-            if n == 0
-            else (f"{n} open conflict flag(s): {', '.join(i.get('rules', []))}.")
-        )
+        if n == 0:
+            return t(loc, "rep.dimline.no_conflicts")
+        return t(loc, "rep.dimline.conflicts", n=n, rules=", ".join(i.get("rules", [])))
     if d.key == "supplier_identity":
-        return (
-            f"Level: {i.get('level')}; confirmed {i.get('confirmed', 0)}, "
-            f"pending {i.get('pending', 0)}."
+        return t(
+            loc,
+            "rep.dimline.identity",
+            level=word(loc, "level", i.get("level")),
+            confirmed=i.get("confirmed", 0),
+            pending=i.get("pending", 0),
         )
     if d.key == "document_freshness":
         docs = i.get("documents", [])
-        parts = [f"{x['file_name']}: {x['state']}" for x in docs] or ["no origin documents"]
-        return f"Checked on {i.get('check_date')}. " + "; ".join(parts) + "."
+        parts = [f"{x['file_name']}: {word(loc, 'fresh', x['state'])}" for x in docs] or [
+            t(loc, "rep.dimline.no_origin_docs")
+        ]
+        return t(loc, "rep.dimline.freshness", date=i.get("check_date"), parts="; ".join(parts))
     if d.key == "origin_conflict":
         declared = (
             "; ".join(f"{x['value']} ({', '.join(x['sources'])})" for x in i.get("declared", []))
-            or "none"
+            or none
         )
-        recorded = i.get("recorded") or "none"
-        return f"Declared in documents: {declared}. Recorded in your data: {recorded}."
+        recorded = i.get("recorded") or none
+        return t(loc, "rep.dimline.origin", declared=declared, recorded=recorded)
     return ""
 
 
-def _dimensions(detail: CaseDetail) -> str:
+def _dimensions(detail: CaseDetail, loc: str) -> str:
     rows = "".join(
-        f"<tr><td>{esc(DIMENSION_LABELS.get(d.key, d.key))}</td>"
-        f'<td><span class="pill {esc(d.status)}">{esc(DIMENSION_STATUS.get(d.status, d.status))}'
-        f"</span></td><td>{esc(_dimension_line(d))}</td></tr>"
+        f"<tr><td>{esc(word(loc, 'dim', d.key))}</td>"
+        f'<td><span class="pill {esc(d.status)}">{esc(word(loc, "dimstatus", d.status))}'
+        f"</span></td><td>{esc(_dimension_line(d, loc))}</td></tr>"
         for d in detail.dimensions
     )
-    return (
-        "<table><thead><tr><th>View</th><th>Status</th><th>Based on</th></tr></thead>"
-        f"<tbody>{rows}</tbody></table>"
-    )
+    head = _head(loc, "rep.th.view", "rep.th.status", "rep.th.based_on")
+    return f"<table>{head}<tbody>{rows}</tbody></table>"
 
 
-def _summary(summary: ReportSummary) -> str:
+def _summary(summary: ReportSummary, loc: str) -> str:
     parts = [f'<p class="muted">{esc(summary.source)}</p>']
     if summary.note:
         parts.append(f'<p class="muted">{esc(summary.note)}</p>')
@@ -257,10 +236,8 @@ def _summary(summary: ReportSummary) -> str:
         f"<td>{esc(e.get('label') or '')}</td></tr>"
         for e in summary.evidence
     )
-    parts.append(
-        "<h3>Cited evidence</h3><table><thead><tr><th>Id</th><th>What it says</th>"
-        f"<th>Source</th></tr></thead><tbody>{rows}</tbody></table>"
-    )
+    head = _head(loc, "rep.th.id", "rep.th.says", "rep.th.source")
+    parts.append(f"<h3>{esc(t(loc, 'rep.h.cited'))}</h3><table>{head}<tbody>{rows}</tbody></table>")
     return "".join(parts)
 
 
@@ -271,57 +248,80 @@ def _evidence_item(label: str, page: int | None, excerpt: str | None, note: str 
     return f"<li>{where}{text}{extra}</li>"
 
 
-def _flag(f: FlagOut) -> str:
+def _flag(f: FlagOut, loc: str) -> str:
     evidence = "".join(_evidence_item(e.label, e.page, e.excerpt, e.note) for e in f.evidence)
     decisions = "".join(
-        f"<li>{esc(DECISION_WORDS.get(d.decision, d.decision))} by {esc(d.decided_by)}, "
-        f"{d.decided_at:%Y-%m-%d %H:%M} UTC" + (f": “{esc(d.note)}”" if d.note else "") + "</li>"
+        "<li>"
+        + esc(
+            t(
+                loc,
+                "rep.flag.decision_by",
+                decision=word(loc, "decision", d.decision),
+                who=d.decided_by,
+                when=f"{d.decided_at:%Y-%m-%d %H:%M}",
+            )
+        )
+        + (f": “{esc(d.note)}”" if d.note else "")
+        + "</li>"
         for d in f.decisions
     )
     inputs = "; ".join(f"{k}: {v}" for k, v in f.inputs.items())
+    review = t(
+        loc, "rep.flag.review", rule_name=f.rule_name, review=word(loc, "review", f.review_status)
+    )
     return (
         f'<div class="flag sev-{esc(f.severity)}">'
-        f"<h3>{esc(f.rule_id)} v{esc(f.rule_version)} · {esc(f.severity)} · {esc(f.title)}</h3>"
-        f'<p class="muted">{esc(f.rule_name)} · Review: '
-        f"{esc(REVIEW_WORDS.get(f.review_status, f.review_status))}</p>"
+        f"<h3>{esc(f.rule_id)} v{esc(f.rule_version)} · {esc(t(loc, f'sev.{f.severity}'))} · "
+        f"{esc(f.title)}</h3>"
+        f'<p class="muted">{esc(review)}</p>'
         f"<p>{esc(f.explanation)}</p>"
-        f"<p><strong>Suggested action:</strong> {esc(f.suggested_action)}</p>"
-        + (f'<p class="muted small">Values the rule used: {esc(inputs)}</p>' if inputs else "")
-        + f"<p><strong>Evidence</strong></p><ul>{evidence}</ul>"
-        + (f"<p><strong>Decisions</strong></p><ul>{decisions}</ul>" if decisions else "")
+        f"<p><strong>{esc(t(loc, 'rep.flag.action'))}</strong> {esc(f.suggested_action)}</p>"
+        + (
+            f'<p class="muted small">{esc(t(loc, "rep.flag.inputs", inputs=inputs))}</p>'
+            if inputs
+            else ""
+        )
+        + f"<p><strong>{esc(t(loc, 'rep.flag.evidence'))}</strong></p><ul>{evidence}</ul>"
+        + (
+            f"<p><strong>{esc(t(loc, 'rep.flag.decisions'))}</strong></p><ul>{decisions}</ul>"
+            if decisions
+            else ""
+        )
         + "</div>"
     )
 
 
-def _flags(detail: CaseDetail) -> str:
+def _flags(detail: CaseDetail, loc: str) -> str:
     open_flags = [f for f in detail.flags if f.status == "open"]
     resolved = [f for f in detail.flags if f.status == "resolved"]
     if not detail.analyzed_at:
-        body = f'<p class="muted">{esc(TEXT["not_analyzed"])}</p>'
+        body = f'<p class="muted">{esc(t(loc, "rep.not_analyzed"))}</p>'
     elif not open_flags:
-        body = "<p>No rule found a problem in the current evidence.</p>"
+        body = f"<p>{esc(t(loc, 'rep.flags.none'))}</p>"
     else:
-        body = "".join(_flag(f) for f in open_flags)
+        body = "".join(_flag(f, loc) for f in open_flags)
     if resolved:
-        body += "<h3>Resolved (the rule no longer fires)</h3>" + _list(
+        body += f"<h3>{esc(t(loc, 'rep.flags.resolved'))}</h3>" + _list(
             (f"{f.rule_id} v{f.rule_version}: {f.title}" for f in resolved), ""
         )
     return body
 
 
-def _claim(c: ClaimOut) -> str:
+def _claim(c: ClaimOut, loc: str) -> str:
     printed = (
-        f' <span class="muted">(printed “{esc(c.value_as_printed)}”)</span>'
+        f' <span class="muted">{esc(t(loc, "rep.claim.printed", value=c.value_as_printed))}</span>'
         if c.value_as_printed and c.value_as_printed != c.value
         else ""
     )
     source = c.source
-    mine = "" if source.document_id else ' <span class="muted">(your records)</span>'
+    mine = (
+        "" if source.document_id else f' <span class="muted">{esc(t(loc, "rep.claim.mine"))}</span>'
+    )
     where = esc(source.label) + mine
     excerpt = f" — <q>{esc(source.excerpt)}</q>" if source.excerpt else ""
     relations = "".join(
         f'<li class="{"bad" if ev.relation == "contradicts" else "muted"}">'
-        f"{esc(ev.relation)}: {esc(ev.source.label)}</li>"
+        f"{esc(word(loc, 'rel', ev.relation))}: {esc(ev.source.label)}</li>"
         for ev in c.evidence[1:]
     )
     return (
@@ -331,70 +331,67 @@ def _claim(c: ClaimOut) -> str:
     )
 
 
-def _claims(detail: CaseDetail) -> str:
+CLAIM_ORDER = (
+    "hq_country",
+    "operating_country",
+    "ship_from_country",
+    "manufacturing_country",
+    "declared_origin",
+    "manufacturer",
+)
+
+
+def _claims(detail: CaseDetail, loc: str) -> str:
     if not detail.claims:
-        empty = TEXT["not_analyzed"] if not detail.analyzed_at else "No statements found."
+        empty = t(loc, "rep.not_analyzed" if not detail.analyzed_at else "rep.claims.none")
         return f'<p class="muted">{esc(empty)}</p>'
     parts = []
-    for claim_type, label in CLAIM_LABELS.items():
+    head = _head(loc, "rep.th.value", "rep.th.stated_by", "rep.th.source_evidence")
+    for claim_type in CLAIM_ORDER:
         group = [c for c in detail.claims if c.claim_type == claim_type]
         conflict = len({c.value for c in group}) > 1
-        title = esc(label) + (' <span class="pill bad">sources disagree</span>' if conflict else "")
+        pill = f' <span class="pill bad">{esc(t(loc, "rep.claims.disagree"))}</span>'
+        title = esc(word(loc, "claim", claim_type)) + (pill if conflict else "")
         if not group:
-            parts.append(f'<h3>{title}</h3><p class="muted">No source states this.</p>')
+            no_source = esc(t(loc, "rep.claims.no_source"))
+            parts.append(f'<h3>{title}</h3><p class="muted">{no_source}</p>')
             continue
-        rows = "".join(_claim(c) for c in group)
-        parts.append(
-            f"<h3>{title}</h3><table><thead><tr><th>Value</th><th>Stated by</th>"
-            f"<th>Source and evidence</th></tr></thead><tbody>{rows}</tbody></table>"
-        )
+        rows = "".join(_claim(c, loc) for c in group)
+        parts.append(f"<h3>{title}</h3><table>{head}<tbody>{rows}</tbody></table>")
     return "".join(parts)
 
 
-def _sources(detail: CaseDetail) -> str:
+def _sources(detail: CaseDetail, loc: str) -> str:
     docs = "".join(
-        f"<tr><td>{esc(d.file_name)}</td><td>{esc(d.doc_type)}</td><td>{d.page_count}</td>"
-        f"<td>{d.field_count} ({d.pending_count} pending review)</td>"
+        f"<tr><td>{esc(d.file_name)}</td><td>{esc(word(loc, 'doctype', d.doc_type))}</td>"
+        f"<td>{d.page_count}</td>"
+        f"<td>{esc(t(loc, 'rep.src.fields', n=d.field_count, pending=d.pending_count))}</td>"
         f'<td class="mono">{esc(d.sha256[:16])}…</td></tr>'
         for d in detail.documents
     )
     master = sorted(
         {c.source.label.split(" · ")[0] for c in detail.claims if not c.source.document_id}
     )
+    head = _head(loc, "rep.th.file", "rep.th.type", "rep.th.pages", "rep.th.fields", "rep.th.sha")
     return (
-        "<h3>Documents</h3><table><thead><tr><th>File</th><th>Type</th><th>Pages</th>"
-        f"<th>Fields read</th><th>SHA-256</th></tr></thead><tbody>{docs}</tbody></table>"
-        "<h3>Your master data</h3>" + _list(master, "No master-data statements used.")
+        f"<h3>{esc(t(loc, 'rep.src.documents'))}</h3><table>{head}<tbody>{docs}</tbody></table>"
+        f"<h3>{esc(t(loc, 'rep.src.master'))}</h3>" + _list(master, t(loc, "rep.src.no_master"))
     )
 
 
-def _rules() -> str:
-    rows = "".join(
-        f"<tr><td>{esc(r.rule_id)}</td><td>{esc(r.version)}</td><td>{esc(r.name)}</td>"
-        f"<td>{esc(r.description)}</td></tr>"
-        for r in RULES
-    )
-    return (
-        "<table><thead><tr><th>Rule</th><th>Version</th><th>Name</th><th>Fires when</th>"
-        f"</tr></thead><tbody>{rows}</tbody></table>"
-    )
+def _rules(loc: str) -> str:
+    rows = []
+    for r in RULES:
+        name, description, _ = rule_text(r, loc)
+        rows.append(
+            f"<tr><td>{esc(r.rule_id)}</td><td>{esc(r.version)}</td><td>{esc(name)}</td>"
+            f"<td>{esc(description)}</td></tr>"
+        )
+    head = _head(loc, "rep.th.rule", "rep.th.version", "rep.th.name", "rep.th.fires")
+    return f"<table>{head}<tbody>{''.join(rows)}</tbody></table>"
 
 
-EVENT_WORDS = {
-    "case.created": "Case created",
-    "document.attached": "Document attached",
-    "document.detached": "Document detached",
-    "case.analyzed": "Case analysed",
-    "match.confirm": "Match confirmed",
-    "match.reject": "Match rejected",
-    "flag.accept": "Flag accepted",
-    "flag.dismiss": "Flag dismissed",
-    "flag.needs_info": "Flag: needs info",
-    "narrative.generated": "Summary written",
-}
-
-
-def _timeline(events: list[CaseEvent]) -> str:
+def _timeline(events: list[CaseEvent], loc: str) -> str:
     rows = []
     for e in events:
         payload = e.payload or {}
@@ -404,13 +401,11 @@ def _timeline(events: list[CaseEvent]) -> str:
         )
         rows.append(
             f"<tr><td>{e.created_at:%Y-%m-%d %H:%M}</td>"
-            f"<td>{esc(EVENT_WORDS.get(e.type, e.type))}</td><td>{esc(who)}</td>"
+            f"<td>{esc(word(loc, 'event', e.type))}</td><td>{esc(who)}</td>"
             f"<td>{esc(detail)}</td></tr>"
         )
-    return (
-        "<table><thead><tr><th>When (UTC)</th><th>What</th><th>Who</th><th>Details</th></tr>"
-        f"</thead><tbody>{''.join(rows)}</tbody></table>"
-    )
+    head = _head(loc, "rep.th.when", "rep.th.what", "rep.th.who", "rep.th.details")
+    return f"<table>{head}<tbody>{''.join(rows)}</tbody></table>"
 
 
 STYLE = """
@@ -440,62 +435,65 @@ def render_case_report(
     summary: ReportSummary,
     events: list[CaseEvent],
     generated_at: datetime,
+    loc: str = DEFAULT_LOCALE,
 ) -> str:
+    not_set = t(loc, "rep.no_subject")
     supplier = (
         f"{detail.supplier.supplier_code} · {detail.supplier.legal_name}"
         if detail.supplier
-        else TEXT["no_subject"]
+        else not_set
     )
-    product = (
-        f"{detail.product.sku} · {detail.product.name}" if detail.product else TEXT["no_subject"]
+    product = f"{detail.product.sku} · {detail.product.name}" if detail.product else not_set
+    analyzed = (
+        f"{detail.analyzed_at:%Y-%m-%d %H:%M} UTC" if detail.analyzed_at else t(loc, "rep.never")
     )
-    analyzed = f"{detail.analyzed_at:%Y-%m-%d %H:%M} UTC" if detail.analyzed_at else "never"
     open_count = sum(f.status == "open" for f in detail.flags)
-    facts = (
-        "<dl>"
-        f"<dt>Supplier</dt><dd>{esc(supplier)}</dd>"
-        f"<dt>Product</dt><dd>{esc(product)}</dd>"
-        f"<dt>Case status</dt><dd>{esc(detail.status)}</dd>"
-        f"<dt>Check date</dt><dd>{esc(detail.check_date or 'not set')}</dd>"
-        f"<dt>Last analysed</dt><dd>{esc(analyzed)}</dd>"
-        f"<dt>Documents</dt><dd>{len(detail.documents)}</dd>"
-        f"<dt>Statements (claims)</dt><dd>{len(detail.claims)}</dd>"
-        f"<dt>Open flags</dt><dd>{open_count}</dd>"
-        f"<dt>Report generated</dt><dd>{generated_at:%Y-%m-%d %H:%M} UTC · {REPORT_VERSION}</dd>"
-        "</dl>"
-    )
+    generated = f"{generated_at:%Y-%m-%d %H:%M} UTC · {REPORT_VERSION}"
+    rows = [
+        ("rep.fact.supplier", esc(supplier)),
+        ("rep.fact.product", esc(product)),
+        ("rep.fact.status", esc(word(loc, "status", detail.status))),
+        ("rep.fact.check_date", esc(detail.check_date or not_set)),
+        ("rep.fact.analyzed", esc(analyzed)),
+        ("rep.fact.documents", len(detail.documents)),
+        ("rep.fact.claims", len(detail.claims)),
+        ("rep.fact.open_flags", open_count),
+        ("rep.fact.generated", generated),
+    ]
+    facts = "<dl>" + "".join(f"<dt>{esc(t(loc, k))}</dt><dd>{v}</dd>" for k, v in rows) + "</dl>"
     sections = [
-        ("Summary", _summary(summary)),
-        ("Case facts", facts),
-        ("Case dashboard", _dimensions(detail)),
-        ("Flags", _flags(detail)),
-        ("Origin statements and evidence", _claims(detail)),
-        ("Gaps and open questions", _list(gaps_for(detail, summary), "No gaps recorded.")),
-        ("Sources", _sources(detail)),
-        ("Rules run", _rules()),
-        ("Case history", _timeline(events)),
+        ("rep.sec.summary", _summary(summary, loc)),
+        ("rep.sec.facts", facts),
+        ("rep.sec.dashboard", _dimensions(detail, loc)),
+        ("rep.sec.flags", _flags(detail, loc)),
+        ("rep.sec.claims", _claims(detail, loc)),
+        ("rep.sec.gaps", _list(gaps_for(detail, summary, loc), t(loc, "rep.gaps.none"))),
+        ("rep.sec.sources", _sources(detail, loc)),
+        ("rep.sec.rules", _rules(loc)),
+        ("rep.sec.history", _timeline(events, loc)),
     ]
     body = "".join(
-        f'<section id="s{n}"><h2>{esc(title)}</h2>{content}</section>'
-        for n, (title, content) in enumerate(sections, start=1)
+        f'<section id="s{n}"><h2>{esc(t(loc, key))}</h2>{content}</section>'
+        for n, (key, content) in enumerate(sections, start=1)
     )
+    caveat = esc(t(loc, "rep.caveat"))
     return (
         "<!DOCTYPE html>\n"
-        '<html lang="en"><head><meta charset="utf-8">'
+        f'<html lang="{esc(loc)}"><head><meta charset="utf-8">'
         # The same no-script policy as the HTTP header, inside the page itself, so it
         # still applies when the page is opened from a saved file or a blob: URL (D-032).
         '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
         "style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">"
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<meta name="robots" content="noindex">'
-        f"<title>{esc(APP_DISPLAY_NAME)} case report · {esc(detail.title)}</title>"
+        f"<title>{esc(t(loc, 'rep.title', app=APP_DISPLAY_NAME, case=detail.title))}</title>"
         f"<style>{STYLE}</style></head><body>"
-        f'<div class="demo" role="note">{esc(TEXT["demo"])}</div>'
-        f'<p class="muted">{esc(APP_DISPLAY_NAME)} · Case report</p>'
+        f'<div class="demo" role="note">{esc(t(loc, "rep.demo"))}</div>'
+        f'<p class="muted">{esc(t(loc, "rep.header", app=APP_DISPLAY_NAME))}</p>'
         f"<h1>{esc(detail.title)}</h1>"
-        f'<p class="caveat" data-testid="caveat">{esc(TEXT["caveat"])}</p>'
-        f'<p class="print-hint muted small">{esc(TEXT["print_hint"])}</p>'
+        f'<p class="caveat" data-testid="caveat">{caveat}</p>'
+        f'<p class="print-hint muted small">{esc(t(loc, "rep.print_hint"))}</p>'
         f"{body}"
-        f'<p class="caveat">{esc(TEXT["caveat"])}</p>'
+        f'<p class="caveat">{caveat}</p>'
         "</body></html>"
     )

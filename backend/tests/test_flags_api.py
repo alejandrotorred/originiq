@@ -205,7 +205,8 @@ def test_flags_in_spanish_when_asked(client, demo, db_session):
             assert "{" not in es[key]
         for ev_en, ev_es in zip(en["evidence"], es["evidence"], strict=True):
             assert ev_es["note"] != ev_en["note"]
-            assert ev_es["label"] == ev_en["label"]  # file names and places are not translated
+            # The file name stays; only "page"/"row" are translated (D-041 part 2).
+            assert ev_es["label"].split(" · ")[0] == ev_en["label"].split(" · ")[0]
     r009 = next(f for f in spanish["flags"] if f["rule_id"] == "R009")
     assert r009["title"].startswith("Revisar «")
 

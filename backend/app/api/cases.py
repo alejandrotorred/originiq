@@ -20,7 +20,7 @@ from app.db.models import (
     RiskFlag,
     SourceRecord,
 )
-from app.i18n import DEFAULT_LOCALE, localized, rule_text
+from app.i18n import DEFAULT_LOCALE, localize_label, localized, rule_text
 from app.rules.definitions import RULES, RULES_BY_ID
 from app.schemas.cases import (
     AnalyzeOut,
@@ -52,12 +52,12 @@ router = APIRouter(tags=["cases"])
 # ---------------------------------------------------------------- shaping
 
 
-def source_ref(source: SourceRecord) -> SourceRef:
+def source_ref(source: SourceRecord, locale: str = DEFAULT_LOCALE) -> SourceRef:
     loc = source.locator
     if source.kind == "document_page":
         return SourceRef(
             kind=source.kind,
-            label=f"{loc.get('file')} · page {loc.get('page')}",
+            label=localize_label(f"{loc.get('file')} · page {loc.get('page')}", locale),
             document_id=source.document_id,
             page=loc.get("page"),
             span_start=loc.get("start"),
@@ -66,7 +66,7 @@ def source_ref(source: SourceRecord) -> SourceRef:
         )
     return SourceRef(
         kind=source.kind,
-        label=f"{loc.get('file')} · row {loc.get('row')}",
+        label=localize_label(f"{loc.get('file')} · row {loc.get('row')}", locale),
         document_id=None,
         page=None,
         span_start=None,
@@ -113,7 +113,7 @@ def mention_out(e) -> MentionOut:
     )
 
 
-def claim_out(c: OriginClaim) -> ClaimOut:
+def claim_out(c: OriginClaim, locale: str = DEFAULT_LOCALE) -> ClaimOut:
     return ClaimOut(
         id=c.id,
         claim_type=c.claim_type,
@@ -124,13 +124,13 @@ def claim_out(c: OriginClaim) -> ClaimOut:
         asserted_on=c.asserted_on,
         source_kind=c.source_kind,
         status=c.status,
-        source=source_ref(c.source_record),
+        source=source_ref(c.source_record, locale),
         evidence=[
             EvidenceOut(
                 relation=ev.relation,
                 related_claim_id=ev.related_claim_id,
                 excerpt=ev.excerpt,
-                source=source_ref(ev.source_record),
+                source=source_ref(ev.source_record, locale),
             )
             for ev in c.evidence
         ],
@@ -161,7 +161,7 @@ def flag_out(flag: RiskFlag, decisions: list, locale: str = DEFAULT_LOCALE) -> F
         last_seen_at=flag.last_seen_at,
         evidence=[
             FlagEvidenceOut(
-                label=ev.label,
+                label=localize_label(ev.label, locale),
                 note=localized(ev.note, ev.note_msg, locale),
                 document_id=ev.document_id,
                 extraction_id=ev.extraction_id,
@@ -224,7 +224,7 @@ def detail_out(
         matches=[match_out(c) for c in candidates],
         unmatched=[mention_out(e) for e in mentions if e.id not in resolved],
         needs_review=[mention_out(e) for e in claims.needs_review(session, case)],
-        claims=[claim_out(c) for c in claim_rows],
+        claims=[claim_out(c, locale) for c in claim_rows],
         flags=[flag_out(f, decisions[f.id], locale) for f in flag_rows],
         dimensions=[
             DimensionOut(**d) for d in dashboard.dimensions(session, case, facts, flag_rows)

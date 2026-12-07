@@ -11,9 +11,10 @@ from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
-from app.api.deps import ActorDep, SessionDep, WorkspaceDep
+from app.api.deps import ActorDep, LocaleDep, SessionDep, WorkspaceDep
 from app.config import get_settings
 from app.db.models import Document, DocumentExtraction
+from app.i18n import DEFAULT_LOCALE, localized
 from app.schemas.documents import (
     DocType,
     DocumentDetail,
@@ -29,7 +30,7 @@ from app.services.pdf_text import MAX_PDF_BYTES
 router = APIRouter(tags=["documents"])
 
 
-def extraction_out(e: DocumentExtraction) -> ExtractionOut:
+def extraction_out(e: DocumentExtraction, locale: str = DEFAULT_LOCALE) -> ExtractionOut:
     return ExtractionOut(
         id=e.id,
         field_name=e.field_name,
@@ -44,7 +45,7 @@ def extraction_out(e: DocumentExtraction) -> ExtractionOut:
         method=e.method,
         extractor=e.extractor,
         confidence=e.confidence,
-        confidence_reason=e.confidence_reason,
+        confidence_reason=localized(e.confidence_reason, e.confidence_reason_msg, locale),
         low_confidence=e.confidence < LOW_CONFIDENCE_BELOW,
         review_status=e.review_status,
         review_note=e.review_note,
@@ -74,13 +75,13 @@ def summary_fields(d: Document) -> dict:
     }
 
 
-def detail_out(d: Document) -> DocumentDetail:
+def detail_out(d: Document, locale: str = DEFAULT_LOCALE) -> DocumentDetail:
     return DocumentDetail(
         **summary_fields(d),
         extractor_version=d.extractor_version,
         uploaded_by=d.uploaded_by,
         pages=[PageOut.model_validate(p) for p in d.pages],
-        extractions=[extraction_out(e) for e in d.extractions],
+        extractions=[extraction_out(e, locale) for e in d.extractions],
     )
 
 
@@ -103,6 +104,7 @@ async def upload_document(
     actor: ActorDep,
     response: Response,
     file: Annotated[UploadFile, File()],
+    locale: LocaleDep,
     doc_type: Annotated[DocType | None, Form()] = None,
 ):
     data = await file.read(MAX_PDF_BYTES + 1)  # read at most one byte over the limit
@@ -120,7 +122,7 @@ async def upload_document(
     )
     if not created:
         response.status_code = 200
-    return detail_out(document)
+    return detail_out(document, locale)
 
 
 @router.get("/workspaces/{workspace_id}/documents", response_model=list[DocumentSummary])
@@ -132,8 +134,10 @@ def list_documents(workspace: WorkspaceDep, session: SessionDep):
 
 
 @router.get("/workspaces/{workspace_id}/documents/{document_id}", response_model=DocumentDetail)
-def document_detail(workspace: WorkspaceDep, document_id: uuid.UUID, session: SessionDep):
-    return detail_out(get_doc(workspace, document_id, session))
+def document_detail(
+    workspace: WorkspaceDep, document_id: uuid.UUID, session: SessionDep, locale: LocaleDep
+):
+    return detail_out(get_doc(workspace, document_id, session), locale)
 
 
 @router.get("/workspaces/{workspace_id}/documents/{document_id}/file")
@@ -161,6 +165,7 @@ def review_extraction(
     body: ReviewIn,
     session: SessionDep,
     actor: ActorDep,
+    locale: LocaleDep,
 ):
     extraction = documents.get_extraction(session, workspace.id, extraction_id)
     if extraction is None:
@@ -168,4 +173,4 @@ def review_extraction(
     updated = documents.review_extraction(
         session, extraction, body.action, actor, value=body.value, note=body.note
     )
-    return extraction_out(updated)
+    return extraction_out(updated, locale)

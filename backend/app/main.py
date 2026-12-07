@@ -61,46 +61,55 @@ def create_app() -> FastAPI:
     )
 
     @app.exception_handler(HTTPException)
-    async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
-        body = error_body(f"http_{exc.status_code}", str(exc.detail))
+    async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
+        body = error_body(f"http_{exc.status_code}", str(exc.detail), request=request)
         return JSONResponse(status_code=exc.status_code, content=body, headers=exc.headers)
 
     @app.exception_handler(RequestValidationError)
-    async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
         return JSONResponse(
             status_code=422,
-            content=error_body("validation_error", "Invalid request", {"errors": exc.errors()}),
+            content=error_body(
+                "validation_error", "Invalid request", {"errors": exc.errors()}, request
+            ),
         )
 
     @app.exception_handler(ImportProblem)
-    async def import_problem(_: Request, exc: ImportProblem) -> JSONResponse:
+    async def import_problem(request: Request, exc: ImportProblem) -> JSONResponse:
         # Committing twice or a data race is a conflict; a bad mapping is a bad request.
         status = 409 if exc.code in {"already_committed", "conflict"} else 400
-        return JSONResponse(status_code=status, content=error_body(exc.code, str(exc), exc.details))
+        body = error_body(exc.code, str(exc), exc.details, request)
+        return JSONResponse(status_code=status, content=body)
 
     @app.exception_handler(PdfError)
-    async def pdf_error(_: Request, exc: PdfError) -> JSONResponse:
-        return JSONResponse(status_code=400, content=error_body("invalid_pdf", str(exc)))
+    async def pdf_error(request: Request, exc: PdfError) -> JSONResponse:
+        body = error_body("invalid_pdf", str(exc), request=request)
+        return JSONResponse(status_code=400, content=body)
 
     @app.exception_handler(CorrectionError)
-    async def correction_error(_: Request, exc: CorrectionError) -> JSONResponse:
-        return JSONResponse(status_code=400, content=error_body("invalid_value", str(exc)))
+    async def correction_error(request: Request, exc: CorrectionError) -> JSONResponse:
+        body = error_body("invalid_value", str(exc), request=request)
+        return JSONResponse(status_code=400, content=body)
 
     @app.exception_handler(DocumentProblem)
-    async def document_problem(_: Request, exc: DocumentProblem) -> JSONResponse:
-        return JSONResponse(status_code=400, content=error_body(exc.code, str(exc)))
+    async def document_problem(request: Request, exc: DocumentProblem) -> JSONResponse:
+        body = error_body(exc.code, str(exc), request=request)
+        return JSONResponse(status_code=400, content=body)
 
     @app.exception_handler(CaseProblem)
-    async def case_problem(_: Request, exc: CaseProblem) -> JSONResponse:
-        return JSONResponse(status_code=exc.status, content=error_body(exc.code, str(exc)))
+    async def case_problem(request: Request, exc: CaseProblem) -> JSONResponse:
+        body = error_body(exc.code, str(exc), request=request)
+        return JSONResponse(status_code=exc.status, content=body)
 
     @app.exception_handler(FlagProblem)
-    async def flag_problem(_: Request, exc: FlagProblem) -> JSONResponse:
-        return JSONResponse(status_code=exc.status, content=error_body(exc.code, exc.message))
+    async def flag_problem(request: Request, exc: FlagProblem) -> JSONResponse:
+        body = error_body(exc.code, exc.message, request=request)
+        return JSONResponse(status_code=exc.status, content=body)
 
     @app.exception_handler(DemoProblem)
-    async def demo_problem(_: Request, exc: DemoProblem) -> JSONResponse:
-        return JSONResponse(status_code=403, content=error_body("not_demo", str(exc)))
+    async def demo_problem(request: Request, exc: DemoProblem) -> JSONResponse:
+        body = error_body("not_demo", str(exc), request=request)
+        return JSONResponse(status_code=403, content=body)
 
     # Open to everyone: health (for the host's checks) and sign-in itself.
     app.include_router(health.router, prefix=API_PREFIX)

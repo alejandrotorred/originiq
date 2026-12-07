@@ -15,7 +15,7 @@ import {
   type ReviewAction,
 } from "@/lib/api";
 import type { Copy } from "@/lib/copy";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
 const STATUS_PILL: Record<Extraction["review_status"], string> = {
@@ -80,10 +80,14 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Reload when the language changes: the reading notes come from the backend (D-041).
+  const locale = useLocale();
   useEffect(() => {
     if (!workspace) return;
+    let stale = false; // a newer load (other language) started: ignore this answer
     getDocument(workspace.id, documentId)
       .then((loaded) => {
+        if (stale) return;
         setDoc(loaded);
         const focused = loaded.extractions.find((e) => e.id === focusField);
         if (focused) {
@@ -94,8 +98,11 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
           );
         }
       })
-      .catch((err) => setError(errorText(err)));
-  }, [workspace, documentId, focusField]);
+      .catch((err) => !stale && setError(errorText(err)));
+    return () => {
+      stale = true;
+    };
+  }, [workspace, documentId, focusField, locale]);
 
   function select(field: Extraction) {
     setSelectedId(field.id);
