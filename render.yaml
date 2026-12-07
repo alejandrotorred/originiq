@@ -29,11 +29,14 @@ services:
         generateValue: true
       - key: CORS_ORIGINS        # the Vercel address, e.g. https://originiq-demo.vercel.app
         sync: false
-      # Render says the service "is not directly reachable via the public internet":
-      # every request comes through its load balancer, so trusting the forwarded
-      # address from any peer is safe here (start.sh, D-033).
+      # Trust X-Forwarded-For only from private (internal) addresses: Render's load
+      # balancer. uvicorn then reads the header from the right and takes the first
+      # address that is not private, i.e. the one the proxy added. Never "*": with
+      # "*" uvicorn takes the LEFT-most entry, which any visitor can write, so each
+      # request could claim a new address and skip the rate limits (D-033, D-038).
+      # Check after deploy: docs/deploy.md section 3.
       - key: FORWARDED_ALLOW_IPS
-        value: "*"
+        value: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1"
       - key: PDF_MEMORY_MB
         value: "1024"
       - key: PDF_MAX_PARALLEL    # 512 MB instance: one PDF child at a time

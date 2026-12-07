@@ -119,3 +119,8 @@
 - `docs/deploy.md` §0: step-by-step for the owner (Neon → access code → Render Blueprint → checks → Vercel → CORS → end-to-end check).
 - Successful `/health` requests are not logged.
 - Tests: 5 new (`tests/test_render_blueprint.py`, health logging).
+
+## 2026-12-07 — Fix: forged X-Forwarded-For could skip rate limits on Render
+- `render.yaml` trusted forwarded addresses from any peer (`"*"`). uvicorn then uses the left-most X-Forwarded-For entry, which a visitor can set, so each request could claim a new address and get fresh rate limits. Now only private ranges (Render's internal load balancer) are trusted, and uvicorn takes the address the proxy added (D-038). Found by an automated security review before any deploy.
+- `docs/deploy.md` §3: a post-deploy check that forged addresses still hit 429 and that real visitors are not lumped together.
+- Tests: 3 new (no `"*"`; forged left entry ignored; header from a public peer ignored).

@@ -92,7 +92,7 @@ Render's free plan has no pre-deploy command, which is why migrations run in `st
 | `ACCESS_CODE` | `python -c "import secrets; print(secrets.token_urlsafe(16))"`; share it only with demo viewers |
 | `SESSION_SECRET` | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `CORS_ORIGINS` | The frontend address only, e.g. `https://originiq-demo.vercel.app` |
-| `FORWARDED_ALLOW_IPS` | `*` on Render: its docs say the service "is not directly reachable via the public internet", only through its load balancer. On another host, use the proxy's address from its docs. |
+| `FORWARDED_ALLOW_IPS` | Private ranges `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1` (Render's load balancer is internal). **Never `*`**: with `*` uvicorn takes the *left-most* X-Forwarded-For entry, which a visitor can write, so every request could claim a new address and skip the rate limits. With trusted ranges it reads from the right and takes the first public address, the one the proxy added. Confirm with the rate-limit check below. |
 | `PDF_MEMORY_MB` | Leave at `1024` at first. It caps the child's *virtual* address space, which is larger than the RAM it really uses, so a low value can break every upload. Lower it only after the upload check below passes. |
 | `PDF_MAX_PARALLEL` | `1` on a 512 MB instance |
 | `LLM_PROVIDER` | `none` (template summary; no cost) |
@@ -107,6 +107,22 @@ curl https://<backend>/api/v1/health          # 200, {"status": "ok", ...}
 curl https://<backend>/api/v1/workspaces      # 401: sign-in is on
 curl https://<backend>/docs                   # 404: API docs are off in production
 ```
+
+**Rate-limit check (do not skip; it proves `FORWARDED_ALLOW_IPS` is right).** Sign-in allows 10
+tries a minute per visitor:
+
+```
+# 1. Forged addresses must NOT give fresh tries: expect 401 ten times, then 429.
+for i in $(seq 1 11); do curl -s -o /dev/null -w "%{http_code}
+" -X POST https://<backend>/api/v1/auth/session -H "Content-Type: application/json" -H "X-Forwarded-For: 198.51.100.$i" -d '{"code":"wrong"}'; done
+```
+
+2. Right after that, from your phone on mobile data (not your Wi-Fi), sign in on the frontend
+   with the right code. It must work. If it gets "Too many requests", every visitor is sharing
+   one address (Render's proxy is not in a private range or adds an extra hop): tell Claude
+   before sharing the link.
+
+If step 1 never returns 429, forged headers are being believed: stop and fix before sharing.
 
 Then sign in through the frontend, open Case 2, upload a demo PDF (checks the child process fits in
 memory), open the report.
