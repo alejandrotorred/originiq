@@ -36,7 +36,7 @@ import {
   type SourceRef,
 } from "@/lib/api";
 import type { Copy } from "@/lib/copy";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
 // Columns of the origin picture, in reading order.
@@ -151,15 +151,22 @@ export default function CaseView({ caseId }: { caseId: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Reload when the language changes: flag texts come from the backend (D-041).
+  const locale = useLocale();
   useEffect(() => {
     if (!workspace) return;
+    let stale = false; // a newer load (other language) started: ignore this answer
     Promise.all([getCase(workspace.id, caseId), listDocuments(workspace.id)])
       .then(([c, docs]) => {
+        if (stale) return;
         setDetail(c);
         setDocuments(docs);
       })
-      .catch((err) => setError(errorText(err)));
-  }, [workspace, caseId]);
+      .catch((err) => !stale && setError(errorText(err)));
+    return () => {
+      stale = true;
+    };
+  }, [workspace, caseId, locale]);
 
   /** Run one action; show its error, keep the screen in sync with the server. */
   async function run(key: string, action: () => Promise<void>) {

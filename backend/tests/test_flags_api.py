@@ -191,3 +191,40 @@ def test_freshness_is_right_before_the_rules_run(client, demo):
     states = {d["file_name"]: d["state"] for d in fresh["inputs"]["documents"]}
     assert states["case2_declaration.pdf"] == "expired"
     assert fresh["status"] == "bad"
+
+
+def test_flags_in_spanish_when_asked(client, demo, db_session):
+    """D-041: Accept-Language: es gives Spanish flag texts; English stays as saved."""
+    english = analyze(client, demo, 3)["case"]
+    cid = case_id(client, demo, 3)
+    spanish = client.get(f"{base(demo)}/cases/{cid}", headers={"Accept-Language": "es"}).json()
+    assert [f["id"] for f in spanish["flags"]] == [f["id"] for f in english["flags"]]
+    for en, es in zip(english["flags"], spanish["flags"], strict=True):
+        for key in ("title", "explanation", "suggested_action", "rule_name", "rule_description"):
+            assert es[key] and es[key] != en[key], (en["rule_id"], key)
+            assert "{" not in es[key]
+        for ev_en, ev_es in zip(en["evidence"], es["evidence"], strict=True):
+            assert ev_es["note"] != ev_en["note"]
+            assert ev_es["label"] == ev_en["label"]  # file names and places are not translated
+    r009 = next(f for f in spanish["flags"] if f["rule_id"] == "R009")
+    assert r009["title"].startswith("Revisar «")
+
+    rules = client.get(f"{base(demo)}/rules", headers={"Accept-Language": "es"}).json()
+    assert rules[0]["name"] == "Falta la declaración de origen"
+
+
+def test_flags_saved_before_messages_stay_english(client, demo, db_session):
+    from app.db.models import RiskFlag
+
+    analyze(client, demo, 1)
+    for flag in db_session.scalars(select(RiskFlag)):
+        flag.title_msg = flag.explanation_msg = None
+        for ev in flag.evidence:
+            ev.note_msg = None
+    db_session.flush()
+    cid = case_id(client, demo, 1)
+    english = client.get(f"{base(demo)}/cases/{cid}").json()["flags"]
+    spanish = client.get(f"{base(demo)}/cases/{cid}", headers={"Accept-Language": "es"}).json()
+    for en, es in zip(english, spanish["flags"], strict=True):
+        assert (es["title"], es["explanation"]) == (en["title"], en["explanation"])
+        assert es["rule_name"] != en["rule_name"]  # rule texts come from code, not the row

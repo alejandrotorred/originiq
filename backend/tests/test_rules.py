@@ -161,7 +161,7 @@ def test_r005_part_number_not_in_product_identifiers():
     )
     (finding,) = run("R005", facts)
     assert finding.key == "ext:x" and finding.document_id == "d2"
-    assert "confirmed" in finding.explanation  # a confirmed match does not hide the difference
+    assert "confirmed" in str(finding.explanation)  # a confirmed match does not hide the difference
 
 
 # R006
@@ -174,7 +174,7 @@ def test_r006_expired_and_stale():
         field_("document_date", "2024-05-10"),
     )
     (finding,) = run("R006", CaseFacts(CHECK, documents=(expired,)))
-    assert "expired" in finding.title
+    assert "expired" in str(finding.title)
     stale = doc("origin_certificate", field_("document_date", "2025-10-01"))
     (finding,) = run("R006", CaseFacts(CHECK, documents=(stale,)))
     assert finding.inputs["age_months"] == 14

@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.api.deps import ActorDep, SessionDep, WorkspaceDep
+from app.api.deps import ActorDep, LocaleDep, SessionDep, WorkspaceDep
 from app.api.documents import summary_fields
 from app.db.models import (
     EntityMatchCandidate,
@@ -20,6 +20,7 @@ from app.db.models import (
     RiskFlag,
     SourceRecord,
 )
+from app.i18n import DEFAULT_LOCALE, localized, rule_text
 from app.rules.definitions import RULES, RULES_BY_ID
 from app.schemas.cases import (
     AnalyzeOut,
@@ -136,19 +137,22 @@ def claim_out(c: OriginClaim) -> ClaimOut:
     )
 
 
-def flag_out(flag: RiskFlag, decisions: list) -> FlagOut:
+def flag_out(flag: RiskFlag, decisions: list, locale: str = DEFAULT_LOCALE) -> FlagOut:
+    """A flag for the API, its texts in the requested language (D-041)."""
     rule = RULES_BY_ID[flag.rule_id]
+    name, description, action = rule_text(rule, locale)
     return FlagOut(
         id=flag.id,
         rule_id=flag.rule_id,
         rule_version=flag.rule_version,
-        rule_name=rule.name,
-        rule_description=rule.description,
+        rule_name=name,
+        rule_description=description,
         severity=flag.severity,
         dimension=flag.dimension,
-        title=flag.title,
-        explanation=flag.explanation,
-        suggested_action=flag.suggested_action,
+        title=localized(flag.title, flag.title_msg, locale),
+        explanation=localized(flag.explanation, flag.explanation_msg, locale),
+        # English keeps the action saved with the flag; other languages use the rule's.
+        suggested_action=flag.suggested_action if locale == DEFAULT_LOCALE else action,
         inputs=flag.inputs,
         document_id=flag.document_id,
         status=flag.status,
@@ -158,7 +162,7 @@ def flag_out(flag: RiskFlag, decisions: list) -> FlagOut:
         evidence=[
             FlagEvidenceOut(
                 label=ev.label,
-                note=ev.note,
+                note=localized(ev.note, ev.note_msg, locale),
                 document_id=ev.document_id,
                 extraction_id=ev.extraction_id,
                 page=ev.page,
@@ -177,7 +181,9 @@ def flag_out(flag: RiskFlag, decisions: list) -> FlagOut:
     )
 
 
-def detail_out(session: Session, case: InvestigationCase) -> CaseDetail:
+def detail_out(
+    session: Session, case: InvestigationCase, locale: str = DEFAULT_LOCALE
+) -> CaseDetail:
     candidates = session.scalars(
         select(EntityMatchCandidate)
         .where(EntityMatchCandidate.case_id == case.id)
@@ -219,7 +225,7 @@ def detail_out(session: Session, case: InvestigationCase) -> CaseDetail:
         unmatched=[mention_out(e) for e in mentions if e.id not in resolved],
         needs_review=[mention_out(e) for e in claims.needs_review(session, case)],
         claims=[claim_out(c) for c in claim_rows],
-        flags=[flag_out(f, decisions[f.id]) for f in flag_rows],
+        flags=[flag_out(f, decisions[f.id], locale) for f in flag_rows],
         dimensions=[
             DimensionOut(**d) for d in dashboard.dimensions(session, case, facts, flag_rows)
         ],
@@ -284,8 +290,10 @@ def create_case(workspace: WorkspaceDep, body: CaseIn, session: SessionDep, acto
 
 
 @router.get("/workspaces/{workspace_id}/cases/{case_id}", response_model=CaseDetail)
-def case_detail(workspace: WorkspaceDep, case_id: uuid.UUID, session: SessionDep):
-    return detail_out(session, get_case_or_404(session, workspace, case_id))
+def case_detail(
+    workspace: WorkspaceDep, case_id: uuid.UUID, session: SessionDep, locale: LocaleDep
+):
+    return detail_out(session, get_case_or_404(session, workspace, case_id), locale)
 
 
 @router.post("/workspaces/{workspace_id}/cases/{case_id}/documents", response_model=CaseDetail)
@@ -295,10 +303,11 @@ def attach_document(
     body: AttachIn,
     session: SessionDep,
     actor: ActorDep,
+    locale: LocaleDep,
 ):
     case = get_case_or_404(session, workspace, case_id)
     cases.attach_document(session, case, body.document_id, actor)
-    return detail_out(session, case)
+    return detail_out(session, case, locale)
 
 
 @router.delete(
@@ -311,14 +320,21 @@ def detach_document(
     document_id: uuid.UUID,
     session: SessionDep,
     actor: ActorDep,
+    locale: LocaleDep,
 ):
     case = get_case_or_404(session, workspace, case_id)
     cases.detach_document(session, case, document_id, actor)
-    return detail_out(session, case)
+    return detail_out(session, case, locale)
 
 
 @router.post("/workspaces/{workspace_id}/cases/{case_id}/analyze", response_model=AnalyzeOut)
-def analyze_case(workspace: WorkspaceDep, case_id: uuid.UUID, session: SessionDep, actor: ActorDep):
+def analyze_case(
+    workspace: WorkspaceDep,
+    case_id: uuid.UUID,
+    session: SessionDep,
+    actor: ActorDep,
+    locale: LocaleDep,
+):
     case = get_case_or_404(session, workspace, case_id)
     summary = cases.analyze(session, case, actor)
     return AnalyzeOut(
@@ -329,7 +345,7 @@ def analyze_case(workspace: WorkspaceDep, case_id: uuid.UUID, session: SessionDe
         open_flags=summary["flags"]["open"],
         new_flags=summary["flags"]["new"],
         resolved_flags=summary["flags"]["resolved"],
-        case=detail_out(session, case),
+        case=detail_out(session, case, locale),
     )
 
 
@@ -350,11 +366,13 @@ def decide_match(
 
 
 @router.get("/workspaces/{workspace_id}/flags/{flag_id}", response_model=FlagOut)
-def flag_detail(workspace: WorkspaceDep, flag_id: uuid.UUID, session: SessionDep):
+def flag_detail(
+    workspace: WorkspaceDep, flag_id: uuid.UUID, session: SessionDep, locale: LocaleDep
+):
     flag = flags.get_flag(session, workspace.id, flag_id)
     if flag is None:
         raise HTTPException(status_code=404, detail="Flag not found")
-    return flag_out(flag, flags.decisions_for(session, [flag.id])[flag.id])
+    return flag_out(flag, flags.decisions_for(session, [flag.id])[flag.id], locale)
 
 
 @router.post("/workspaces/{workspace_id}/flags/{flag_id}/decision", response_model=FlagOut)
@@ -364,30 +382,34 @@ def decide_flag(
     body: FlagDecisionIn,
     session: SessionDep,
     actor: ActorDep,
+    locale: LocaleDep,
 ):
     flag = flags.get_flag(session, workspace.id, flag_id)
     if flag is None:
         raise HTTPException(status_code=404, detail="Flag not found")
     flags.decide(session, flag, body.decision, actor, body.note)
-    return flag_out(flag, flags.decisions_for(session, [flag.id])[flag.id])
+    return flag_out(flag, flags.decisions_for(session, [flag.id])[flag.id], locale)
 
 
 @router.get("/workspaces/{workspace_id}/rules", response_model=list[RuleOut])
-def list_rules(workspace: WorkspaceDep, session: SessionDep):
+def list_rules(workspace: WorkspaceDep, session: SessionDep, locale: LocaleDep):
     """The rules with this workspace's settings (thresholds live in rule_definition)."""
     settings = flags.rule_settings(session, workspace.id)
     session.commit()
-    return [
-        RuleOut(
-            rule_id=r.rule_id,
-            version=r.version,
-            name=r.name,
-            severity=r.severity,
-            dimension=r.dimension,
-            description=r.description,
-            suggested_action=r.suggested_action,
-            enabled=settings[r.rule_id].enabled,
-            params=flags.effective_params(r, settings[r.rule_id]),
+    out = []
+    for r in RULES:
+        name, description, action = rule_text(r, locale)
+        out.append(
+            RuleOut(
+                rule_id=r.rule_id,
+                version=r.version,
+                name=name,
+                severity=r.severity,
+                dimension=r.dimension,
+                description=description,
+                suggested_action=action,
+                enabled=settings[r.rule_id].enabled,
+                params=flags.effective_params(r, settings[r.rule_id]),
+            )
         )
-        for r in RULES
-    ]
+    return out

@@ -1,4 +1,4 @@
-"""Shared route dependencies: database session, workspace, actor, LLM client."""
+"""Shared route dependencies: database session, workspace, actor, language, LLM client."""
 
 import uuid
 from typing import Annotated
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db.models import Workspace
 from app.db.session import get_session
+from app.i18n import pick_locale
 from app.llm.client import LLMClient, get_llm_client
 from app.services import auth, workspaces
 
@@ -49,6 +50,16 @@ def get_ws(workspace_id: uuid.UUID, session: SessionDep) -> Workspace:
 
 
 WorkspaceDep = Annotated[Workspace, Depends(get_ws)]
+
+
+def request_locale(accept_language: Annotated[str | None, Header()] = None) -> str:
+    """The language for text the backend writes ("en" or "es"), from Accept-Language.
+
+    The frontend sends the language picked with the EN | ES switch (D-041)."""
+    return pick_locale(accept_language)
+
+
+LocaleDep = Annotated[str, Depends(request_locale)]
 
 
 def llm_client() -> LLMClient:

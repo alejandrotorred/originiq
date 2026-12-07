@@ -228,7 +228,8 @@ def _evidence_rows(finding: Finding) -> list[FlagEvidence]:
             span_start=ev.place.span_start,
             span_end=ev.place.span_end,
             excerpt=ev.place.excerpt,
-            note=ev.note,
+            note=str(ev.note),
+            note_msg=ev.note.to_json(),
         )
         for i, ev in enumerate(finding.evidence)
     ]
@@ -267,8 +268,10 @@ def refresh_flags(session: Session, case: InvestigationCase) -> dict[str, int]:
         flag.rule_version = rule.version
         flag.severity = finding.severity or rule.severity
         flag.dimension = rule.dimension
-        flag.title = finding.title
-        flag.explanation = finding.explanation
+        flag.title = str(finding.title)  # English, as saved for the record
+        flag.explanation = str(finding.explanation)
+        flag.title_msg = finding.title.to_json()
+        flag.explanation_msg = finding.explanation.to_json()
         flag.suggested_action = rule.suggested_action
         flag.inputs = _jsonable(finding.inputs)
         flag.supplier_id = case.supplier_id

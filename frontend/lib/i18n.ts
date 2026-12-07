@@ -56,6 +56,12 @@ export function setLocale(locale: Locale): void {
   listeners.forEach((notify) => notify());
 }
 
+/** The saved language, for code outside React (the API client sends it to the
+ * backend as Accept-Language so flag texts come back in this language, D-041). */
+export function currentLocale(): Locale {
+  return typeof window === "undefined" ? DEFAULT_LOCALE : getSnapshot();
+}
+
 /** The active language. Server render and first client render use English. */
 export function useLocale(): Locale {
   return useSyncExternalStore(subscribe, getSnapshot, () => DEFAULT_LOCALE);

@@ -532,6 +532,10 @@ class RiskFlag(IdMixin, Base):
     dimension: Mapped[str] = mapped_column(str_enum("flag_dimension", *DIMENSIONS))
     title: Mapped[str] = mapped_column(Text)
     explanation: Mapped[str] = mapped_column(Text)  # from a template, never an LLM
+    # The same texts as messages (key + values, app/i18n), so the API can show them in
+    # another language. Null on rows saved before D-041: those stay English.
+    title_msg: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    explanation_msg: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     suggested_action: Mapped[str] = mapped_column(Text)
     inputs: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)  # values the rule used
     supplier_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("supplier.id"))
@@ -583,6 +587,7 @@ class FlagEvidence(IdMixin, Base):
     span_end: Mapped[int | None] = mapped_column(Integer)
     excerpt: Mapped[str | None] = mapped_column(Text)
     note: Mapped[str] = mapped_column(Text)  # what this evidence shows, e.g. "declares DE"
+    note_msg: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # same note as a message
 
     flag: Mapped[RiskFlag] = relationship(back_populates="evidence")
 

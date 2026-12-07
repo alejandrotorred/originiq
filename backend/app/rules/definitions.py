@@ -2,7 +2,8 @@
 
 Each rule reads CaseFacts and returns findings. A finding never says what the origin
 *is*: it says what looks wrong or missing, shows the evidence, and suggests an action.
-Explanations are fixed templates filled with values, never LLM text.
+Explanations are fixed templates filled with values, never LLM text. Each text is a
+Msg (key + values, app/i18n/messages.py), so it can be shown in English or Spanish.
 
 Which statements count as what:
 - "Document declared origins" are declared_origin claims from documents. Rules about
@@ -15,6 +16,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from app.i18n import Msg
 from app.rules.base import CaseFacts, ClaimFact, DocFact, EvidenceRef, Finding, Place, Rule
 
 ORIGIN_DOC_TYPES = ("origin_declaration", "origin_certificate")
@@ -32,9 +34,12 @@ RULE_FIELDS = (
 
 
 def _claim_ref(c: ClaimFact, verb: str) -> EvidenceRef:
+    """Evidence note for a claim; verb is a message key such as "declares_origin"."""
     shown = c.value_as_printed or c.value
-    printed = f" (printed “{shown}”)" if shown != c.value else ""
-    return EvidenceRef(c.place, f"{c.asserted_by} {verb} {c.value}{printed}")
+    printed = Msg("ev.printed", shown=shown) if shown != c.value else ""
+    return EvidenceRef(
+        c.place, Msg(f"ev.claim.{verb}", who=c.asserted_by, value=c.value, printed=printed)
+    )
 
 
 def _values(claims: list[ClaimFact]) -> list[str]:
@@ -52,19 +57,16 @@ def _months_between(earlier: date, later: date) -> int:
 def r001_missing_declaration(facts: CaseFacts, params: dict[str, Any]) -> list[Finding]:
     if facts.claims_of("declared_origin", "document"):
         return []
-    checked = [EvidenceRef(_doc_place(d), "no origin statement found") for d in facts.documents]
+    checked = [EvidenceRef(_doc_place(d), Msg("ev.no_origin_statement")) for d in facts.documents]
     if not checked and facts.product_place:
-        checked = [EvidenceRef(facts.product_place, "no documents in the case")]
+        checked = [EvidenceRef(facts.product_place, Msg("ev.no_documents"))]
     if not checked:
         return []  # nothing to point at: the case has no product and no documents
     return [
         Finding(
             key="case",
-            title="No document declares an origin",
-            explanation=(
-                f"None of the {len(facts.documents)} document(s) in this case states a "
-                "country of origin for the product."
-            ),
+            title=Msg("r001.title"),
+            explanation=Msg("r001.explanation", count=len(facts.documents)),
             evidence=checked,
             inputs={"documents_checked": [d.file_name for d in facts.documents]},
         )
@@ -86,13 +88,11 @@ def r002_conflicting_origins(facts: CaseFacts, params: dict[str, Any]) -> list[F
     return [
         Finding(
             key="case",
-            title=f"Documents declare different origins: {', '.join(values)}",
-            explanation=(
-                f"{len(declared)} origin statements in the documents name "
-                f"{len(values)} different countries ({', '.join(values)}). At most one can "
-                "be right for the same product."
+            title=Msg("r002.title", values=values),
+            explanation=Msg(
+                "r002.explanation", statements=len(declared), count=len(values), values=values
             ),
-            evidence=[_claim_ref(c, "declares origin") for c in declared],
+            evidence=[_claim_ref(c, "declares_origin") for c in declared],
             inputs={"declared_origins": values},
         )
     ]
@@ -114,20 +114,16 @@ def r003_origin_from_hq(facts: CaseFacts, params: dict[str, Any]) -> list[Findin
         return []  # a manufacturing site in that country supports the recorded origin
     others = [c for c in facts.claims_of("declared_origin", "document") if c.value != origin.value]
     evidence = [
-        _claim_ref(origin, "records origin"),
-        _claim_ref(hq_claim, "records the supplier's head office in"),
-        *[_claim_ref(c, "declares origin") for c in others],
+        _claim_ref(origin, "records_origin"),
+        _claim_ref(hq_claim, "records_hq"),
+        *[_claim_ref(c, "declares_origin") for c in others],
     ]
-    other_text = f" The documents declare {', '.join(_values(others))} instead." if others else ""
+    other_text = Msg("r003.others", values=_values(others)) if others else ""
     return [
         Finding(
             key="case",
-            title=f"Recorded origin {origin.value} may just be the supplier's HQ country",
-            explanation=(
-                f"Your product record says origin {origin.value}, which is also the "
-                f"supplier's head-office country, and no evidence shows manufacturing in "
-                f"{origin.value}.{other_text} A head office is not where goods are made."
-            ),
+            title=Msg("r003.title", origin=origin.value),
+            explanation=Msg("r003.explanation", origin=origin.value, others=other_text),
             evidence=evidence,
             inputs={
                 "recorded_origin": origin.value,
@@ -153,20 +149,16 @@ def r004_manufacturer_mismatch(facts: CaseFacts, params: dict[str, Any]) -> list
     if len(values) < 2 and not differs_from_supplier:
         return []
     reason = (
-        f"The documents name {len(values)} different manufacturers."
+        Msg("r004.reason.many", count=len(values))
         if len(values) > 1
-        else "The case supplier is recorded as the manufacturer, but a document names "
-        "another company."
+        else Msg("r004.reason.supplier")
     )
     return [
         Finding(
             key="case",
-            title="Documents disagree on who the manufacturer is",
-            explanation=(
-                f"{reason} One of them may be a trader or intermediary, not the "
-                "company that makes the goods."
-            ),
-            evidence=[_claim_ref(c, "names manufacturer") for c in named],
+            title=Msg("r004.title"),
+            explanation=Msg("r004.explanation", reason=reason),
+            evidence=[_claim_ref(c, "names_manufacturer") for c in named],
             inputs={"manufacturers": values, "supplier_role": facts.supplier_role},
         )
     ]
@@ -175,11 +167,11 @@ def r004_manufacturer_mismatch(facts: CaseFacts, params: dict[str, Any]) -> list
 # ---------------------------------------------------------------- R005
 
 
-MATCH_WORDS = {
-    "confirmed": "a person confirmed it refers to this product anyway",
-    "pending": "a possible match is waiting for a decision",
-    "rejected": "the possible match was rejected",
-    None: "no possible match was found",
+MATCH_WORDS = {  # match decision -> message key
+    "confirmed": "r005.match.confirmed",
+    "pending": "r005.match.pending",
+    "rejected": "r005.match.rejected",
+    None: "r005.match.none",
 }
 
 
@@ -194,20 +186,23 @@ def r005_identifier_mismatch(facts: CaseFacts, params: dict[str, Any]) -> list[F
             if f.value in facts.product_identifiers:
                 continue
             decision = facts.part_matches.get(f.extraction_id)
-            evidence = [EvidenceRef(f.place, f"part number “{f.raw_value}”")]
+            evidence = [EvidenceRef(f.place, Msg("ev.part_number", part=f.raw_value))]
             if facts.product_place:
                 evidence.append(
-                    EvidenceRef(facts.product_place, f"product {facts.product_sku} record")
+                    EvidenceRef(
+                        facts.product_place, Msg("ev.product_record", sku=facts.product_sku)
+                    )
                 )
             findings.append(
                 Finding(
                     key=f"ext:{f.extraction_id}",
-                    title=f"Part number {f.raw_value} is not one of {facts.product_sku}'s",
-                    explanation=(
-                        f"{doc.file_name} refers to part “{f.raw_value}”, which matches none "
-                        f"of the identifiers of product {facts.product_sku}; "
-                        f"{MATCH_WORDS.get(decision, MATCH_WORDS[None])}. The document may be "
-                        "about a different variant."
+                    title=Msg("r005.title", part=f.raw_value, sku=facts.product_sku),
+                    explanation=Msg(
+                        "r005.explanation",
+                        file=doc.file_name,
+                        part=f.raw_value,
+                        sku=facts.product_sku,
+                        match=Msg(MATCH_WORDS.get(decision, MATCH_WORDS[None])),
                     ),
                     evidence=evidence,
                     inputs={
@@ -250,12 +245,15 @@ def r006_expired_or_stale(facts: CaseFacts, params: dict[str, Any]) -> list[Find
             findings.append(
                 Finding(
                     key=f"doc:{doc.id}",
-                    title=f"{doc.file_name} expired on {valid_to.value}",
-                    explanation=(
-                        f"The document is valid until {valid_to.value}, before the case "
-                        f"check date {facts.check_date.isoformat()}."
+                    title=Msg("r006.expired.title", file=doc.file_name, valid_to=valid_to.value),
+                    explanation=Msg(
+                        "r006.expired.explanation",
+                        valid_to=valid_to.value,
+                        check_date=facts.check_date.isoformat(),
                     ),
-                    evidence=[EvidenceRef(valid_to.place, f"valid until {valid_to.value}")],
+                    evidence=[
+                        EvidenceRef(valid_to.place, Msg("ev.valid_until", valid_to=valid_to.value))
+                    ],
                     inputs={"valid_to": valid_to.value, "check_date": str(facts.check_date)},
                     document_id=doc.id,
                 )
@@ -264,13 +262,11 @@ def r006_expired_or_stale(facts: CaseFacts, params: dict[str, Any]) -> list[Find
             findings.append(
                 Finding(
                     key=f"doc:{doc.id}",
-                    title=f"{doc.file_name} is {age} months old",
-                    explanation=(
-                        f"The document is dated {issued.value}, {age} months before the "
-                        f"check date; documents older than {max_age} months count as "
-                        "stale."
+                    title=Msg("r006.stale.title", file=doc.file_name, age=age),
+                    explanation=Msg(
+                        "r006.stale.explanation", issued=issued.value, age=age, max_age=max_age
                     ),
-                    evidence=[EvidenceRef(issued.place, f"dated {issued.value}")],
+                    evidence=[EvidenceRef(issued.place, Msg("ev.dated", issued=issued.value))],
                     inputs={
                         "document_date": issued.value,
                         "age_months": age,
@@ -296,9 +292,9 @@ def r007_incomplete_bom(facts: CaseFacts, params: dict[str, Any]) -> list[Findin
             findings.append(
                 Finding(
                     key=f"doc:{doc.id}",
-                    title=f"{doc.file_name} has no readable lines",
-                    explanation="The bill of materials lists no component lines.",
-                    evidence=[EvidenceRef(_doc_place(doc), "no BOM lines found")],
+                    title=Msg("r007.empty.title", file=doc.file_name),
+                    explanation=Msg("r007.empty.explanation"),
+                    evidence=[EvidenceRef(_doc_place(doc), Msg("ev.no_bom_lines"))],
                     document_id=doc.id,
                 )
             )
@@ -311,16 +307,16 @@ def r007_incomplete_bom(facts: CaseFacts, params: dict[str, Any]) -> list[Findin
         findings.append(
             Finding(
                 key=f"doc:{doc.id}",
-                title=f"{doc.file_name}: {len(gaps)} of {len(lines)} lines incomplete",
-                explanation=(
-                    f"{len(gaps)} BOM line(s) leave something blank; {no_origin} without a "
-                    "component origin. Without component origins the origin of the finished "
-                    "product cannot be checked."
-                ),
+                title=Msg("r007.title", file=doc.file_name, incomplete=len(gaps), lines=len(lines)),
+                explanation=Msg("r007.explanation", incomplete=len(gaps), no_origin=no_origin),
                 evidence=[
                     EvidenceRef(
                         f.place,
-                        f"line {(f.details or {}).get('line')}: no {', no '.join(missing)}",
+                        Msg(
+                            "ev.bom_line_missing",
+                            line=(f.details or {}).get("line"),
+                            missing=[Msg(f"bom.no.{m}") for m in missing],
+                        ),
                     )
                     for f, missing in gaps
                 ],
@@ -347,16 +343,11 @@ def r008_ship_from_differs(facts: CaseFacts, params: dict[str, Any]) -> list[Fin
     return [
         Finding(
             key="case",
-            title=f"Ships from {', '.join(_values(ship))} but declared origin is {origin}",
-            explanation=(
-                f"The goods ship from {', '.join(_values(ship))}, while the documents "
-                f"declare origin {origin}, and no document names a manufacturing site. "
-                "This is normal for goods in transit or sold through a trader, but where "
-                "the goods are made is not shown."
-            ),
+            title=Msg("r008.title", ship=_values(ship), origin=origin),
+            explanation=Msg("r008.explanation", ship=_values(ship), origin=origin),
             evidence=[
-                *[_claim_ref(c, "ships from") for c in ship],
-                *[_claim_ref(c, "declares origin") for c in declared],
+                *[_claim_ref(c, "ships_from") for c in ship],
+                *[_claim_ref(c, "declares_origin") for c in declared],
             ],
             inputs={"ship_from": _values(ship), "declared_origin": origin},
         )
@@ -378,13 +369,19 @@ def r009_low_confidence(facts: CaseFacts, params: dict[str, Any]) -> list[Findin
             findings.append(
                 Finding(
                     key=f"ext:{f.extraction_id}",
-                    title=f"Check “{f.raw_value}” ({f.field_name.replace('_', ' ')})",
-                    explanation=(
-                        f"The value “{f.raw_value}” in {doc.file_name} was read with "
-                        f"confidence {f.confidence} (below {threshold}) and nobody has "
-                        "checked it yet. Rules that use it may be wrong until it is reviewed."
+                    title=Msg("r009.title", raw=f.raw_value, field=Msg(f"field.{f.field_name}")),
+                    explanation=Msg(
+                        "r009.explanation",
+                        raw=f.raw_value,
+                        file=doc.file_name,
+                        confidence=f.confidence,
+                        threshold=threshold,
                     ),
-                    evidence=[EvidenceRef(f.place, f"read as {f.value or 'not understood'}")],
+                    evidence=[
+                        EvidenceRef(
+                            f.place, Msg("ev.read_as", value=f.value or Msg("ev.not_understood"))
+                        )
+                    ],
                     inputs={
                         "field": f.field_name,
                         "confidence": str(f.confidence),

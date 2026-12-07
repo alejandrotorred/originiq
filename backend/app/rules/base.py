@@ -11,6 +11,8 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from app.i18n import Msg
+
 # ---------------------------------------------------------------- facts (rule input)
 
 
@@ -96,14 +98,14 @@ class CaseFacts:
 @dataclass(frozen=True)
 class EvidenceRef:
     place: Place
-    note: str  # what this evidence shows, e.g. "declares origin DE"
+    note: Msg  # what this evidence shows, e.g. "declares origin DE"
 
 
 @dataclass
 class Finding:
     key: str  # identifies the same finding across runs, e.g. "case" or "doc:<id>"
-    title: str
-    explanation: str
+    title: Msg  # a message, so it can be shown in English or Spanish (app/i18n)
+    explanation: Msg
     evidence: list[EvidenceRef]
     inputs: dict[str, Any] = field(default_factory=dict)
     document_id: Any = None

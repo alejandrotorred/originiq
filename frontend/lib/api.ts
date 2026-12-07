@@ -1,5 +1,7 @@
 // Typed client for the OriginIQ backend API.
 
+import { currentLocale } from "./i18n";
+
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000/api/v1";
 
@@ -58,6 +60,8 @@ function authHeaders(init?: RequestInit): Headers {
   const headers = new Headers(init?.headers);
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  // Text the backend writes (flag titles, explanations) comes back in this language.
+  headers.set("Accept-Language", currentLocale());
   return headers;
 }
 

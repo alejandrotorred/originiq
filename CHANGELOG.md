@@ -136,3 +136,9 @@
 - Home page is now "Today": four counters and a work list where each case shows its one next step; documents with fields to check are listed below; the four-step work flow links to each screen; system status and demo reset folded away.
 - Backend: `GET /workspaces/{ws}/overview` (`services/overview.py`) with tests (3 new; 365 pass in total).
 - New `/guide` page: who uses OriginIQ, where the data comes from, a normal day in six steps, an example, what it does not do, and a short glossary. All new text in English and Spanish.
+
+## 2026-12-07 — Spanish flag texts (backend text, part 1)
+- Rules return messages (key + values) instead of finished English; new `app/i18n` module with English and Spanish templates and Spanish rule names, descriptions and actions (D-041).
+- Migration `5b1e0c7a9d21`: nullable `title_msg`, `explanation_msg` (risk_flag) and `note_msg` (flag_evidence). The English text columns are unchanged.
+- Case, flag and rule endpoints answer in the `Accept-Language` language (`en` default, `es`). The frontend sends the EN | ES choice and reloads the case screen when it changes.
+- Tests: 18 new (catalog parity, rendering, language choice, Spanish flags API, old rows stay English); 383 backend tests pass.

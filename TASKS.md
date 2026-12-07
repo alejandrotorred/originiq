@@ -95,6 +95,11 @@
 - [x] "How it works" guide page (who, where the data comes from, a normal day, glossary) in EN and ES
 - [x] Tests: overview service + API (3); lint, types, production build; browser check desktop + phone, EN + ES
 
+## Done — Spanish backend text, part 1: flags (2026-12-07, owner request)
+- [x] Rules return messages (key + values); flags store them next to the English text; the API answers in the `Accept-Language` language (D-041)
+- [x] Rule names, descriptions and suggested actions in Spanish; the frontend sends the EN | ES choice and reloads the case when it changes
+- [x] Tests: catalog parity, rendering, language choice, Spanish flags API, old rows stay English (18 new); lint, types, build; browser check of case 3 in ES
+
 ## Waiting for owner
 - [ ] Create the Neon, Render and Vercel accounts and follow `docs/deploy.md` §0 (no card); then share the two addresses
 - [ ] Manual baseline: time the 3 cases by hand with the protocol in `docs/benchmark/README.md` (needs a person; ideally someone who has not seen the answer keys)
@@ -106,5 +111,5 @@
 - [ ] Public link with "Demo data" label; add it to README
 
 ## Backlog
-- [ ] Spanish for backend-made text: flag titles/explanations, extraction notes, summary template, report (needs a locale parameter + tests)
+- [ ] Spanish backend text, part 2: extraction notes, summary template, printable report, evidence place labels ("· page 1"), API error messages (same message approach as D-041)
 See ROADMAP stages 3–9.
