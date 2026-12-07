@@ -650,3 +650,48 @@ class Narrative(IdMixin, Base):
     content_msg: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)  # citation id -> source
     created_by: Mapped[str] = mapped_column(String(320))
+
+
+# ---------------------------------------------------------------- checklist (Stage 9.1)
+
+
+class DocumentRequirement(IdMixin, Base):
+    """One document the workspace needs to have from a supplier (D-043).
+
+    A person adds it ("we need an origin declaration from Quorvane for PRD-1001").
+    With product_id empty it covers everything the supplier sends. The app only
+    checks whether a matching document is on file and when it stops being valid;
+    it never decides which documents are legally required.
+    """
+
+    __tablename__ = "document_requirement"
+    __table_args__ = (
+        # One row per supplier + product + type. NULLS NOT DISTINCT (PostgreSQL 15+)
+        # so two supplier-wide rows of the same type also count as duplicates.
+        UniqueConstraint(
+            "workspace_id",
+            "supplier_id",
+            "product_id",
+            "doc_type",
+            name="uq_document_requirement_item",
+            postgresql_nulls_not_distinct=True,
+        ),
+    )
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspace.id"), index=True)
+    supplier_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("supplier.id", ondelete="CASCADE"), index=True
+    )
+    product_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("product.id", ondelete="CASCADE"), index=True
+    )
+    doc_type: Mapped[str] = mapped_column(str_enum("required_doc_type", *DOC_TYPES))
+    note: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(String(320))
+    # Stage 9.2: when someone last asked the supplier for it (they send the email
+    # themselves; the app never sends anything).
+    last_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_requested_by: Mapped[str | None] = mapped_column(String(320))
+
+    supplier: Mapped[Supplier] = relationship()
+    product: Mapped[Product | None] = relationship()

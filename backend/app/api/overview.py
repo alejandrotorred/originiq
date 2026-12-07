@@ -43,6 +43,7 @@ class OverviewOut(ORM):
     fields_to_review: int
     cases_todo: list[CaseTodoOut]
     documents_todo: list[DocumentTodoOut]
+    checklist: dict[str, int]
 
 
 @router.get("/workspaces/{workspace_id}/overview", response_model=OverviewOut)

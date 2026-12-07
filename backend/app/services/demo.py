@@ -24,7 +24,7 @@ from app.db.models import (
     Supplier,
     Workspace,
 )
-from app.services import cases, documents, imports
+from app.services import cases, checklist, documents, imports
 
 DEMO_DIR = REPO_ROOT / "data" / "demo"
 # Fixed so freshness checks (Stage 5) give the same answer every day.
@@ -60,6 +60,20 @@ GOLDEN_CASES = (
     ),
 )
 
+# Demo checklist (Stage 9.1, D-043): (supplier code, SKU or None for all products,
+# document type). Chosen so the list shows every state the demo data allows:
+# OK (case 1 and 3 declarations), expired (case 2 declaration), no end date (case 2
+# certificate) and missing (no documents at all for these suppliers or products).
+DEMO_REQUIREMENTS = (
+    ("S-001", "PRD-1001", "origin_declaration"),
+    ("S-001", "PRD-1002", "origin_declaration"),
+    ("S-002", "PRD-2002", "origin_declaration"),
+    ("S-002", None, "origin_certificate"),
+    ("S-004", "PRD-3001", "origin_declaration"),
+    ("S-003", "PRD-2003", "origin_declaration"),
+    ("S-006", "PRD-5001", "origin_certificate"),
+)
+
 # The answer key: the open flags each case must have after analysis (D-027). Case 3
 # is after the scripted review step ("P.R. China" corrected to China).
 EXPECTED_FLAGS = {
@@ -81,7 +95,7 @@ def load_demo(
     session: Session, workspace: Workspace, actor: str, upload_dir: Path
 ) -> dict[str, int]:
     """Fill `workspace` with the demo data. Returns how many items were added."""
-    done = {"spreadsheets": 0, "documents": 0, "cases": 0}
+    done = {"spreadsheets": 0, "documents": 0, "cases": 0, "requirements": 0}
 
     def exists(model, column, value) -> bool:
         query = select(model.id).where(model.workspace_id == workspace.id, column == value)
@@ -124,7 +138,41 @@ def load_demo(
             done["documents"] += int(created)
             if document.case_id is None:
                 cases.attach_document(session, case, document.id, actor)
+    done["requirements"] = _load_requirements(session, workspace, actor)
     return done
+
+
+def _load_requirements(session: Session, workspace: Workspace, actor: str) -> int:
+    added = 0
+    for code, sku, doc_type in DEMO_REQUIREMENTS:
+        supplier_id = session.scalar(
+            select(Supplier.id).where(
+                Supplier.workspace_id == workspace.id, Supplier.supplier_code == code
+            )
+        )
+        product_id = (
+            session.scalar(
+                select(Product.id).where(Product.workspace_id == workspace.id, Product.sku == sku)
+            )
+            if sku
+            else None
+        )
+        if supplier_id is None or (sku and product_id is None):
+            continue
+        try:
+            checklist.add_requirement(
+                session,
+                workspace.id,
+                actor,
+                supplier_id=supplier_id,
+                product_id=product_id,
+                doc_type=doc_type,
+            )
+            added += 1
+        except checklist.ChecklistProblem as problem:
+            if problem.code != "requirement_exists":  # already loaded: skip
+                raise
+    return added
 
 
 class DemoProblem(ValueError):

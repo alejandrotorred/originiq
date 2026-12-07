@@ -37,7 +37,8 @@ def main(argv: list[str]) -> int:
             added = load_demo(session, workspace, DEMO_USER_EMAIL, get_settings().upload_dir)
             print(
                 f"Added {added['spreadsheets']} spreadsheets, {added['documents']} documents, "
-                f"{added['cases']} cases (existing items were kept)."
+                f"{added['cases']} cases, {added['requirements']} checklist items "
+                "(existing items were kept)."
             )
         if argv == ["reset-demo"]:
             result = reset_demo(session, workspace, DEMO_USER_EMAIL, get_settings().upload_dir)

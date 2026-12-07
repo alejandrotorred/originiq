@@ -16,7 +16,7 @@ pytestmark = requires_db
 def demo(db_session, workspace, upload_dir):
     """The demo spreadsheets, 8 PDFs and 3 golden cases, in the test workspace."""
     added = load_demo(db_session, workspace, "tester@demo.invalid", upload_dir)
-    assert added == {"spreadsheets": 2, "documents": 8, "cases": 3}
+    assert added == {"spreadsheets": 2, "documents": 8, "cases": 3, "requirements": 7}
     return workspace
 
 
@@ -50,6 +50,7 @@ def test_demo_loader_is_safe_to_run_twice(demo, db_session, upload_dir):
         "spreadsheets": 0,
         "documents": 0,
         "cases": 0,
+        "requirements": 0,
     }
 
 

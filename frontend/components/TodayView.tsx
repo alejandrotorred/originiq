@@ -6,7 +6,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { getOverview, type Overview } from "@/lib/api";
+import { STATUS_PILL } from "@/components/ChecklistView";
+import { getOverview, type ChecklistStatus, type Overview } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
@@ -16,6 +17,9 @@ const SEVERITY_PILL: Record<string, string> = {
   low: "pill-idle",
   info: "pill-info",
 };
+
+// What the Today card shows from the checklist: the states that need action first.
+const CHECKLIST_SHOWN: ChecklistStatus[] = ["expired", "missing", "due_soon", "ok"];
 
 export default function TodayView() {
   const t = useT();
@@ -34,6 +38,7 @@ export default function TodayView() {
   if (workspace === null) return <p className="alert">{t.importNoWorkspace}</p>;
   if (!data) return <p className="muted">{t.todayLoading}</p>;
 
+  const checklistTotal = Object.values(data.checklist).reduce((a, b) => a + b, 0);
   const needWork = data.cases_todo.filter((c) => c.next_step !== "report");
   const stats = [
     { label: t.todayStatCases, value: needWork.length, tone: needWork.length ? "warn" : "good" },
@@ -51,6 +56,22 @@ export default function TodayView() {
             <div className="stat-label">{s.label}</div>
           </div>
         ))}
+      </section>
+
+      <section className="card">
+        <h2>{t.todayChecklistTitle}</h2>
+        {checklistTotal === 0 ? (
+          <Link href="/checklist">{t.todayChecklistEmpty}</Link>
+        ) : (
+          <div className="chase-tags">
+            {CHECKLIST_SHOWN.map((s) => (
+              <span key={s} className={`pill ${data.checklist[s] ? STATUS_PILL[s] : "pill-idle"}`}>
+                {data.checklist[s]} · {t.checklistStatus[s]}
+              </span>
+            ))}
+            <Link href="/checklist" className="spaced">{t.todayChecklistLink}</Link>
+          </div>
+        )}
       </section>
 
       <section className="card">

@@ -1,6 +1,6 @@
 "use client";
 
-// The menu bar on every page: app name, the five places, and the EN | ES switch.
+// The menu bar on every page: app name, the six places, and the EN | ES switch.
 // The current place is highlighted (and marked aria-current for screen readers).
 
 import Link from "next/link";
@@ -11,6 +11,7 @@ import { useT } from "@/lib/i18n";
 
 const LINKS: { href: string; label: TextKey }[] = [
   { href: "/", label: "navToday" },
+  { href: "/checklist", label: "navChecklist" },
   { href: "/cases", label: "navCases" },
   { href: "/documents", label: "navDocuments" },
   { href: "/imports", label: "navImport" },

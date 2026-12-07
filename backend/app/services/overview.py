@@ -14,6 +14,7 @@ order an analyst works through a case:
 import uuid
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import date
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -29,6 +30,7 @@ from app.db.models import (
     RiskFlag,
     Supplier,
 )
+from app.services import checklist
 
 NEXT_STEPS = ("add_documents", "review_fields", "analyse", "review_flags", "report")
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
@@ -66,6 +68,8 @@ class Overview:
     fields_to_review: int = 0
     cases_todo: list[CaseTodo] = field(default_factory=list)
     documents_todo: list[DocumentTodo] = field(default_factory=list)
+    # Document checklist counts by status (Stage 9.1): expired, missing, due_soon, ...
+    checklist: dict[str, int] = field(default_factory=dict)
 
 
 def _count(session: Session, query) -> int:
@@ -102,7 +106,7 @@ def next_step(
     return "report"
 
 
-def build_overview(session: Session, workspace_id: uuid.UUID) -> Overview:
+def build_overview(session: Session, workspace_id: uuid.UUID, on: date | None = None) -> Overview:
     ws = workspace_id
     out = Overview(
         suppliers=_count(session, select(Supplier.id).where(Supplier.workspace_id == ws)),
@@ -183,6 +187,7 @@ def build_overview(session: Session, workspace_id: uuid.UUID) -> Overview:
             )
         )
 
+    out.checklist = checklist.build_checklist(session, ws, on or date.today()).counts
     out.open_flags = sum(all_severities.values())
     out.flags_by_severity = dict(all_severities)
     # Work first (steps in workflow order), then the most serious flags, then title.

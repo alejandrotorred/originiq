@@ -115,6 +115,21 @@
 - [ ] First deploy + the checks in `docs/deploy.md` §3; set `FORWARDED_ALLOW_IPS` from the host's docs
 - [ ] Public link with "Demo data" label; add it to README
 
+## Done — Stage 9.1–9.2: checklist and chase list (2026-12-07, owner approved D-042)
+- [x] 9.1 `document_requirement` table (migration 3e9a7c1b5d42); checklist service with five states (expired, missing, due soon ≤ 60 days, no end date, OK); "valid until" from the PDF or the reviewer's correction; counts on Today (D-043)
+- [x] 9.2 Chase list per supplier with EN/ES email drafts from fixed templates (copy only, never sent); "I sent it: mark as asked" stores the date, audited
+- [x] `/checklist` screen (menu: Checklist / Control de documentos): status boxes, drafts with Copy, full list, add/remove form; "How it works" has a new step
+- [x] Demo loads 7 checklist items; `cli load-demo` reports them
+- [x] Tests: 12 new (states and edges, best document, drafts in EN and ES, demo statuses, day changes, correction and rejection, add/remove with audit, duplicate refused in ES, database duplicate guard, chase grouping, mark as asked); 404 backend tests pass; lint, types, build; browser check desktop + phone, EN + ES
+- [x] Fixed: on phones, pages with a wide table were wider than the screen (`.stack` column now never grows past the screen)
+
+## Proposed — Stage 9 (rest, waiting for owner approval to continue)
+Plan and reasons: `docs/07-daily-use-and-small-teams.md` (D-042)
+- [ ] 9.3 Batch check: many PDFs at once, suggested supplier/part, grouped into cases after the person confirms
+- [ ] 9.4 Excel export of flags, checklist and chase list
+- [ ] 9.5 Easy start: empty workspace, template spreadsheet, plain-word help
+- [ ] Try it with 2–3 people in purchasing or inventory jobs (synthetic data only)
+
 ## Backlog
 - [ ] Spanish for spreadsheet import issues (validation report) and spreadsheet parse errors (same message approach as D-041)
 See ROADMAP stages 3–9.

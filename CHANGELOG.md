@@ -150,3 +150,13 @@
 - Error handlers translate the message by its English text (`err.` templates); error codes never change.
 - Frontend: document and summary screens reload when the language changes.
 - Tests: 9 new; 392 backend tests pass.
+
+## 2026-12-07 — Stage 9.1–9.2: document checklist and chase list
+- Plan for small teams without enterprise trade systems: `docs/07-daily-use-and-small-teams.md` (D-042).
+- New `document_requirement` table: what a person needs from each supplier (optionally per product). One row per supplier + product + type, enforced by the database.
+- Checklist: each required document is expired, missing, due soon (60 days or less), without an end date, or OK, from the "valid until" date read from the PDF (or the reviewer's correction). Shows when a date was not checked by a person.
+- Chase list: one email draft per supplier (EN/ES, fixed templates, workspace data only). The app never sends email; "I sent it: mark as asked" records the date (audited).
+- API: `GET /checklist`, `POST/DELETE /requirements`, `GET /chase`, `POST /chase/{supplier}/requested`; Today overview includes the checklist counts.
+- Frontend: `/checklist` page, menu link, Today card, guide step; all text in EN and ES.
+- Demo: 7 checklist items. Fix: wide tables no longer make pages wider than a phone screen.
+- Tests: 12 new; 404 backend tests pass.

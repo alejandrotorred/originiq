@@ -339,7 +339,34 @@ EN: dict[str, str] = {
     "rep.doctype.bom": "bom",
     "rep.doctype.packing_list": "packing_list",
     "rep.doctype.other": "other",
+    # -------------------------------------------------- document types (checklist, D-043)
+    "doc.invoice": "Commercial invoice",
+    "doc.origin_declaration": "Supplier declaration of origin",
+    "doc.origin_certificate": "Certificate of origin",
+    "doc.tech_sheet": "Technical data sheet",
+    "doc.bom": "Bill of materials",
+    "doc.packing_list": "Packing list",
+    "doc.other": "Other document",
+    # -------------------------------------------------- chase email draft (Stage 9.2)
+    "chase.subject": "Documents needed from {supplier}",
+    "chase.greeting": "Hello {supplier} team,",
+    "chase.intro": "We are updating our supplier records. Please send us the following:",
+    "chase.line": "- {doc} for {product}: {reason}.",
+    "chase.line_all": "- {doc} covering all products you supply to us: {reason}.",
+    "chase.reason.missing": "we do not have one on file",
+    "chase.reason.expired": "the copy we have expired on {date}",
+    "chase.reason.due_soon": "the copy we have expires on {date}",
+    "chase.dates": (
+        "Please make sure each document shows the date it was issued and the date "
+        "it is valid until."
+    ),
+    "chase.thanks": "Thank you,",
+    "chase.signature": "[Your name]",
     # -------------------------------------------------- API error messages
+    "err.requirement_not_found": "Checklist item not found",
+    "err.requirement_exists": "This document is already on the list.",
+    "err.bad_doc_type": "Unknown document type.",
+    "err.nothing_to_request": "There is nothing to ask this supplier for.",
     "err.case_not_found": "Case not found",
     "err.flag_not_found": "Flag not found",
     "err.document_not_found": "Document not found",
@@ -728,7 +755,37 @@ ES: dict[str, str] = {
     "rep.doctype.bom": "lista de materiales",
     "rep.doctype.packing_list": "lista de embalaje",
     "rep.doctype.other": "otro",
+    # -------------------------------------------------- document types (checklist, D-043)
+    "doc.invoice": "Factura comercial",
+    "doc.origin_declaration": "Declaración de origen del proveedor",
+    "doc.origin_certificate": "Certificado de origen",
+    "doc.tech_sheet": "Ficha técnica",
+    "doc.bom": "Lista de materiales",
+    "doc.packing_list": "Lista de empaque",
+    "doc.other": "Otro documento",
+    # -------------------------------------------------- chase email draft (Stage 9.2)
+    "chase.subject": "Documentos pendientes de {supplier}",
+    "chase.greeting": "Estimado equipo de {supplier}:",
+    "chase.intro": (
+        "Estamos actualizando nuestros registros de proveedores. Les agradeceríamos "
+        "que nos enviaran lo siguiente:"
+    ),
+    "chase.line": "- {doc} para {product}: {reason}.",
+    "chase.line_all": "- {doc} que cubra todos los productos que nos suministran: {reason}.",
+    "chase.reason.missing": "no consta en nuestros archivos",
+    "chase.reason.expired": "la versión que tenemos venció el {date}",
+    "chase.reason.due_soon": "la versión que tenemos vence el {date}",
+    "chase.dates": (
+        "Por favor, asegúrense de que cada documento indique la fecha de emisión y la "
+        "fecha hasta la que es válido."
+    ),
+    "chase.thanks": "Muchas gracias,",
+    "chase.signature": "[Su nombre]",
     # -------------------------------------------------- API error messages
+    "err.requirement_not_found": "Elemento de la lista no encontrado",
+    "err.requirement_exists": "Este documento ya está en la lista.",
+    "err.bad_doc_type": "Tipo de documento desconocido.",
+    "err.nothing_to_request": "No hay nada que pedir a este proveedor.",
     "err.case_not_found": "No se encontró el caso",
     "err.flag_not_found": "No se encontró la alerta",
     "err.document_not_found": "No se encontró el documento",

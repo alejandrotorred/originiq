@@ -654,8 +654,78 @@ export type Overview = {
   fields_to_review: number;
   cases_todo: CaseTodo[];
   documents_todo: DocumentTodo[];
+  checklist: Record<ChecklistStatus, number>;
 };
 
 export function getOverview(workspaceId: string): Promise<Overview> {
   return request(`/workspaces/${workspaceId}/overview`);
+}
+
+// ---------------------------------------------------------------- checklist + chase list (Stage 9.1-9.2)
+
+export type ChecklistStatus = "expired" | "missing" | "due_soon" | "no_end_date" | "ok";
+
+export type ChecklistItem = {
+  id: string;
+  supplier_id: string;
+  supplier_code: string;
+  supplier_name: string;
+  product_id: string | null;
+  product_sku: string | null;
+  product_name: string | null;
+  doc_type: DocType;
+  note: string | null;
+  status: ChecklistStatus;
+  document_id: string | null;
+  document_name: string | null;
+  case_id: string | null;
+  valid_to: string | null; // ISO date
+  valid_to_checked: boolean;
+  days_left: number | null; // negative once expired
+  last_requested_at: string | null;
+};
+
+export type Checklist = {
+  on: string;
+  due_soon_days: number;
+  counts: Record<ChecklistStatus, number>;
+  items: ChecklistItem[];
+};
+
+export type ChaseSupplier = {
+  supplier_id: string;
+  supplier_code: string;
+  supplier_name: string;
+  items: ChecklistItem[];
+  asked_at: string | null;
+  subject: string;
+  body: string;
+};
+
+export function getChecklist(workspaceId: string): Promise<Checklist> {
+  return request(`/workspaces/${workspaceId}/checklist`);
+}
+
+export function addRequirement(
+  workspaceId: string,
+  body: { supplier_id: string; product_id?: string; doc_type: DocType; note?: string },
+): Promise<{ id: string }> {
+  return request(`/workspaces/${workspaceId}/requirements`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(body),
+  });
+}
+
+export async function removeRequirement(workspaceId: string, requirementId: string): Promise<void> {
+  const res = await send(`/workspaces/${workspaceId}/requirements/${requirementId}`, { method: "DELETE" });
+  if (!res.ok) throw await failure(res);
+}
+
+export function getChaseList(workspaceId: string): Promise<{ on: string; suppliers: ChaseSupplier[] }> {
+  return request(`/workspaces/${workspaceId}/chase`);
+}
+
+export function markRequested(workspaceId: string, supplierId: string): Promise<{ marked: number }> {
+  return request(`/workspaces/${workspaceId}/chase/${supplierId}/requested`, { method: "POST" });
 }

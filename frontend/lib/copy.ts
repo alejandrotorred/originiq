@@ -359,6 +359,7 @@ const en = {
   navCases: "Cases",
   navDocuments: "Documents",
   navImport: "Import data",
+  navChecklist: "Checklist",
   navGuide: "How it works",
 
   // "Today" home screen
@@ -401,6 +402,60 @@ const en = {
   todayGuideLink: "New here? Read how a normal day works →",
   todaySystem: "System status and demo tools",
 
+  // Document checklist + chase list (Stage 9.1-9.2)
+  checklistTitle: "Supplier document checklist",
+  checklistIntro:
+    "The documents you need from each supplier, and which ones are missing, expired or about to expire. You decide what is required; OriginIQ checks what is on file.",
+  checklistLoading: "Loading the checklist…",
+  checklistStatus: {
+    expired: "Expired",
+    missing: "Missing",
+    due_soon: "Expires soon",
+    no_end_date: "No end date",
+    ok: "OK",
+  },
+  checklistDaysLeft: (n: number) =>
+    n < 0 ? `expired ${-n} day${n === -1 ? "" : "s"} ago` : n === 0 ? "last day today" : `${n} day${n === 1 ? "" : "s"} left`,
+  checklistListTitle: "Everything on the list",
+  checklistColSupplier: "Supplier",
+  checklistColProduct: "Product",
+  checklistColDocument: "Document needed",
+  checklistColStatus: "Status",
+  checklistColValidTo: "Valid until",
+  checklistColOnFile: "On file",
+  checklistAllProducts: "All products",
+  checklistDateUnchecked: "date not checked yet",
+  checklistAskedOn: (when: string) => `asked ${when}`,
+  checklistRemove: "Remove",
+  checklistRemoveConfirm: "Remove this document from the list?",
+  checklistEmpty: "Nothing on the list yet. Add the first document you need below.",
+  checklistAddTitle: "Add a document you need",
+  checklistAddHint: "Leave the product empty when one document covers everything this supplier sends you.",
+  checklistSupplierLabel: "Supplier",
+  checklistProductLabel: "Product (optional)",
+  checklistDocTypeLabel: "Document",
+  checklistNoteLabel: "Note (optional)",
+  checklistChoose: "Choose…",
+  checklistAdd: "Add to the list",
+  checklistHowFound: (days: number) =>
+    `A document counts when it is attached to a case for that supplier (and product). The end date is the "Valid until" line read from the PDF, or your correction of it. "Expires soon" means within ${days} days.`,
+  chaseTitle: "Ask suppliers",
+  chaseIntro:
+    "One ready-made email per supplier with everything missing, expired or expiring soon. Copy it into your own email. OriginIQ never sends anything.",
+  chaseEmpty: "Nothing to ask for: every required document is on file and valid.",
+  chaseItems: (n: number) => `${n} document${n === 1 ? "" : "s"} to ask for`,
+  chaseSubject: "Subject",
+  chaseDraftLabel: (supplier: string) => `Email draft for ${supplier}`,
+  chaseCopy: "Copy email",
+  chaseCopied: "Copied. Paste it into your email.",
+  chaseCopyFailed: "Could not copy. Select the text and copy it by hand.",
+  chaseMark: "I sent it: mark as asked",
+  chaseMarked: (n: number) => `Marked ${n} document${n === 1 ? "" : "s"} as asked today.`,
+  chaseAskedOn: (when: string) => `Already asked on ${when}. Wait for the reply, or send it again.`,
+  todayChecklistTitle: "Supplier documents",
+  todayChecklistEmpty: "No required documents yet. Set up your checklist →",
+  todayChecklistLink: "Open the checklist →",
+
   // "How it works" guide
   guideTitle: "How it works",
   guideIntro:
@@ -422,6 +477,7 @@ const en = {
   guideDayTitle: "A normal day, step by step",
   guideDay: [
     { title: "Open Today", body: "The home screen lists what is waiting: cases that need work, the most serious flags first, and documents with fields to check." },
+    { title: "Check the supplier paperwork", body: "Checklist shows which required documents are missing, expired or expire soon. For each supplier there is a ready-made email: copy it into your own email, send it, and mark it as asked so you do not ask twice." },
     { title: "New list from the ERP? Import it", body: "Upload the spreadsheet, check that each column is matched to the right field, look at the rows with errors, then save the valid rows." },
     { title: "Supplier sent documents? Upload and check them", body: "Upload the PDF. For each field it found, click to see where it came from on the page, then confirm, correct or reject it. Nothing a person has not checked is treated as fact." },
     { title: "Investigate the case", body: "A case is one supplier + one product. Attach its documents and click Analyse. Nine rules compare the ERP data with the documents and raise flags, for example: the certificate says Germany but the factory is in China, or the certificate has expired." },
@@ -813,6 +869,7 @@ const es: Copy = {
   navCases: "Casos",
   navDocuments: "Documentos",
   navImport: "Importar datos",
+  navChecklist: "Control de documentos",
   navGuide: "Cómo funciona",
 
   // "Today" home screen
@@ -855,6 +912,60 @@ const es: Copy = {
   todayGuideLink: "¿Eres nuevo? Lee cómo es un día normal →",
   todaySystem: "Estado del sistema y herramientas de demo",
 
+  // Lista de documentos + lista de reclamos (Etapa 9.1-9.2)
+  checklistTitle: "Control de documentos de proveedores",
+  checklistIntro:
+    "Los documentos que necesitas de cada proveedor, y cuáles faltan, están vencidos o están por vencer. Tú decides qué se exige; OriginIQ revisa lo que hay en archivo.",
+  checklistLoading: "Cargando la lista…",
+  checklistStatus: {
+    expired: "Vencido",
+    missing: "Falta",
+    due_soon: "Vence pronto",
+    no_end_date: "Sin fecha de fin",
+    ok: "OK",
+  },
+  checklistDaysLeft: (n: number) =>
+    n < 0 ? `venció hace ${-n} día${n === -1 ? "" : "s"}` : n === 0 ? "hoy es el último día" : `quedan ${n} día${n === 1 ? "" : "s"}`,
+  checklistListTitle: "Todo lo que está en la lista",
+  checklistColSupplier: "Proveedor",
+  checklistColProduct: "Producto",
+  checklistColDocument: "Documento necesario",
+  checklistColStatus: "Estado",
+  checklistColValidTo: "Válido hasta",
+  checklistColOnFile: "En archivo",
+  checklistAllProducts: "Todos los productos",
+  checklistDateUnchecked: "fecha aún sin revisar",
+  checklistAskedOn: (when: string) => `pedido el ${when}`,
+  checklistRemove: "Quitar",
+  checklistRemoveConfirm: "¿Quitar este documento de la lista?",
+  checklistEmpty: "La lista está vacía. Añade abajo el primer documento que necesitas.",
+  checklistAddTitle: "Añadir un documento que necesitas",
+  checklistAddHint: "Deja el producto vacío si un solo documento cubre todo lo que te envía este proveedor.",
+  checklistSupplierLabel: "Proveedor",
+  checklistProductLabel: "Producto (opcional)",
+  checklistDocTypeLabel: "Documento",
+  checklistNoteLabel: "Nota (opcional)",
+  checklistChoose: "Elige…",
+  checklistAdd: "Añadir a la lista",
+  checklistHowFound: (days: number) =>
+    `Un documento cuenta cuando está adjunto a un caso de ese proveedor (y producto). La fecha de fin es la línea "Valid until" leída del PDF, o tu corrección. "Vence pronto" significa en ${days} días o menos.`,
+  chaseTitle: "Pedir a proveedores",
+  chaseIntro:
+    "Un correo listo por proveedor con todo lo que falta, está vencido o vence pronto. Cópialo en tu propio correo. OriginIQ nunca envía nada.",
+  chaseEmpty: "No hay nada que pedir: todos los documentos exigidos están en archivo y vigentes.",
+  chaseItems: (n: number) => `${n} documento${n === 1 ? "" : "s"} por pedir`,
+  chaseSubject: "Asunto",
+  chaseDraftLabel: (supplier: string) => `Borrador de correo para ${supplier}`,
+  chaseCopy: "Copiar correo",
+  chaseCopied: "Copiado. Pégalo en tu correo.",
+  chaseCopyFailed: "No se pudo copiar. Selecciona el texto y cópialo a mano.",
+  chaseMark: "Ya lo envié: marcar como pedido",
+  chaseMarked: (n: number) => `${n} documento${n === 1 ? "" : "s"} marcado${n === 1 ? "" : "s"} como pedido${n === 1 ? "" : "s"} hoy.`,
+  chaseAskedOn: (when: string) => `Ya se pidió el ${when}. Espera la respuesta o vuelve a enviarlo.`,
+  todayChecklistTitle: "Documentos de proveedores",
+  todayChecklistEmpty: "Aún no hay documentos exigidos. Prepara tu lista →",
+  todayChecklistLink: "Abrir la lista →",
+
   // "How it works" guide
   guideTitle: "Cómo funciona",
   guideIntro:
@@ -876,6 +987,7 @@ const es: Copy = {
   guideDayTitle: "Un día normal, paso a paso",
   guideDay: [
     { title: "Abre Hoy", body: "La pantalla de inicio lista lo pendiente: casos con trabajo, primero las alertas más graves, y documentos con campos por revisar." },
+    { title: "Revisa los papeles de los proveedores", body: "Control de documentos muestra qué documentos exigidos faltan, están vencidos o vencen pronto. Para cada proveedor hay un correo listo: cópialo en tu propio correo, envíalo y márcalo como pedido para no pedirlo dos veces." },
     { title: "¿Lista nueva del ERP? Impórtala", body: "Sube la hoja de cálculo, comprueba que cada columna va al campo correcto, mira las filas con errores y guarda las filas válidas." },
     { title: "¿El proveedor mandó documentos? Súbelos y revísalos", body: "Sube el PDF. En cada campo encontrado, haz clic para ver de dónde salió en la página y confírmalo, corrígelo o recházalo. Nada que una persona no haya revisado se trata como un hecho." },
     { title: "Investiga el caso", body: "Un caso es un proveedor + un producto. Adjunta sus documentos y pulsa Analizar. Nueve reglas comparan los datos del ERP con los documentos y levantan alertas, por ejemplo: el certificado dice Alemania pero la fábrica está en China, o el certificado ha caducado." },
