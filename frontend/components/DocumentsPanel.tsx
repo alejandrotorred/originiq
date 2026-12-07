@@ -7,12 +7,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { listDocuments, uploadDocument, type DocType, type DocumentSummary } from "@/lib/api";
-import { t } from "@/lib/copy";
+import { copy } from "@/lib/copy";
+import { useT } from "@/lib/i18n";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
-const DOC_TYPES = Object.keys(t.docTypes) as DocType[];
+const DOC_TYPES = Object.keys(copy.en.docTypes) as DocType[];
 
 export default function DocumentsPanel() {
+  const t = useT();
   const router = useRouter();
   const { workspace, error: workspaceError } = useWorkspace();
   const [documents, setDocuments] = useState<DocumentSummary[] | null>(null);

@@ -124,3 +124,9 @@
 - `render.yaml` trusted forwarded addresses from any peer (`"*"`). uvicorn then uses the left-most X-Forwarded-For entry, which a visitor can set, so each request could claim a new address and get fresh rate limits. Now only private ranges (Render's internal load balancer) are trusted, and uvicorn takes the address the proxy added (D-038). Found by an automated security review before any deploy.
 - `docs/deploy.md` §3: a post-deploy check that forged addresses still hit 429 and that real visitors are not lumped together.
 - Tests: 3 new (no `"*"`; forged left entry ignored; header from a public peer ignored).
+
+## 2026-12-07 — Spanish screens (EN | ES switch)
+- Every screen's own text in Spanish as well as English (`frontend/lib/copy.ts`), with an `EN | ES` switch in the top-right corner of the demo banner. The choice is remembered in the browser and sets `<html lang>` (D-039).
+- New: `lib/i18n.ts` (`useT`, `useLocale`, `setLocale`), `components/LanguageSwitch.tsx`, `components/Text.tsx` (for server pages).
+- Not translated yet: text made by the backend (flag titles, extraction notes, summary sentences, report, error messages).
+- Checks: lint, `tsc --noEmit` (also proves both languages have the same keys), production build; browser check of home, case and document screens in both languages, reload keeps the choice, phone width.

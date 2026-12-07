@@ -35,7 +35,8 @@ import {
   type Mention,
   type SourceRef,
 } from "@/lib/api";
-import { t } from "@/lib/copy";
+import type { Copy } from "@/lib/copy";
+import { useT } from "@/lib/i18n";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
 // Columns of the origin picture, in reading order.
@@ -54,11 +55,12 @@ const MATCH_PILL: Record<Match["status"], string> = {
   rejected: "pill-bad",
 };
 
-function fieldLabel(name: string): string {
+function fieldLabel(t: Copy, name: string): string {
   return t.fieldLabels[name] ?? name;
 }
 
 function SourceLink({ source }: { source: SourceRef }) {
+  const t = useT();
   if (source.document_id) {
     return <Link href={`/documents/${source.document_id}`}>{source.label}</Link>;
   }
@@ -70,6 +72,7 @@ function SourceLink({ source }: { source: SourceRef }) {
 }
 
 function MentionList({ title, intro, items, testId }: { title: string; intro: string; items: Mention[]; testId: string }) {
+  const t = useT();
   if (items.length === 0) return null;
   return (
     <section className="card" data-testid={testId}>
@@ -78,7 +81,7 @@ function MentionList({ title, intro, items, testId }: { title: string; intro: st
       <ul className="plain-list">
         {items.map((m) => (
           <li key={m.extraction_id}>
-            {fieldLabel(m.field_name)}: “{m.raw_value}” — {m.document_name}{" "}
+            {fieldLabel(t, m.field_name)}: “{m.raw_value}” — {m.document_name}{" "}
             <Link href={`/documents/${m.document_id}`}>{t.openInDocument}</Link>
           </li>
         ))}
@@ -88,6 +91,7 @@ function MentionList({ title, intro, items, testId }: { title: string; intro: st
 }
 
 function ClaimCard({ claim }: { claim: Claim }) {
+  const t = useT();
   // evidence[0] is the claim's own source; the rest compare it with other statements.
   const others = claim.evidence.slice(1);
   return (
@@ -112,6 +116,7 @@ function ClaimCard({ claim }: { claim: Claim }) {
 }
 
 function OriginPicture({ claims }: { claims: Claim[] }) {
+  const t = useT();
   if (claims.length === 0) return <p>{t.pictureEmpty}</p>;
   return (
     <div className="picture" data-testid="origin-picture">
@@ -137,6 +142,7 @@ function OriginPicture({ claims }: { claims: Claim[] }) {
 }
 
 export default function CaseView({ caseId }: { caseId: string }) {
+  const t = useT();
   const { workspace, error: workspaceError } = useWorkspace();
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
@@ -313,7 +319,7 @@ export default function CaseView({ caseId }: { caseId: string }) {
                     <td>
                       <div>“{m.mention_text}”</div>
                       <div className="muted">
-                        {fieldLabel(m.mention_field)} · {m.document_name} · {t.reviewPage(m.page_number)}
+                        {fieldLabel(t, m.mention_field)} · {m.document_name} · {t.reviewPage(m.page_number)}
                       </div>
                     </td>
                     <td>

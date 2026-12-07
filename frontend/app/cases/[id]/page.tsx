@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import CaseView from "@/components/CaseView";
-import { t } from "@/lib/copy";
+import Text from "@/components/Text";
+import { copy } from "@/lib/copy";
 
-export const metadata = { title: `${t.casesTitle} · ${t.appName}` };
+export const metadata = { title: `${copy.en.casesTitle} · ${copy.en.appName}` };
 
 type Params = Promise<{ id: string }>;
 
@@ -17,9 +18,9 @@ export default function CasePage({ params }: { params: Params }) {
   return (
     <main className="container xwide">
       <p>
-        <Link href="/cases">{t.backToCases}</Link>
+        <Link href="/cases"><Text k="backToCases" /></Link>
       </p>
-      <Suspense fallback={<p>{t.checking}</p>}>
+      <Suspense fallback={<p><Text k="checking" /></p>}>
         <Case params={params} />
       </Suspense>
     </main>

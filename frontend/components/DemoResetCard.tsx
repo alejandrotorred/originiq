@@ -6,10 +6,11 @@
 
 import { useState } from "react";
 import { resetDemo } from "@/lib/api";
-import { t } from "@/lib/copy";
+import { useT } from "@/lib/i18n";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
 export default function DemoResetCard() {
+  const t = useT();
   const { workspace } = useWorkspace();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);

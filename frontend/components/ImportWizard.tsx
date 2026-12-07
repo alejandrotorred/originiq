@@ -15,7 +15,7 @@ import {
   type ImportKind,
   type Workspace,
 } from "@/lib/api";
-import { t } from "@/lib/copy";
+import { useT } from "@/lib/i18n";
 
 function errorText(err: unknown): string {
   if (err instanceof ApiError) {
@@ -26,6 +26,7 @@ function errorText(err: unknown): string {
 }
 
 export default function ImportWizard() {
+  const t = useT();
   const [workspace, setWorkspace] = useState<Workspace | null | undefined>(undefined);
   const [kind, setKind] = useState<ImportKind>("suppliers");
   const [file, setFile] = useState<File | null>(null);

@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import DocumentReview from "@/components/DocumentReview";
-import { t } from "@/lib/copy";
+import Text from "@/components/Text";
+import { copy } from "@/lib/copy";
 
-export const metadata = { title: `${t.documentsTitle} · ${t.appName}` };
+export const metadata = { title: `${copy.en.documentsTitle} · ${copy.en.appName}` };
 
 type Params = Promise<{ id: string }>;
 type Search = Promise<{ field?: string | string[] }>;
@@ -21,9 +22,9 @@ export default function DocumentReviewPage({ params, searchParams }: { params: P
   return (
     <main className="container xwide">
       <p>
-        <Link href="/documents">{t.backToDocuments}</Link>
+        <Link href="/documents"><Text k="backToDocuments" /></Link>
       </p>
-      <Suspense fallback={<p>{t.checking}</p>}>
+      <Suspense fallback={<p><Text k="checking" /></p>}>
         <Review params={params} searchParams={searchParams} />
       </Suspense>
     </main>

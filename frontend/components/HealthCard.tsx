@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getHealth, type HealthResponse } from "@/lib/api";
-import { t } from "@/lib/copy";
+import { useT } from "@/lib/i18n";
 
 type State =
   | { kind: "loading" }
@@ -14,6 +14,7 @@ function Pill({ tone, label }: { tone: "good" | "warn" | "bad" | "idle"; label: 
 }
 
 export default function HealthCard() {
+  const t = useT();
   const [state, setState] = useState<State>({ kind: "loading" });
 
   // Bumping this number re-runs the health check (used by the "Check again" button).

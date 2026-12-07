@@ -14,10 +14,11 @@ import {
   type ProductSummary,
   type SupplierSummary,
 } from "@/lib/api";
-import { t } from "@/lib/copy";
+import { useT } from "@/lib/i18n";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
 export default function CasesPanel() {
+  const t = useT();
   const router = useRouter();
   const { workspace, error: workspaceError } = useWorkspace();
   const [cases, setCases] = useState<CaseSummary[] | null>(null);

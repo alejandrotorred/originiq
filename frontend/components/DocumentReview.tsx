@@ -14,7 +14,8 @@ import {
   type Extraction,
   type ReviewAction,
 } from "@/lib/api";
-import { t } from "@/lib/copy";
+import type { Copy } from "@/lib/copy";
+import { useT } from "@/lib/i18n";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
 const STATUS_PILL: Record<Extraction["review_status"], string> = {
@@ -24,7 +25,7 @@ const STATUS_PILL: Record<Extraction["review_status"], string> = {
   rejected: "pill-bad",
 };
 
-function fieldLabel(name: string): string {
+function fieldLabel(t: Copy, name: string): string {
   return t.fieldLabels[name] ?? name;
 }
 
@@ -40,6 +41,7 @@ function PageText({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
+  const t = useT();
   const pieces: React.ReactNode[] = [];
   let cursor = 0;
   const sorted = [...fields].sort((a, b) => a.span_start - b.span_start);
@@ -52,7 +54,7 @@ function PageText({
         id={`span-${f.id}`}
         className={f.id === selectedId ? "span-active" : "span"}
         onClick={() => onSelect(f.id)}
-        title={fieldLabel(f.field_name)}
+        title={fieldLabel(t, f.field_name)}
       >
         {text.slice(f.span_start, f.span_end)}
       </mark>,
@@ -69,6 +71,7 @@ function PageText({
 
 // focusField: an extraction id to select on load (links from a flag's evidence).
 export default function DocumentReview({ documentId, focusField }: { documentId: string; focusField?: string }) {
+  const t = useT();
   const { workspace, error: workspaceError } = useWorkspace();
   const [doc, setDoc] = useState<DocumentDetail | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -189,7 +192,7 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
                     data-field={f.field_name}
                   >
                     <td>
-                      <strong>{fieldLabel(f.field_name)}</strong>
+                      <strong>{fieldLabel(t, f.field_name)}</strong>
                       <div className="muted">
                         {t.reviewPage(f.page_number)} · “{f.raw_value}”
                       </div>
@@ -222,7 +225,7 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
                           }}
                         >
                           <input
-                            aria-label={t.reviewCorrectLabel(fieldLabel(f.field_name))}
+                            aria-label={t.reviewCorrectLabel(fieldLabel(t, f.field_name))}
                             value={editing.value}
                             autoFocus
                             onChange={(e) => setEditing({ id: f.id, value: e.target.value })}

@@ -1,25 +1,25 @@
 import Link from "next/link";
 import DemoResetCard from "@/components/DemoResetCard";
 import HealthCard from "@/components/HealthCard";
-import { t } from "@/lib/copy";
+import Text from "@/components/Text";
 
 export default function Home() {
   return (
     <main className="container">
       <header>
-        <h1>{t.appName}</h1>
-        <p className="tagline">{t.tagline}</p>
+        <h1><Text k="appName" /></h1>
+        <p className="tagline"><Text k="tagline" /></p>
       </header>
       <HealthCard />
       <p className="cta">
-        <Link href="/imports">{t.goToImport}</Link>
+        <Link href="/imports"><Text k="goToImport" /></Link>
         <br />
-        <Link href="/documents">{t.goToDocuments}</Link>
+        <Link href="/documents"><Text k="goToDocuments" /></Link>
         <br />
-        <Link href="/cases">{t.goToCases}</Link>
+        <Link href="/cases"><Text k="goToCases" /></Link>
       </p>
       <DemoResetCard />
-      <p className="note">{t.stageNote}</p>
+      <p className="note"><Text k="stageNote" /></p>
     </main>
   );
 }

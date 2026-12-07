@@ -25,9 +25,36 @@ html, body {
   border-bottom: 1px solid #e8d9a8;
   color: #5a4500;
   font-size: 0.875rem;
-  padding: 0.4rem 1rem;
+  padding: 0.4rem 6.5rem;
   text-align: center;
 }
+
+/* Language switch: top-right corner, on the demo banner. */
+.topbar { position: relative; }
+.lang-switch {
+  position: absolute;
+  top: 50%;
+  right: 0.75rem;
+  transform: translateY(-50%);
+  display: flex;
+  border: 1px solid #d8c48a;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fffaf0;
+}
+.lang-switch button {
+  border: 0;
+  background: transparent;
+  color: #5a4500;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+  cursor: pointer;
+}
+.lang-switch button + button { border-left: 1px solid #d8c48a; }
+.lang-switch button.active { background: var(--accent); color: #fff; }
+.lang-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .container { max-width: 720px; margin: 0 auto; padding: 3rem 1.25rem 2rem; }
 h1 { color: var(--accent); margin: 0 0 0.25rem; font-size: 2rem; }

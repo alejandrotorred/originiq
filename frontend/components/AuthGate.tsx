@@ -6,12 +6,13 @@
 
 import { useEffect, useState } from "react";
 import { getSessionState, setToken, SIGNED_OUT_EVENT, signIn } from "@/lib/api";
-import { t } from "@/lib/copy";
+import { useT } from "@/lib/i18n";
 import { errorText } from "@/lib/useWorkspace";
 
 type Gate = "checking" | "open" | "signed-in" | "needs-sign-in" | "unreachable";
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
+  const t = useT();
   const [gate, setGate] = useState<Gate>("checking");
   const [expired, setExpired] = useState(false);
   const [code, setCode] = useState("");

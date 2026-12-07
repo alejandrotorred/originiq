@@ -9,7 +9,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Dimension, Flag, FlagDecision, FlagEvidence } from "@/lib/api";
-import { t } from "@/lib/copy";
+import type { Copy } from "@/lib/copy";
+import { useT } from "@/lib/i18n";
 
 const STATUS_PILL: Record<Dimension["status"], string> = {
   good: "pill-good",
@@ -24,14 +25,14 @@ const SEVERITY_PILL: Record<Flag["severity"], string> = {
   info: "pill-info",
 };
 
-const list = (items: string[]) => (items.length ? items.join(", ") : t.dimNothing);
+const list = (t: Copy, items: string[]) => (items.length ? items.join(", ") : t.dimNothing);
 
 /** The lines that explain one dimension, built from its structured inputs. */
-function dimensionLines(d: Dimension): string[] {
+function dimensionLines(t: Copy, d: Dimension): string[] {
   const i = d.inputs as Record<string, never>;
   switch (d.key) {
     case "evidence_completeness": {
-      const label = (keys: string[]) => list(keys.map((k) => t.evidenceTypes[k] ?? k));
+      const label = (keys: string[]) => list(t, keys.map((k) => t.evidenceTypes[k] ?? k));
       return [t.dimPresent(label(i.present)), t.dimMissing(label(i.missing))];
     }
     case "data_consistency":
@@ -55,13 +56,14 @@ function dimensionLines(d: Dimension): string[] {
 }
 
 function DimensionCard({ d }: { d: Dimension }) {
+  const t = useT();
   return (
     <div className="dimension" data-testid={`dimension-${d.key}`}>
       <div className="dimension-head">
         <strong>{t.dimensionLabels[d.key]}</strong>
         <span className={`pill ${STATUS_PILL[d.status]}`}>{t.dimensionStatus[d.status]}</span>
       </div>
-      {dimensionLines(d).map((line, n) => (
+      {dimensionLines(t, d).map((line, n) => (
         <div key={n} className="small">
           {line}
         </div>
@@ -72,6 +74,7 @@ function DimensionCard({ d }: { d: Dimension }) {
 }
 
 function EvidenceLine({ ev }: { ev: FlagEvidence }) {
+  const t = useT();
   const href = ev.document_id
     ? `/documents/${ev.document_id}${ev.extraction_id ? `?field=${ev.extraction_id}` : ""}`
     : null;
@@ -98,6 +101,7 @@ function FlagCard({
   busy: boolean;
   onDecide: (flag: Flag, decision: FlagDecision, note: string) => void;
 }) {
+  const t = useT();
   const [note, setNote] = useState("");
   return (
     <details id={`flag-${flag.id}`} className={`flag flag-${flag.severity}`} data-testid="flag" data-rule={flag.rule_id}>
@@ -202,6 +206,7 @@ export default function CaseDashboard({
   busy: boolean;
   onDecide: (flag: Flag, decision: FlagDecision, note: string) => void;
 }) {
+  const t = useT();
   const open = flags.filter((f) => f.status === "open");
   const resolved = flags.filter((f) => f.status === "resolved");
   return (

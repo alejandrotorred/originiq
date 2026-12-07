@@ -86,6 +86,10 @@
 - [x] `docs/deploy.md` §0: step-by-step for Neon → Render → Vercel → CORS
 - [x] Successful health checks no longer logged
 
+## Done — Spanish screens (2026-12-07, owner request)
+- [x] `en` + `es` copy with the same keys (type-checked); `useT()` hook; `EN | ES` switch top-right, remembered in the browser (D-039)
+- [x] Browser check: home, case and document screens in both languages; reload keeps the choice; phone width
+
 ## Waiting for owner
 - [ ] Create the Neon, Render and Vercel accounts and follow `docs/deploy.md` §0 (no card); then share the two addresses
 - [ ] Manual baseline: time the 3 cases by hand with the protocol in `docs/benchmark/README.md` (needs a person; ideally someone who has not seen the answer keys)
@@ -97,4 +101,5 @@
 - [ ] Public link with "Demo data" label; add it to README
 
 ## Backlog
+- [ ] Spanish for backend-made text: flag titles/explanations, extraction notes, summary template, report (needs a locale parameter + tests)
 See ROADMAP stages 3–9.

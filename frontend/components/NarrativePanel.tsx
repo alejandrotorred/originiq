@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { generateNarrative, getNarrative, type NarrativeEvidence, type NarrativeState } from "@/lib/api";
-import { t } from "@/lib/copy";
+import { useT } from "@/lib/i18n";
 import { errorText } from "@/lib/useWorkspace";
 
 function evidenceHref(ev: NarrativeEvidence): string | null {
@@ -30,6 +30,7 @@ export default function NarrativePanel({
   analyzed: boolean;
   analyzedAt: string | null;
 }) {
+  const t = useT();
   const [state, setState] = useState<NarrativeState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
