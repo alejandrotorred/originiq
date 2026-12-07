@@ -8,6 +8,8 @@ the server log without exposing the stack trace to them.
 What is logged per request: time, level, request id, method, route template (for
 example /api/v1/workspaces/{workspace_id}/cases), status and duration. Not logged:
 query strings, bodies, headers, tokens, access codes or client addresses.
+Successful health checks are not logged either: the host calls them every few seconds
+and they would bury the real requests.
 """
 
 import json
@@ -104,6 +106,8 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
         response.headers["X-Request-ID"] = request_id
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
+        if request.url.path.endswith("/health") and response.status_code == 200:
+            return response
         logger.info(
             "request",
             extra={

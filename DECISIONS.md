@@ -179,7 +179,12 @@ Golden answer key: Case 1 → no flags; Case 2 → R003, R004, R006, R008, R009 
 **Alternatives:** a host-specific config file (render.yaml, Procfile) — written once the host is chosen; migrations in the app's startup (runs again in every worker, harder to see failures).
 **Limits:** two backend processes starting at the same moment would both run migrations; we run one.
 
-### D-037 — Hosting: Render (backend) + Neon (database) + Vercel (frontend) · Proposed 2026-12-06, owner decides
+### D-037 — Hosting: Render (backend) + Neon (database) + Vercel (frontend) · Accepted by owner 2026-12-07
 **Why:** all three have free plans with no card, deploy from GitHub, and need no Docker. Details, limits and sources in `docs/deploy.md` (checked 2026-12-06).
 **Alternatives:** Koyeb (reports disagree on a free plan for new accounts without a card); Supabase (pauses idle free projects); Cloudflare Workers for the frontend (needs a Next.js adapter).
 **Limits:** Render's free server sleeps after 15 min (about 1 min to wake) and wipes its disk on restart; Neon's compute sleeps after 5 min.
+
+### D-038 — `render.yaml` Blueprint for the backend · Proposed 2026-12-07
+**Why:** the backend's Render setup lives in the repo, reviewed like code, instead of clicks in a dashboard. It sets `plan: free` (Render's default plan is paid), `rootDir: backend`, `uv sync --no-dev --frozen` (Render adds uv when it sees `uv.lock`), `sh scripts/start.sh` (D-036; the free plan has no pre-deploy command, so migrations stay in the start), health check `/api/v1/health`, Frankfurt region, `PYTHON_VERSION=3.13.15`. Secrets are `sync: false` (asked in the dashboard) or `generateValue: true` (`SESSION_SECRET`), never written in the file. `FORWARDED_ALLOW_IPS="*"` because Render's docs say a web service "is not directly reachable via the public internet", only through its load balancer. A test checks the free plan, that no secret has a value, that every variable is one the app knows, and the Python version. Successful health checks are no longer logged, so the host's polling does not bury real requests.
+**Alternatives:** dashboard-only setup (nothing to review, easy to forget a setting); a Dockerfile (more to maintain; not needed).
+**Limits:** `/health` answers 200 even when the database is down, so Render's check proves only that the process is up. If Render lacks the exact Python patch the build fails; the fix is in `docs/deploy.md` §0. The Vercel side has no config file: two dashboard settings (root folder, one variable).

@@ -80,14 +80,19 @@
 - [x] `cli prestart` (settings check → `alembic upgrade head` → load demo) + `backend/scripts/start.sh` (uvicorn with proxy headers, no access log), tests (D-036)
 - [x] Free-tier limits re-checked; proposal Render + Neon + Vercel (D-037); `docs/deploy.md` with env vars, checks, backups, uptime
 
+## Done — Stage 8 part 2: Render config (2026-12-07)
+- [x] Owner accepted D-037 (Render + Neon + Vercel)
+- [x] `render.yaml` Blueprint (free plan, uv build, start script, health check, secrets asked in the dashboard) + test (D-038)
+- [x] `docs/deploy.md` §0: step-by-step for Neon → Render → Vercel → CORS
+- [x] Successful health checks no longer logged
+
 ## Waiting for owner
-- [ ] Pick a host (proposal in D-037 / `docs/deploy.md`) and create the accounts (no card)
+- [ ] Create the Neon, Render and Vercel accounts and follow `docs/deploy.md` §0 (no card); then share the two addresses
 - [ ] Manual baseline: time the 3 cases by hand with the protocol in `docs/benchmark/README.md` (needs a person; ideally someone who has not seen the answer keys)
 - [ ] Hosted LLM adapter: pick a provider (or none) — needs an account/API key and may cost money (D-008)
 - [ ] Playwright for AC1/AC3 browser tests? (new tool; optional)
 
 ## Next — Stage 8 part 2 (deploy)
-- [ ] Host-specific config once chosen (e.g. `render.yaml`); set env vars from `docs/deploy.md`
 - [ ] First deploy + the checks in `docs/deploy.md` §3; set `FORWARDED_ALLOW_IPS` from the host's docs
 - [ ] Public link with "Demo data" label; add it to README
 

@@ -1,0 +1,42 @@
+# Render Blueprint for the OriginIQ backend (D-037, docs/deploy.md).
+# Render reads this file from the repo root when you choose New > Blueprint.
+# Secrets are never written here: "sync: false" makes Render ask for the value
+# in its dashboard; "generateValue: true" makes Render create a random one.
+services:
+  - type: web
+    name: originiq-api
+    runtime: python
+    plan: free                 # without this Render picks a paid plan
+    region: frankfurt          # cannot be changed later; pick the one near your viewers
+    rootDir: backend
+    # Render adds uv by itself because backend/ has a uv.lock file.
+    buildCommand: uv sync --no-dev --frozen
+    # prestart (settings check, migrations, demo data) then uvicorn. Render's free
+    # plan has no preDeployCommand, so migrations run here on every start.
+    startCommand: sh scripts/start.sh
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.15           # Render needs the full version; matches local + CI (3.13)
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL        # Neon string as postgresql+psycopg://...?sslmode=require
+        sync: false
+      - key: ACCESS_CODE         # python -c "import secrets; print(secrets.token_urlsafe(16))"
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS        # the Vercel address, e.g. https://originiq-demo.vercel.app
+        sync: false
+      # Render says the service "is not directly reachable via the public internet":
+      # every request comes through its load balancer, so trusting the forwarded
+      # address from any peer is safe here (start.sh, D-033).
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
+      - key: PDF_MEMORY_MB
+        value: "1024"
+      - key: PDF_MAX_PARALLEL    # 512 MB instance: one PDF child at a time
+        value: "1"
+      - key: LLM_PROVIDER
+        value: none

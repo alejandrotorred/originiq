@@ -66,6 +66,15 @@ def test_log_line_is_json_with_route_template_and_no_query(log_lines):
     assert "topsecret" not in log_lines[-1]
 
 
+def test_successful_health_checks_are_not_logged(log_lines):
+    # The host polls /health every few seconds; those lines would bury real requests.
+    client = make_client()
+    client.get("/api/v1/health")
+    assert log_lines == []
+    client.get("/api/v1/auth/session")
+    assert len(log_lines) == 1
+
+
 def test_log_path_hides_ids(log_lines):
     ws = "00000000-0000-0000-0000-000000000000"
     make_client().get(f"/api/v1/workspaces/{ws}/cases")
