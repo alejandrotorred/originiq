@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
 import AuthGate from "@/components/AuthGate";
-import LanguageSwitch from "@/components/LanguageSwitch";
+import NavBar from "@/components/NavBar";
 import Text from "@/components/Text";
 import { copy } from "@/lib/copy";
 
@@ -15,12 +16,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <body>
-        <div className="topbar">
-          <div className="demo-banner" role="note">
-            <Text k="demoBanner" />
-          </div>
-          <LanguageSwitch />
+        <div className="demo-banner" role="note">
+          <Text k="demoBanner" />
         </div>
+        {/* usePathname() is request data: keep it inside Suspense (cacheComponents). */}
+        <Suspense fallback={<div className="navbar" />}>
+          <NavBar />
+        </Suspense>
         <AuthGate>{children}</AuthGate>
         <footer className="disclaimer">
           <Text k="disclaimer" />

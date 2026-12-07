@@ -621,3 +621,37 @@ export type ResetResult = { spreadsheets: number; documents: number; cases: numb
 export function resetDemo(workspaceId: string): Promise<ResetResult> {
   return request(`/workspaces/${workspaceId}/demo/reset`, { method: "POST" });
 }
+
+// ---------------------------------------------------------------- overview ("Today" screen)
+
+export type NextStep = "add_documents" | "review_fields" | "analyse" | "review_flags" | "report";
+
+export type CaseTodo = {
+  id: string;
+  title: string;
+  next_step: NextStep;
+  open_flags: number;
+  unreviewed_flags: number;
+  pending_fields: number;
+  pending_matches: number;
+  top_severity: Severity | null;
+};
+
+export type DocumentTodo = { id: string; file_name: string; pending_fields: number; case_id: string | null };
+
+export type Overview = {
+  suppliers: number;
+  products: number;
+  imports: number;
+  documents: number;
+  cases: number;
+  open_flags: number;
+  flags_by_severity: Partial<Record<Severity, number>>;
+  fields_to_review: number;
+  cases_todo: CaseTodo[];
+  documents_todo: DocumentTodo[];
+};
+
+export function getOverview(workspaceId: string): Promise<Overview> {
+  return request(`/workspaces/${workspaceId}/overview`);
+}

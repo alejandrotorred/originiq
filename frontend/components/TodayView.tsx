@@ -1,0 +1,105 @@
+"use client";
+
+// The "Today" home screen: a work list built from GET /overview. Each case shows
+// the single next step (worked out by the backend, services/overview.py), so a
+// person never has to guess where to continue.
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { getOverview, type Overview } from "@/lib/api";
+import { useT } from "@/lib/i18n";
+import { errorText, useWorkspace } from "@/lib/useWorkspace";
+
+const SEVERITY_PILL: Record<string, string> = {
+  high: "pill-bad",
+  medium: "pill-warn",
+  low: "pill-idle",
+  info: "pill-info",
+};
+
+export default function TodayView() {
+  const t = useT();
+  const { workspace, error: wsError } = useWorkspace();
+  const [data, setData] = useState<Overview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!workspace) return;
+    getOverview(workspace.id)
+      .then(setData)
+      .catch((err) => setError(errorText(err)));
+  }, [workspace]);
+
+  if (wsError || error) return <p className="alert">{t.importErrorPrefix} {wsError ?? error}</p>;
+  if (workspace === null) return <p className="alert">{t.importNoWorkspace}</p>;
+  if (!data) return <p className="muted">{t.todayLoading}</p>;
+
+  const needWork = data.cases_todo.filter((c) => c.next_step !== "report");
+  const stats = [
+    { label: t.todayStatCases, value: needWork.length, tone: needWork.length ? "warn" : "good" },
+    { label: t.todayStatFlags, value: data.open_flags, tone: data.open_flags ? "bad" : "good" },
+    { label: t.todayStatFields, value: data.fields_to_review, tone: data.fields_to_review ? "warn" : "good" },
+    { label: t.todayStatMaster, value: `${data.suppliers} / ${data.products}`, tone: "idle" },
+  ];
+
+  return (
+    <div className="stack">
+      <section className="stats" aria-label={t.todayTitle}>
+        {stats.map((s) => (
+          <div key={s.label} className={`stat stat-${s.tone}`}>
+            <div className="stat-value">{s.value}</div>
+            <div className="stat-label">{s.label}</div>
+          </div>
+        ))}
+      </section>
+
+      <section className="card">
+        <h2>{t.todayWorkList}</h2>
+        {data.cases_todo.length === 0 ? (
+          <p className="muted">{t.todayWorkListEmpty}</p>
+        ) : (
+          <>
+            {needWork.length === 0 && <p className="note compact">{t.todayAllDone}</p>}
+            <ul className="todo-list">
+              {data.cases_todo.map((c) => (
+                <li key={c.id} className={`todo todo-${c.next_step}`}>
+                  <div className="todo-main">
+                    <Link href={`/cases/${c.id}`} className="todo-title">{c.title}</Link>
+                    <div className="todo-step">
+                      <strong>{t.nextStepLabels[c.next_step]}</strong>
+                      <span className="muted"> — {t.nextStepHints[c.next_step]}</span>
+                    </div>
+                  </div>
+                  <div className="todo-side">
+                    {c.open_flags > 0 && (
+                      <span className={`pill ${SEVERITY_PILL[c.top_severity ?? "info"]}`}>
+                        {t.todayFlagsShort(c.open_flags)}
+                      </span>
+                    )}
+                    <Link href={`/cases/${c.id}`} className="button-link">{t.todayOpen}</Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>{t.todayDocsTitle}</h2>
+        {data.documents_todo.length === 0 ? (
+          <p className="muted">{t.todayDocsEmpty}</p>
+        ) : (
+          <ul className="plain-list">
+            {data.documents_todo.map((d) => (
+              <li key={d.id} className="doc-todo">
+                <Link href={`/documents/${d.id}`}>{d.file_name}</Link>
+                <span className="pill pill-warn">{t.todayDocFields(d.pending_fields)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

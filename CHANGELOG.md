@@ -130,3 +130,9 @@
 - New: `lib/i18n.ts` (`useT`, `useLocale`, `setLocale`), `components/LanguageSwitch.tsx`, `components/Text.tsx` (for server pages).
 - Not translated yet: text made by the backend (flag titles, extraction notes, summary sentences, report, error messages).
 - Checks: lint, `tsc --noEmit` (also proves both languages have the same keys), production build; browser check of home, case and document screens in both languages, reload keeps the choice, phone width.
+
+## 2026-12-07 — Simpler navigation, "Today" work list, "How it works" guide
+- Menu bar on every page (Today, Cases, Documents, Import data, How it works) with the current page highlighted; EN | ES switch moved into it.
+- Home page is now "Today": four counters and a work list where each case shows its one next step; documents with fields to check are listed below; the four-step work flow links to each screen; system status and demo reset folded away.
+- Backend: `GET /workspaces/{ws}/overview` (`services/overview.py`) with tests (3 new; 365 pass in total).
+- New `/guide` page: who uses OriginIQ, where the data comes from, a normal day in six steps, an example, what it does not do, and a short glossary. All new text in English and Spanish.

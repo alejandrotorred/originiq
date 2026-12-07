@@ -1,0 +1,51 @@
+"""Route for the "Today" home screen. Thin: the work is in services/overview.py."""
+
+import uuid
+from typing import Literal
+
+from fastapi import APIRouter
+
+from app.api.deps import SessionDep, WorkspaceDep
+from app.schemas.catalog import ORM
+from app.services import overview
+
+router = APIRouter(tags=["overview"])
+
+NextStep = Literal["add_documents", "review_fields", "analyse", "review_flags", "report"]
+
+
+class CaseTodoOut(ORM):
+    id: uuid.UUID
+    title: str
+    next_step: NextStep
+    open_flags: int
+    unreviewed_flags: int
+    pending_fields: int
+    pending_matches: int
+    top_severity: str | None
+
+
+class DocumentTodoOut(ORM):
+    id: uuid.UUID
+    file_name: str
+    pending_fields: int
+    case_id: uuid.UUID | None
+
+
+class OverviewOut(ORM):
+    suppliers: int
+    products: int
+    imports: int
+    documents: int
+    cases: int
+    open_flags: int
+    flags_by_severity: dict[str, int]
+    fields_to_review: int
+    cases_todo: list[CaseTodoOut]
+    documents_todo: list[DocumentTodoOut]
+
+
+@router.get("/workspaces/{workspace_id}/overview", response_model=OverviewOut)
+def workspace_overview(workspace: WorkspaceDep, session: SessionDep):
+    """Counts for the workspace and one suggested next step per case."""
+    return OverviewOut.model_validate(overview.build_overview(session, workspace.id))

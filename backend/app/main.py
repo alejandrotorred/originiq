@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from app.api import auth, cases, catalog, demo, documents, health, narrative, report
+from app.api import auth, cases, catalog, demo, documents, health, narrative, overview, report
 from app.api.deps import require_sign_in
 from app.config import APP_DISPLAY_NAME, APP_VERSION, check_production_settings, get_settings
 from app.middleware import add_middleware, configure_logging, error_body
@@ -107,7 +107,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router, prefix=API_PREFIX)
     # Everything else needs a session token when an access code is configured.
     signed_in = [Depends(require_sign_in)]
-    for module in (catalog, documents, cases, narrative, report, demo):
+    for module in (catalog, documents, cases, narrative, report, demo, overview):
         app.include_router(module.router, prefix=API_PREFIX, dependencies=signed_in)
     return app
 

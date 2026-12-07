@@ -20,12 +20,6 @@ const en = {
   statusUnreachable: "Unreachable",
   statusNotConfigured: "Not configured",
   retry: "Check again",
-  stageNote:
-    "Stage 8: ready to deploy (sign-in, rate limits, logs, isolated PDF reading). Import spreadsheets, upload and review PDFs, group them in a case, let nine rules flag what looks wrong or missing, read a summary in which every sentence cites its evidence (AI optional, off by default), and export the case as a printable report.",
-  goToImport: "Import a spreadsheet →",
-  goToDocuments: "Upload and review documents →",
-  goToCases: "Open investigation cases →",
-  backHome: "← Home",
   languageLabel: "Language",
 
   // Import screen
@@ -358,6 +352,102 @@ const en = {
   resetConfirm: "Reset the demo workspace? All cases, documents, imports and decisions in it will be deleted and reloaded.",
   resetDone: (cases: number, documents: number, flags: number) =>
     `Done: ${cases} cases, ${documents} documents, ${flags} open flags after analysis.`,
+
+  // Navigation bar (every page)
+  navLabel: "Main menu",
+  navToday: "Today",
+  navCases: "Cases",
+  navDocuments: "Documents",
+  navImport: "Import data",
+  navGuide: "How it works",
+
+  // "Today" home screen
+  todayTitle: "Today",
+  todayIntro: "What needs your attention. Work from the top down: each case shows the one thing to do next.",
+  todayLoading: "Loading your work list…",
+  todayStatCases: "Cases needing work",
+  todayStatFlags: "Open flags",
+  todayStatFields: "Document fields to check",
+  todayStatMaster: "Suppliers / products on file",
+  todayWorkList: "Your work list",
+  todayWorkListEmpty: "No cases yet. Create one in Cases once your documents are uploaded.",
+  todayAllDone: "Nothing waiting. Every case is ready for its report.",
+  todayOpen: "Open",
+  todayFlagsShort: (n: number) => `${n} open flag${n === 1 ? "" : "s"}`,
+  todayDocsTitle: "Documents waiting for a check",
+  todayDocsEmpty: "All document fields have been checked.",
+  todayDocFields: (n: number) => `${n} field${n === 1 ? "" : "s"} to check`,
+  nextStepLabels: {
+    add_documents: "Add documents",
+    review_fields: "Check fields and name matches",
+    analyse: "Run the analysis",
+    review_flags: "Review the flags",
+    report: "Ready: export the report",
+  },
+  nextStepHints: {
+    add_documents: "Attach the supplier's PDFs to this case.",
+    review_fields: "Confirm or correct what was read from the PDFs, and which supplier or product they mean.",
+    analyse: "Click Analyse on the case: nine rules compare all sources.",
+    review_flags: "Accept, dismiss with a note, or ask the supplier for more information.",
+    report: "Read the summary and download the report for the audit file.",
+  },
+  todayFlowTitle: "How the work flows",
+  todayFlow: [
+    { href: "/imports", title: "1. Import data", body: "Supplier and product lists from your company system (Excel or CSV)." },
+    { href: "/documents", title: "2. Upload documents", body: "The supplier's PDFs: certificates, declarations, invoices, parts lists." },
+    { href: "/cases", title: "3. Investigate a case", body: "One supplier + one product. Analyse, then review each flag." },
+    { href: "/cases", title: "4. Export the report", body: "A printable record of evidence, flags and decisions." },
+  ],
+  todayGuideLink: "New here? Read how a normal day works →",
+  todaySystem: "System status and demo tools",
+
+  // "How it works" guide
+  guideTitle: "How it works",
+  guideIntro:
+    "A plain explanation of who uses OriginIQ, where the information comes from, and what a normal working day looks like.",
+  guideWhoTitle: "Who uses it",
+  guideWho:
+    "A trade-compliance or supply-chain analyst at a company that imports goods. Part of the job is to answer one question with proof: where is this product really made? The answer matters for customs duties, trade agreements, sanctions and audits. Today most analysts do this by hand, jumping between spreadsheets, emails and PDFs.",
+  guideSourcesTitle: "Where the information comes from",
+  guideSources: [
+    {
+      title: "Lists from the company system (Excel / CSV)",
+      body: "Suppliers and products live in the company's ERP (for example SAP, Oracle or Microsoft Dynamics). The analyst exports them as a spreadsheet and uploads it in Import data. OriginIQ checks every row and shows problems before saving. A direct link to the ERP is future work; today you upload the file.",
+    },
+    {
+      title: "Documents from suppliers (PDF)",
+      body: "Suppliers send certificates of origin, origin declarations, invoices and parts lists, usually by email or through a supplier portal. The analyst saves the PDF and uploads it in Documents. OriginIQ reads the text and picks out the important fields (country, supplier, part number, dates), each with the exact place on the page.",
+    },
+  ],
+  guideDayTitle: "A normal day, step by step",
+  guideDay: [
+    { title: "Open Today", body: "The home screen lists what is waiting: cases that need work, the most serious flags first, and documents with fields to check." },
+    { title: "New list from the ERP? Import it", body: "Upload the spreadsheet, check that each column is matched to the right field, look at the rows with errors, then save the valid rows." },
+    { title: "Supplier sent documents? Upload and check them", body: "Upload the PDF. For each field it found, click to see where it came from on the page, then confirm, correct or reject it. Nothing a person has not checked is treated as fact." },
+    { title: "Investigate the case", body: "A case is one supplier + one product. Attach its documents and click Analyse. Nine rules compare the ERP data with the documents and raise flags, for example: the certificate says Germany but the factory is in China, or the certificate has expired." },
+    { title: "Decide on each flag", body: "Open each flag to see its evidence. Accept it, dismiss it with a note, or mark that you need more information (then you write to the supplier). Every decision is saved with your name and time." },
+    { title: "Close the file", body: "Read the case summary (every sentence points to its evidence) and download the report. That report is what you keep for customs or an audit." },
+  ],
+  guideExampleTitle: "Example",
+  guideExample:
+    "A customs broker asks: \"Where is part PRD-2002 made?\" The ERP says Ireland. The supplier's declaration says Germany. The parts list shows the main component comes from China. Instead of building a spreadsheet by hand, the analyst opens the case, clicks Analyse, and sees three flags side by side with the exact lines of each document. They ask the supplier for a new declaration and record the decision.",
+  guideNotTitle: "What OriginIQ does not do",
+  guideNot: [
+    "It never decides the legal country of origin. Only a person can, after reviewing the evidence.",
+    "It does not classify goods (HS codes) or give legal advice.",
+    "It does not connect to the ERP or to email yet: you upload the files.",
+    "Scanned PDFs without text cannot be read yet (no OCR).",
+  ],
+  guideWordsTitle: "Words you will see",
+  guideWords: [
+    { term: "Case", meaning: "One investigation: one supplier and one product, with its documents." },
+    { term: "Master data", meaning: "The supplier and product lists from the company system." },
+    { term: "Flag", meaning: "Something a rule found that looks wrong or missing. It always shows its evidence." },
+    { term: "Evidence", meaning: "The exact source of a fact: a spreadsheet row, or a page and line of a PDF." },
+    { term: "Certificate of origin", meaning: "A document that states the country where goods were made." },
+    { term: "HS code", meaning: "The international customs code for a type of product." },
+  ],
+  guideStart: "Start with Today →",
 };
 
 export type Copy = typeof en;
@@ -379,12 +469,6 @@ const es: Copy = {
   statusUnreachable: "Sin conexión",
   statusNotConfigured: "Sin configurar",
   retry: "Comprobar de nuevo",
-  stageNote:
-    "Etapa 8: lista para publicar (acceso con código, límites de peticiones, registros, lectura aislada de PDF). Importa hojas de cálculo, sube y revisa PDF, agrúpalos en un caso, deja que nueve reglas marquen lo que parece incorrecto o falta, lee un resumen en el que cada frase cita su prueba (IA opcional, apagada por defecto) y exporta el caso como informe imprimible.",
-  goToImport: "Importar una hoja de cálculo →",
-  goToDocuments: "Subir y revisar documentos →",
-  goToCases: "Abrir casos de investigación →",
-  backHome: "← Inicio",
   languageLabel: "Idioma",
 
   // Import screen
@@ -722,6 +806,102 @@ const es: Copy = {
     "¿Restablecer el espacio de demo? Se borrarán y volverán a cargar todos sus casos, documentos, importaciones y decisiones.",
   resetDone: (cases: number, documents: number, flags: number) =>
     `Hecho: ${cases} casos, ${documents} documentos, ${flags} alertas abiertas tras el análisis.`,
+
+  // Navigation bar (every page)
+  navLabel: "Menú principal",
+  navToday: "Hoy",
+  navCases: "Casos",
+  navDocuments: "Documentos",
+  navImport: "Importar datos",
+  navGuide: "Cómo funciona",
+
+  // "Today" home screen
+  todayTitle: "Hoy",
+  todayIntro: "Lo que necesita tu atención. Trabaja de arriba abajo: cada caso muestra lo único que toca hacer ahora.",
+  todayLoading: "Cargando tu lista de trabajo…",
+  todayStatCases: "Casos con trabajo pendiente",
+  todayStatFlags: "Alertas abiertas",
+  todayStatFields: "Campos de documentos por revisar",
+  todayStatMaster: "Proveedores / productos registrados",
+  todayWorkList: "Tu lista de trabajo",
+  todayWorkListEmpty: "Aún no hay casos. Crea uno en Casos cuando hayas subido los documentos.",
+  todayAllDone: "Nada pendiente. Todos los casos están listos para su informe.",
+  todayOpen: "Abrir",
+  todayFlagsShort: (n: number) => `${n} alerta${n === 1 ? "" : "s"} abierta${n === 1 ? "" : "s"}`,
+  todayDocsTitle: "Documentos pendientes de revisar",
+  todayDocsEmpty: "Todos los campos de los documentos están revisados.",
+  todayDocFields: (n: number) => `${n} campo${n === 1 ? "" : "s"} por revisar`,
+  nextStepLabels: {
+    add_documents: "Añadir documentos",
+    review_fields: "Revisar campos y coincidencias de nombres",
+    analyse: "Ejecutar el análisis",
+    review_flags: "Revisar las alertas",
+    report: "Listo: exportar el informe",
+  },
+  nextStepHints: {
+    add_documents: "Adjunta a este caso los PDF del proveedor.",
+    review_fields: "Confirma o corrige lo leído en los PDF y a qué proveedor o producto se refieren.",
+    analyse: "Pulsa Analizar en el caso: nueve reglas comparan todas las fuentes.",
+    review_flags: "Acepta, descarta con una nota o pide más información al proveedor.",
+    report: "Lee el resumen y descarga el informe para el archivo de auditoría.",
+  },
+  todayFlowTitle: "Cómo fluye el trabajo",
+  todayFlow: [
+    { href: "/imports", title: "1. Importar datos", body: "Listas de proveedores y productos del sistema de la empresa (Excel o CSV)." },
+    { href: "/documents", title: "2. Subir documentos", body: "Los PDF del proveedor: certificados, declaraciones, facturas, listas de piezas." },
+    { href: "/cases", title: "3. Investigar un caso", body: "Un proveedor + un producto. Analiza y revisa cada alerta." },
+    { href: "/cases", title: "4. Exportar el informe", body: "Un registro imprimible de pruebas, alertas y decisiones." },
+  ],
+  todayGuideLink: "¿Eres nuevo? Lee cómo es un día normal →",
+  todaySystem: "Estado del sistema y herramientas de demo",
+
+  // "How it works" guide
+  guideTitle: "Cómo funciona",
+  guideIntro:
+    "Una explicación sencilla de quién usa OriginIQ, de dónde sale la información y cómo es un día normal de trabajo.",
+  guideWhoTitle: "Quién lo usa",
+  guideWho:
+    "Un analista de cumplimiento aduanero o de cadena de suministro en una empresa que importa mercancía. Parte de su trabajo es responder una pregunta con pruebas: ¿dónde se fabrica realmente este producto? La respuesta importa para aranceles, acuerdos comerciales, sanciones y auditorías. Hoy casi todos lo hacen a mano, saltando entre hojas de cálculo, correos y PDF.",
+  guideSourcesTitle: "De dónde sale la información",
+  guideSources: [
+    {
+      title: "Listas del sistema de la empresa (Excel / CSV)",
+      body: "Los proveedores y productos viven en el ERP de la empresa (por ejemplo SAP, Oracle o Microsoft Dynamics). El analista los exporta como hoja de cálculo y la sube en Importar datos. OriginIQ revisa cada fila y muestra los problemas antes de guardar. Una conexión directa con el ERP es trabajo futuro; hoy se sube el archivo.",
+    },
+    {
+      title: "Documentos de los proveedores (PDF)",
+      body: "Los proveedores envían certificados de origen, declaraciones de origen, facturas y listas de piezas, normalmente por correo o por un portal de proveedores. El analista guarda el PDF y lo sube en Documentos. OriginIQ lee el texto y extrae los campos importantes (país, proveedor, número de pieza, fechas), cada uno con su lugar exacto en la página.",
+    },
+  ],
+  guideDayTitle: "Un día normal, paso a paso",
+  guideDay: [
+    { title: "Abre Hoy", body: "La pantalla de inicio lista lo pendiente: casos con trabajo, primero las alertas más graves, y documentos con campos por revisar." },
+    { title: "¿Lista nueva del ERP? Impórtala", body: "Sube la hoja de cálculo, comprueba que cada columna va al campo correcto, mira las filas con errores y guarda las filas válidas." },
+    { title: "¿El proveedor mandó documentos? Súbelos y revísalos", body: "Sube el PDF. En cada campo encontrado, haz clic para ver de dónde salió en la página y confírmalo, corrígelo o recházalo. Nada que una persona no haya revisado se trata como un hecho." },
+    { title: "Investiga el caso", body: "Un caso es un proveedor + un producto. Adjunta sus documentos y pulsa Analizar. Nueve reglas comparan los datos del ERP con los documentos y levantan alertas, por ejemplo: el certificado dice Alemania pero la fábrica está en China, o el certificado ha caducado." },
+    { title: "Decide sobre cada alerta", body: "Abre cada alerta para ver sus pruebas. Acéptala, descártala con una nota o marca que necesitas más información (y entonces escribes al proveedor). Cada decisión se guarda con tu nombre y la hora." },
+    { title: "Cierra el expediente", body: "Lee el resumen del caso (cada frase señala su prueba) y descarga el informe. Ese informe es lo que guardas para aduanas o una auditoría." },
+  ],
+  guideExampleTitle: "Ejemplo",
+  guideExample:
+    "Un agente de aduanas pregunta: \"¿Dónde se fabrica la pieza PRD-2002?\" El ERP dice Irlanda. La declaración del proveedor dice Alemania. La lista de piezas muestra que el componente principal viene de China. En lugar de montar una hoja de cálculo a mano, el analista abre el caso, pulsa Analizar y ve tres alertas lado a lado con las líneas exactas de cada documento. Pide al proveedor una declaración nueva y registra la decisión.",
+  guideNotTitle: "Lo que OriginIQ no hace",
+  guideNot: [
+    "Nunca decide el país de origen legal. Solo una persona puede, tras revisar las pruebas.",
+    "No clasifica mercancías (códigos HS) ni da asesoría legal.",
+    "Aún no se conecta al ERP ni al correo: tú subes los archivos.",
+    "Los PDF escaneados sin texto aún no se pueden leer (sin OCR).",
+  ],
+  guideWordsTitle: "Palabras que verás",
+  guideWords: [
+    { term: "Caso", meaning: "Una investigación: un proveedor y un producto, con sus documentos." },
+    { term: "Datos maestros", meaning: "Las listas de proveedores y productos del sistema de la empresa." },
+    { term: "Alerta", meaning: "Algo que una regla encontró que parece incorrecto o falta. Siempre muestra sus pruebas." },
+    { term: "Prueba", meaning: "La fuente exacta de un dato: una fila de la hoja, o una página y línea de un PDF." },
+    { term: "Certificado de origen", meaning: "Un documento que indica el país donde se fabricó la mercancía." },
+    { term: "Código HS", meaning: "El código aduanero internacional para un tipo de producto." },
+  ],
+  guideStart: "Empieza por Hoy →",
 };
 
 export const copy = { en, es } satisfies Record<string, Copy>;
