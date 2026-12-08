@@ -36,8 +36,9 @@ from app.services.spreadsheet import CSV_SHEET_NAME, _check_zip_size, _read_csv
 # Rewriting loads the whole workbook (every sheet) into memory; above this many cells,
 # counted across all sheets before loading, we refuse.
 MAX_CELLS = 250_000
-# A cell in the sheet XML: <c ...>, <c>, <c/> (also with a namespace prefix, <x:c ...>).
-_CELL_TAG = re.compile(rb"<(?:[A-Za-z0-9_]+:)?c[\s>/]")
+# A cell in the sheet XML: <c ...>, <c>, <c/>, also with any namespace prefix (<x:c ...>).
+# Deliberately loose: counting too many only refuses earlier, never lets more through.
+_CELL_TAG = re.compile(rb"<(?:[^\s<>/:]+:)?c[\s>/]")
 _CHUNK = 1024 * 1024
 
 # Fields where OriginIQ writes its standard form back into the file, and why. Only real
@@ -181,13 +182,16 @@ def _open_copy(file_name: str, data: bytes, sheet_name: str | None) -> tuple[Wor
 
 
 def count_cells(data: bytes, limit: int = MAX_CELLS) -> int:
-    """Count cell tags in every worksheet by streaming the XML, without building
-    anything. Stops counting once past the limit."""
+    """Count cell tags by streaming every part of the archive, without building
+    anything. Stops counting once past the limit.
+
+    Every part counts, not only xl/worksheets/*.xml: a workbook's relationships can
+    put a sheet under any name, and openpyxl follows them. Counting extra parts can
+    only over-count, which is the safe direction. The upload's zip-bomb check
+    (50 MB unpacked) bounds how much is read."""
     total = 0
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         for name in archive.namelist():
-            if not (name.startswith("xl/worksheets/") and name.endswith(".xml")):
-                continue
             with archive.open(name) as stream:
                 tail = b""
                 while chunk := stream.read(_CHUNK):

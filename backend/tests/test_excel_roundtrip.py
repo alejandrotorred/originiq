@@ -1,6 +1,7 @@
 """Excel round trip (D-044): re-import with a change preview, and the corrected copy."""
 
 import io
+import zipfile
 from datetime import date
 
 import pytest
@@ -152,6 +153,19 @@ def test_cells_on_other_sheets_count_before_the_workbook_is_loaded(monkeypatch):
         )
     assert err.value.code == "too_big_to_correct"
     assert loaded == []  # refused before openpyxl built anything
+
+
+def test_cell_count_finds_sheets_under_any_name_and_any_prefix():
+    """A sheet moved out of xl/worksheets/, or cells written with an unusual namespace
+    prefix, still count."""
+    rows = "".join(f'<row r="{r}"><a.b-c:c r="A{r}"/><c r="B{r}"/></row>' for r in range(1, 51))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr(
+            "custom/data/part1.bin", f"<worksheet><sheetData>{rows}</sheetData></worksheet>"
+        )
+    assert count_cells(buf.getvalue()) == 100
 
 
 # ---------------------------------------------------------------- through the API
