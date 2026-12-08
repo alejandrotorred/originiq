@@ -133,7 +133,8 @@
 - [ ] Next part (needs owner OK): accept a change found in documents (for example the recorded origin vs the certificate) inside OriginIQ, so it also goes into the corrected file
 
 ## Next session (planned 2026-12-08 with the owner)
-- [ ] **Practice session: the owner plays the analyst.** Prepare a new realistic but fully fictional practice case (supplier + product spreadsheets with planted problems, 2–3 supplier PDFs), and a step-by-step guide in Spanish: what each file is, what to look at on each screen, what to decide. The owner does each step in the app; Claude checks the result in the database / screens, corrects, and explains why. Goal: the owner understands the whole flow (import → fix in Excel → re-import → documents → case → flags → report → checklist and chase list) and can defend it in an interview. Synthetic data only, labelled "Demo data".
+- [x] Practice case prepared (2026-12-08): `data/practice/` (2 spreadsheets, 3 PDFs), guide `docs/practice/guia-practica.md`, answer key `docs/practice/soluciones.md`, test `tests/test_practice_case.py`
+- [ ] **Practice session: the owner plays the analyst** following the guide; Claude checks each step in the database / screens, corrects and explains. Reset demo data afterwards.
 - [ ] Push the two security-fix commits (`4f2d919`, `a84ffd5`): waiting for the owner's OK
 - [ ] Decide large workbooks for the corrected copy (today: refused over 250,000 cells across all sheets; importing large files already works):
   - Option 1 (recommended, a few hours): a light copy with only the imported sheet, built from the rows already read, with the same colours, notes and "OriginIQ" sheet
