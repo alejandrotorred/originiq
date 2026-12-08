@@ -14,6 +14,7 @@ from app.services.excel_roundtrip import (
     Mark,
     build_corrected_copy,
     check_size,
+    count_cells,
     plan_marks,
 )
 from app.services.import_rules import validate_rows
@@ -120,6 +121,37 @@ def test_size_limit():
     check_size(1000, 200)
     with pytest.raises(CorrectionProblem):
         check_size(MAX_CELLS // 10 + 1, 10)
+
+
+def test_cells_on_other_sheets_count_before_the_workbook_is_loaded(monkeypatch):
+    """A small first sheet must not hide a huge second sheet (memory on a small host)."""
+    wb = Workbook()
+    wb.active.append(["Code", "Name"])
+    wb.active.append(["S-1", "Acme"])
+    hidden = wb.create_sheet("Big")
+    for r in range(1, 301):
+        hidden.append([f"v{r}-{c}" for c in range(10)])  # 3,000 cells
+    buf = io.BytesIO()
+    wb.save(buf)
+    data = buf.getvalue()
+    assert count_cells(data) == 4 + 3000
+
+    import app.services.excel_roundtrip as roundtrip
+
+    monkeypatch.setattr(roundtrip, "MAX_CELLS", 1000)
+    loaded = []
+    monkeypatch.setattr(roundtrip, "load_workbook", lambda *a, **k: loaded.append(1))
+    with pytest.raises(CorrectionProblem) as err:
+        build_corrected_copy(
+            file_name="mine.xlsx",
+            data=data,
+            sheet_name="Sheet",
+            columns=["Code", "Name"],
+            marks=[],
+            locale="en",
+        )
+    assert err.value.code == "too_big_to_correct"
+    assert loaded == []  # refused before openpyxl built anything
 
 
 # ---------------------------------------------------------------- through the API

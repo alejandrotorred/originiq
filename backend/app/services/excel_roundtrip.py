@@ -17,6 +17,7 @@ into a formula; a cell that already holds a formula is never overwritten.
 
 import io
 import re
+import zipfile
 from dataclasses import dataclass
 from datetime import date
 from pathlib import PurePath
@@ -32,8 +33,12 @@ from app.i18n import render, t
 from app.services.normalize import clean_text
 from app.services.spreadsheet import CSV_SHEET_NAME, _check_zip_size, _read_csv
 
-# Rewriting loads the whole workbook into memory; above this many cells we refuse.
+# Rewriting loads the whole workbook (every sheet) into memory; above this many cells,
+# counted across all sheets before loading, we refuse.
 MAX_CELLS = 250_000
+# A cell in the sheet XML: <c ...>, <c>, <c/> (also with a namespace prefix, <x:c ...>).
+_CELL_TAG = re.compile(rb"<(?:[A-Za-z0-9_]+:)?c[\s>/]")
+_CHUNK = 1024 * 1024
 
 # Fields where OriginIQ writes its standard form back into the file, and why. Only real
 # standards: ISO country codes, and codes in capitals (so "prd-1001" and "PRD-1001" are
@@ -159,6 +164,12 @@ def _open_copy(file_name: str, data: bytes, sheet_name: str | None) -> tuple[Wor
         return workbook, sheet
     try:
         _check_zip_size(data)  # same zip-bomb check as on upload
+    except Exception as exc:
+        raise CorrectionProblem(
+            "unreadable_copy", "The stored file could not be opened again."
+        ) from exc
+    _check_workbook_cells(data)  # every sheet counts, not only the imported one
+    try:
         workbook = load_workbook(io.BytesIO(data))  # full mode: keeps formulas and styles
     except Exception as exc:  # openpyxl raises many types for broken files
         raise CorrectionProblem(
@@ -167,6 +178,43 @@ def _open_copy(file_name: str, data: bytes, sheet_name: str | None) -> tuple[Wor
     if sheet_name and sheet_name in workbook.sheetnames:
         return workbook, workbook[sheet_name]
     return workbook, workbook.worksheets[0]
+
+
+def count_cells(data: bytes, limit: int = MAX_CELLS) -> int:
+    """Count cell tags in every worksheet by streaming the XML, without building
+    anything. Stops counting once past the limit."""
+    total = 0
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        for name in archive.namelist():
+            if not (name.startswith("xl/worksheets/") and name.endswith(".xml")):
+                continue
+            with archive.open(name) as stream:
+                tail = b""
+                while chunk := stream.read(_CHUNK):
+                    block = tail + chunk
+                    # Keep the last bytes for the next round, so a tag split between two
+                    # chunks is counted once (only tags that start before the cut count).
+                    cut = max(len(block) - 32, 0)
+                    total += sum(1 for m in _CELL_TAG.finditer(block) if m.start() < cut)
+                    tail = block[cut:]
+                    if total > limit:
+                        return total
+                total += len(_CELL_TAG.findall(tail))
+    return total
+
+
+def _check_workbook_cells(data: bytes) -> None:
+    try:
+        total = count_cells(data)
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise CorrectionProblem(
+            "unreadable_copy", "The stored file could not be opened again."
+        ) from exc
+    if total > MAX_CELLS:
+        raise CorrectionProblem(
+            "too_big_to_correct",
+            f"The file is too large for a corrected copy (over {MAX_CELLS} cells).",
+        )
 
 
 def _write_text(cell: Cell, text: str) -> None:
