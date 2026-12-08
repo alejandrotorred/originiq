@@ -56,7 +56,13 @@ def test_full_demo_import_reports_row_errors_and_keeps_provenance(
         ("csv", 14, "missing"),
         ("csv", 15, "invalid_country"),
     }
-    assert committed == {"import_id": validated["id"], "created": 10, "skipped": 3}
+    assert committed == {
+        "import_id": validated["id"],
+        "created": 10,
+        "updated": 0,
+        "unchanged": 0,
+        "skipped": 3,
+    }
 
     validated, committed = import_file(
         client, workspace, "products.xlsx", demo_files["products.xlsx"], "products"
@@ -92,14 +98,16 @@ def test_commit_twice_is_a_conflict(client, workspace, demo_files):
     assert res.json()["error"]["code"] == "already_committed"
 
 
-def test_reimporting_same_codes_marks_rows_as_already_existing(client, workspace, demo_files):
+def test_reimporting_the_same_file_changes_nothing(client, workspace, demo_files):
     import_file(client, workspace, "suppliers.csv", demo_files["suppliers.csv"], "suppliers")
     validated, committed = import_file(
         client, workspace, "suppliers.csv", demo_files["suppliers.csv"], "suppliers"
     )
-    codes = {i["code"] for i in validated["validation"]["issues"]}
-    assert "already_exists" in codes
-    assert committed["created"] == 0
+    v = validated["validation"]
+    assert "already_exists" not in {i["code"] for i in v["issues"]}
+    assert (v["new_rows"], v["updated_rows"], v["unchanged_rows"]) == (0, 0, 10)
+    assert v["changes"] == [] and v["not_in_file"] == []
+    assert (committed["created"], committed["updated"], committed["unchanged"]) == (0, 0, 10)
 
 
 def test_commit_before_mapping_and_bad_mapping_are_rejected(client, workspace, demo_files):

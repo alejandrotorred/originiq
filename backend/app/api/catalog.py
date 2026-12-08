@@ -4,13 +4,15 @@ Routes stay thin: check input, call a service, shape the response.
 Every path includes the workspace id, and every query filters by it.
 """
 
+import re
 import uuid
 from typing import Annotated, Literal
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from app.api.deps import ActorDep, SessionDep, WorkspaceDep
+from app.api.deps import ActorDep, LocaleDep, SessionDep, WorkspaceDep
 from app.db.models import ImportBatch
 from app.schemas.catalog import (
     CommitOut,
@@ -46,7 +48,7 @@ def list_workspaces(session: SessionDep):
 # ---------------------------------------------------------------- imports
 
 
-def import_out(batch: ImportBatch) -> ImportOut:
+def import_out(batch: ImportBatch, locale: str = "en") -> ImportOut:
     report = batch.validation_report
     return ImportOut(
         id=batch.id,
@@ -62,7 +64,12 @@ def import_out(batch: ImportBatch) -> ImportOut:
         mapping=batch.mapping or {},
         row_count=len(batch.raw_rows),
         preview=imports.preview_rows(batch),
-        validation=ValidationSummary.model_validate(report) if report else None,
+        validation=(
+            ValidationSummary.model_validate(imports.report_for_screen(report, batch.kind, locale))
+            if report
+            else None
+        ),
+        can_download_corrected=bool(report) and batch.status in ("validated", "committed"),
         created_at=batch.created_at,
         committed_at=batch.committed_at,
     )
@@ -87,6 +94,7 @@ BatchDep = Annotated[ImportBatch, Depends(get_batch)]
 async def upload_import(
     workspace: WorkspaceDep,
     session: SessionDep,
+    locale: LocaleDep,
     file: Annotated[UploadFile, File()],
     kind: Annotated[Literal["suppliers", "products"], Form()],
     sheet: Annotated[str | None, Form(max_length=100)] = None,
@@ -104,14 +112,14 @@ async def upload_import(
         )
     except SpreadsheetError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return import_out(batch)
+    return import_out(batch, locale)
 
 
 @router.get(
     "/workspaces/{workspace_id}/imports/{import_id}", response_model=ImportOut, tags=["imports"]
 )
-def get_import(batch: BatchDep):
-    return import_out(batch)
+def get_import(batch: BatchDep, locale: LocaleDep):
+    return import_out(batch, locale)
 
 
 @router.post(
@@ -119,8 +127,8 @@ def get_import(batch: BatchDep):
     response_model=ImportOut,
     tags=["imports"],
 )
-def submit_mapping(batch: BatchDep, body: MappingIn, session: SessionDep):
-    return import_out(imports.apply_mapping(session, batch, body.mapping))
+def submit_mapping(batch: BatchDep, body: MappingIn, session: SessionDep, locale: LocaleDep):
+    return import_out(imports.apply_mapping(session, batch, body.mapping), locale)
 
 
 @router.post(
@@ -131,6 +139,32 @@ def submit_mapping(batch: BatchDep, body: MappingIn, session: SessionDep):
 def commit(batch: BatchDep, session: SessionDep, actor: ActorDep):
     summary = imports.commit_import(session, batch, actor)
     return CommitOut(import_id=batch.id, **summary)
+
+
+XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@router.get(
+    "/workspaces/{workspace_id}/imports/{import_id}/corrected",
+    response_class=Response,
+    responses={200: {"content": {XLSX_TYPE: {}}}},
+    tags=["imports"],
+)
+async def corrected_file(batch: BatchDep, locale: LocaleDep):
+    """The person's own file, corrected and annotated by OriginIQ (D-044). Always a new
+    file; the stored upload is not changed."""
+    data, name = await run_in_threadpool(imports.corrected_copy, batch, locale)
+    return Response(
+        content=data,
+        media_type=XLSX_TYPE,
+        headers={"Content-Disposition": content_disposition(name)},
+    )
+
+
+def content_disposition(name: str) -> str:
+    """attachment; with a plain ASCII name and the full name in RFC 5987 form."""
+    ascii_name = re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("._") or "import.xlsx"
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}"
 
 
 # ---------------------------------------------------------------- suppliers

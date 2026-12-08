@@ -123,13 +123,22 @@
 - [x] Tests: 12 new (states and edges, best document, drafts in EN and ES, demo statuses, day changes, correction and rejection, add/remove with audit, duplicate refused in ES, database duplicate guard, chase grouping, mark as asked); 404 backend tests pass; lint, types, build; browser check desktop + phone, EN + ES
 - [x] Fixed: on phones, pages with a wide table were wider than the screen (`.stack` column now never grows past the screen)
 
+## Done — Stage 9.4: Excel round trip (2026-12-08, owner approved D-044)
+- [x] Re-import the same file: each row new / changed (field by field, before → after) / unchanged; codes missing from the file are listed, never deleted; an empty cell never erases
+- [x] Commit updates only the changed fields, moves provenance to the newest row, one audit entry per changed record (before / after)
+- [x] Uploaded file stored on the import (migration a7d3e5f20b18); "Download corrected file": country codes and codes in capitals written back (yellow), errors red, warnings orange, a note on each cell, an "OriginIQ" sheet; formulas never overwritten; values written as text; CSV comes back as .xlsx
+- [x] Import issues as messages, so the screen and the file notes follow EN | ES (clears the backlog item)
+- [x] Screen: new / changed / unchanged counts, "What changes" table, "not in this file" note, download card; field labels in Spanish
+- [x] Tests: 11 new; 415 backend tests pass; lint, types, build; browser check (ES, desktop + phone) with validation and download only, so the shared demo data was not changed
+- [ ] Next part (needs owner OK): accept a change found in documents (for example the recorded origin vs the certificate) inside OriginIQ, so it also goes into the corrected file
+
 ## Proposed — Stage 9 (rest, waiting for owner approval to continue)
 Plan and reasons: `docs/07-daily-use-and-small-teams.md` (D-042)
 - [ ] 9.3 Batch check: many PDFs at once, suggested supplier/part, grouped into cases after the person confirms
-- [ ] 9.4 Excel export of flags, checklist and chase list
 - [ ] 9.5 Easy start: empty workspace, template spreadsheet, plain-word help
 - [ ] Try it with 2–3 people in purchasing or inventory jobs (synthetic data only)
 
 ## Backlog
-- [ ] Spanish for spreadsheet import issues (validation report) and spreadsheet parse errors (same message approach as D-041)
+- [ ] Ideas for small teams, not approved yet (calendar reminders, "answer the customer" pack, product view, supplier upload link, live Excel connection): `docs/07-daily-use-and-small-teams.md` → "Ideas for later"
+- [ ] Spanish for spreadsheet parse errors ("The file is empty." etc.; import issues are done, D-044)
 See ROADMAP stages 3–9.

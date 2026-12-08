@@ -50,16 +50,60 @@ const en = {
   importInvalid: "Rows with errors (will be skipped)",
   importWarnings: "Warnings",
   importNoIssues: "No problems found.",
+  importIssuesTitle: "Problems and warnings",
   importSeverity: "Type",
   importSeverityLabels: { error: "Error", warning: "Warning" },
   importMessage: "Problem",
   importValue: "Value",
-  importCommit: (n: number) => `Save ${n} valid row${n === 1 ? "" : "s"}`,
+  importCommit: (added: number, changed: number) =>
+    changed === 0
+      ? `Save ${added} new row${added === 1 ? "" : "s"}`
+      : `Save ${added} new and ${changed} changed row${changed === 1 ? "" : "s"}`,
   importCommitting: "Saving…",
-  importDone: (created: number, skipped: number) =>
-    `Saved ${created} row${created === 1 ? "" : "s"}. Skipped ${skipped} row${skipped === 1 ? "" : "s"} with errors.`,
+  importDone: (created: number, updated: number, unchanged: number, skipped: number) =>
+    `Saved ${created} new row${created === 1 ? "" : "s"} and updated ${updated}. ${unchanged} unchanged, ${skipped} skipped with errors.`,
   importAnother: "Import another file",
   importErrorPrefix: "Could not complete this step:",
+  // Excel round trip (D-044)
+  importRoundTripHint:
+    "Fixed something in your Excel? Upload the same file again: OriginIQ shows what changes before saving, and an empty cell never erases saved data.",
+  importNew: "New rows",
+  importUpdated: "Rows that change saved data",
+  importUnchanged: "Unchanged rows",
+  importChangesTitle: "What changes in your saved data",
+  importChangesIntro: "These codes are already saved. Only the values below change.",
+  importCode: "Code",
+  importBefore: "Saved now",
+  importAfter: "In this file",
+  importEmpty: "(empty)",
+  importNotInFile: (codes: string[]) =>
+    `${codes.length} saved code${codes.length === 1 ? " is" : "s are"} not in this file: ${codes.join(", ")}. Nothing is deleted.`,
+  importCorrectedTitle: "Your file, corrected",
+  importCorrectedText:
+    "Download a copy of your own file. Country names are written as country codes and codes in capitals (yellow), errors are marked red and things to check orange, each with a note, and a sheet called \"OriginIQ\" lists everything. Your original file is not changed. Charts and images may not be kept in the copy.",
+  importCorrectedButton: "Download corrected file",
+  importCorrectedBusy: "Preparing file…",
+  importCorrectedSuffix: "corrected",
+  importFieldLabels: {
+    supplier_code: "Supplier code",
+    legal_name: "Legal name",
+    hq_country: "HQ country",
+    role: "Role",
+    vat_number: "VAT number",
+    duns: "DUNS",
+    aliases: "Other names (; separated)",
+    address_line: "Registered address",
+    city: "City",
+    ship_from_country: "Ships from (country)",
+    sku: "SKU",
+    name: "Product name",
+    description: "Description",
+    mpn: "Manufacturer part number",
+    gtin: "GTIN / EAN",
+    hs_code_declared: "HS code (declared)",
+    origin_country_recorded: "Country of origin (as recorded)",
+    relation: "Supplier relation",
+  } as Record<string, string>,
 
   // Documents screen
   documentsTitle: "Documents",
@@ -555,16 +599,60 @@ const es: Copy = {
   importInvalid: "Filas con errores (se omitirán)",
   importWarnings: "Avisos",
   importNoIssues: "No se encontraron problemas.",
+  importIssuesTitle: "Problemas y avisos",
   importSeverity: "Tipo",
   importSeverityLabels: { error: "Error", warning: "Aviso" },
   importMessage: "Problema",
   importValue: "Valor",
-  importCommit: (n: number) => `Guardar ${n} fila${n === 1 ? "" : "s"} válida${n === 1 ? "" : "s"}`,
+  importCommit: (added: number, changed: number) =>
+    changed === 0
+      ? `Guardar ${added} fila${added === 1 ? "" : "s"} nueva${added === 1 ? "" : "s"}`
+      : `Guardar ${added} nueva${added === 1 ? "" : "s"} y ${changed} con cambios`,
   importCommitting: "Guardando…",
-  importDone: (created: number, skipped: number) =>
-    `Guardada${created === 1 ? "" : "s"} ${created} fila${created === 1 ? "" : "s"}. Omitida${skipped === 1 ? "" : "s"} ${skipped} fila${skipped === 1 ? "" : "s"} con errores.`,
+  importDone: (created: number, updated: number, unchanged: number, skipped: number) =>
+    `Filas nuevas guardadas: ${created}. Actualizadas: ${updated}. Sin cambios: ${unchanged}. Omitidas por errores: ${skipped}.`,
   importAnother: "Importar otro archivo",
   importErrorPrefix: "No se pudo completar este paso:",
+  // Excel round trip (D-044)
+  importRoundTripHint:
+    "¿Corregiste algo en tu Excel? Vuelve a subir el mismo archivo: OriginIQ te enseña qué cambia antes de guardar, y una celda vacía nunca borra lo guardado.",
+  importNew: "Filas nuevas",
+  importUpdated: "Filas que cambian datos guardados",
+  importUnchanged: "Filas sin cambios",
+  importChangesTitle: "Qué cambia en tus datos guardados",
+  importChangesIntro: "Estos códigos ya estaban guardados. Solo cambian los valores de abajo.",
+  importCode: "Código",
+  importBefore: "Guardado ahora",
+  importAfter: "En este archivo",
+  importEmpty: "(vacío)",
+  importNotInFile: (codes: string[]) =>
+    `${codes.length} código${codes.length === 1 ? "" : "s"} guardado${codes.length === 1 ? " no está" : "s no están"} en este archivo: ${codes.join(", ")}. No se borra nada.`,
+  importCorrectedTitle: "Tu archivo, corregido",
+  importCorrectedText:
+    "Descarga una copia de tu propio archivo. Los nombres de país se escriben como código de país y los códigos en mayúsculas (amarillo), los errores se marcan en rojo y lo que hay que revisar en naranja, cada uno con una nota, y una hoja llamada \"OriginIQ\" lo resume todo. Tu archivo original no cambia. Es posible que la copia no conserve gráficos ni imágenes.",
+  importCorrectedButton: "Descargar archivo corregido",
+  importCorrectedBusy: "Preparando archivo…",
+  importCorrectedSuffix: "corregido",
+  importFieldLabels: {
+    supplier_code: "Código de proveedor",
+    legal_name: "Razón social",
+    hq_country: "País de la sede",
+    role: "Tipo",
+    vat_number: "Número de IVA",
+    duns: "DUNS",
+    aliases: "Otros nombres (separados por ;)",
+    address_line: "Dirección registrada",
+    city: "Ciudad",
+    ship_from_country: "Envía desde (país)",
+    sku: "SKU",
+    name: "Nombre del producto",
+    description: "Descripción",
+    mpn: "Número de pieza del fabricante",
+    gtin: "GTIN / EAN",
+    hs_code_declared: "Código HS (declarado)",
+    origin_country_recorded: "País de origen (según tus registros)",
+    relation: "Relación con el proveedor",
+  } as Record<string, string>,
 
   // Documents screen
   documentsTitle: "Documentos",

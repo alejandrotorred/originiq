@@ -164,10 +164,26 @@ export type ImportIssue = {
   value: unknown;
 };
 
+/** One field a re-imported row changes on a saved record (D-044). */
+export type RowChange = {
+  row: number;
+  code: string;
+  field: string;
+  column: string;
+  before: string | null;
+  after: string | null;
+};
+
 export type ValidationSummary = {
   total_rows: number;
   valid_rows: number;
   invalid_rows: number;
+  /** null on imports checked before re-import existed: then every valid row was new. */
+  new_rows: number | null;
+  updated_rows: number;
+  unchanged_rows: number;
+  not_in_file: string[];
+  changes: RowChange[];
   error_count: number;
   warning_count: number;
   issues: ImportIssue[];
@@ -185,11 +201,18 @@ export type ImportBatch = {
   row_count: number;
   preview: { row: number; values: Record<string, string | null> }[];
   validation: ValidationSummary | null;
+  can_download_corrected: boolean;
   created_at: string;
   committed_at: string | null;
 };
 
-export type CommitResult = { import_id: string; created: number; skipped: number };
+export type CommitResult = {
+  import_id: string;
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+};
 
 export function listWorkspaces(): Promise<Workspace[]> {
   return request("/workspaces");
@@ -216,6 +239,19 @@ export function submitMapping(
 
 export function commitImport(workspaceId: string, importId: string): Promise<CommitResult> {
   return request(`/workspaces/${workspaceId}/imports/${importId}/commit`, { method: "POST" });
+}
+
+/** Save the person's own file, corrected and annotated by OriginIQ (D-044). The name is
+ * built here because a cross-origin page cannot read the Content-Disposition header. */
+export async function downloadCorrectedFile(
+  workspaceId: string,
+  importId: string,
+  fileName: string,
+  suffix: string,
+): Promise<void> {
+  const blob = await fetchBlob(`/workspaces/${workspaceId}/imports/${importId}/corrected`);
+  const stem = fileName.replace(/\.[^.]+$/, "") || "import";
+  saveBlob(blob, `${stem}_${suffix}.xlsx`);
 }
 
 // ---------------------------------------------------------------- documents

@@ -37,10 +37,27 @@ class ImportIssue(BaseModel):
     value: Any = None
 
 
+class RowChange(BaseModel):
+    """One field a re-imported row changes on a saved record (D-044)."""
+
+    row: int
+    code: str
+    field: str
+    column: str
+    before: Any = None
+    after: Any = None
+
+
 class ValidationSummary(BaseModel):
     total_rows: int
     valid_rows: int
     invalid_rows: int
+    # Reports saved before D-044 lack these: every valid row was new then.
+    new_rows: int | None = None
+    updated_rows: int = 0
+    unchanged_rows: int = 0
+    not_in_file: list[str] = []
+    changes: list[RowChange] = []
     error_count: int
     warning_count: int
     issues: list[ImportIssue]
@@ -58,6 +75,7 @@ class ImportOut(BaseModel):
     row_count: int
     preview: list[dict[str, Any]]
     validation: ValidationSummary | None = None
+    can_download_corrected: bool = False
     created_at: datetime
     committed_at: datetime | None
 
@@ -70,6 +88,8 @@ class MappingIn(BaseModel):
 class CommitOut(BaseModel):
     import_id: uuid.UUID
     created: int
+    updated: int = 0
+    unchanged: int = 0
     skipped: int
 
 

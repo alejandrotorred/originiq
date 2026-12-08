@@ -160,3 +160,13 @@
 - Frontend: `/checklist` page, menu link, Today card, guide step; all text in EN and ES.
 - Demo: 7 checklist items. Fix: wide tables no longer make pages wider than a phone screen.
 - Tests: 12 new; 404 backend tests pass.
+
+## 2026-12-08 — Stage 9.4: Excel round trip
+- The person's Excel stays the master copy (D-044). Importing the same file again is no longer refused: each row is new, changed (field by field) or unchanged; saved codes missing from the file are listed and never deleted; an empty cell never erases a saved value.
+- Saving updates only the changed fields, points the record at its newest spreadsheet row and writes an audit entry per record (`supplier.update_from_import` / `product.update_from_import`) with before and after.
+- `GET /imports/{id}/corrected`: a copy of the uploaded file with country codes and codes in capitals written back (yellow), errors (red) and warnings (orange) marked, a note on each cell and an "OriginIQ" sheet listing everything. Formulas are never overwritten; values are written as text. CSV files come back as .xlsx. Limit: 250,000 cells.
+- Migration `a7d3e5f20b18`: `import_batch.original_file` (the upload, loaded only when needed).
+- Import issues are stored as messages, so they show in English or Spanish.
+- Frontend: change preview, counts, "not in this file" note, "Download corrected file" card, field labels in Spanish.
+- Small-team ideas saved for later in `docs/07-daily-use-and-small-teams.md`.
+- Tests: 11 new; 415 backend tests pass.

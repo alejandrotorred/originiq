@@ -45,8 +45,9 @@ def test_supplier_rows_errors_warnings_and_clean_values():
         row(4, **{"Vendor ID": "S-2", "Company": None, "Country": "XX", "Type": "Alien"}),
         row(5, **{"Vendor ID": "S-3", "Company": "Old Co", "Country": "de", "Type": None}),
     ]
-    report = validate_rows("suppliers", "csv", rows, SUPPLIER_MAPPING, existing_keys={"S-3"})
-    assert (report["valid_rows"], report["invalid_rows"]) == (1, 3)
+    saved = {"S-3": {"legal_name": "Older Co", "hq_country": "DE", "role": "trader"}}
+    report = validate_rows("suppliers", "csv", rows, SUPPLIER_MAPPING, existing=saved)
+    assert (report["valid_rows"], report["invalid_rows"]) == (2, 2)
 
     first = report["rows"][0]
     assert first["valid"]
@@ -59,7 +60,14 @@ def test_supplier_rows_errors_warnings_and_clean_values():
     assert (2, "country_converted") in codes
     assert (3, "duplicate") in codes  # same code, different case
     assert {(4, "missing"), (4, "invalid_country"), (4, "unknown_role")} <= codes
-    assert (5, "already_exists") in codes
+    # Re-import (D-044): a saved code is an update, never an error. The empty "Type"
+    # cell does not erase the saved role.
+    fifth = report["rows"][3]
+    assert fifth["action"] == "update"
+    assert fifth["changes"] == [
+        {"field": "legal_name", "column": "Company", "before": "Older Co", "after": "Old Co"}
+    ]
+    assert first["action"] == "new"
     assert (5, "country_converted") not in codes  # "de" -> "DE" is just upper-casing
 
     issue = next(i for i in report["issues"] if i["code"] == "invalid_country")

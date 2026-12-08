@@ -18,6 +18,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -111,6 +112,9 @@ class ImportBatch(IdMixin, Base):
     # Parsed rows: [{"row": 2, "values": {"Legal name": "..."}}]. Kept so mapping
     # and commit can run later without storing the original file on disk.
     raw_rows: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # The uploaded file itself (max 5 MB), so a corrected copy can be built (D-044).
+    # Deferred: list and detail queries never load it.
+    original_file: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
     mapping: Mapped[dict[str, str] | None] = mapped_column(JSONB)
     validation_report: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     committed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -1,6 +1,6 @@
 # 07 — Daily use and small teams (Stage 9 proposal)
 
-**Status:** approved 2026-12-07 · 9.1 and 9.2 built (D-043) · 9.3–9.5 not started
+**Status:** approved 2026-12-07 · 9.1 and 9.2 built (D-043) · Excel round trip replaces 9.4 (owner, 2026-12-07) · 9.3 and 9.5 not started
 
 ## Why this stage
 
@@ -38,7 +38,7 @@ Most sources are software vendors, so their claims lean towards "buy software". 
 | 9.1 | **Document checklist per supplier and part**, with expiry dates read from the PDF; "Due soon / Expired / Missing" on the Today page | "Which certificates expire this month? Who hasn't sent theirs?" | Which documents are required |
 | 9.2 | **Chase list + email drafts** (EN and ES) for missing or expiring documents: the tool writes the text, the person copies it into their own email | Writing the same request again and again | Whether and when to send. **The app never sends email.** |
 | 9.3 | **Batch check**: upload many PDFs at once; the app suggests which supplier and part each one belongs to and groups them into cases | 40 PDFs in an inbox, checked one by one | Confirms every grouping (same rule as name matches today) |
-| 9.4 | **Excel export** of flags, the checklist and the chase list | The boss and the auditor want a spreadsheet | — |
+| 9.4 | ~~Excel export~~ → **Excel round trip** (see the change below): re-import with a change preview, and download the person's own file corrected | Fixing the same thing twice: in OriginIQ and again in their Excel | Confirms every change before it is saved |
 | 9.5 | **Easy start for a small team**: an empty workspace, a template spreadsheet to fill in, plain-word labels and short help on each screen | No ERP, no consultant, no training | — |
 
 Every feature: tests, EN + ES text in `frontend/lib/copy.ts` and the backend messages (D-039, D-041), audit log entries, "Demo data" label kept.
@@ -61,6 +61,27 @@ Every feature: tests, EN + ES text in `frontend/lib/copy.ts` and the backend mes
 | **Total** | **7–11** |
 
 Stage 8 part 2 (deploy) waits only on the owner creating the free accounts, so the two can run in parallel. Recommended: build 9.1 and 9.2 first; they are the smallest and give the clearest "this saves me time" moment in a demo.
+
+## Change 2026-12-07: Excel round trip instead of a plain export (owner request)
+
+The owner pointed out double work: the person imports their Excel, OriginIQ finds problems, and then they must fix the same things again by hand in their own file. Re-importing the fixed file was also refused ("already imported"). So 9.4 becomes an **Excel round trip**: the person's Excel stays the master copy, OriginIQ is the reviewer.
+
+1. Import the same file again: OriginIQ shows what is new, what changed and what is no longer in the file; the person confirms; nothing is deleted.
+2. Download the file back, corrected: same sheets and columns, changed cells coloured with a note ("before / why"), plus a "Changes" sheet. Always a new file; the original is never overwritten.
+
+Decision and limits: D-044.
+
+## Ideas for later (small teams), saved 2026-12-07
+
+Not approved yet; listed so they are not lost. Each needs an owner OK before building.
+
+| Idea | The daily problem | Notes |
+|---|---|---|
+| **Calendar reminders**: a calendar file (`.ics`) with every "valid until" date and a reminder before it | People forget expiry dates until a customer or auditor asks | Imports into Outlook or Google Calendar; no account, nothing sent. Could go with 9.5 |
+| **"Answer the customer" pack**: one page per product with the origin evidence and open questions, ready to send | Small exporters are asked "where is this made?" every year | Must keep the caveat: the system does not decide legal origin |
+| **Product view**: everything known about one part across cases, documents and the checklist, and what is missing | Today the view is per case, but people think per part | Reuses claims, flags and checklist data |
+| **Supplier upload link**: the supplier uploads their own documents through a private link | Chasing by email and saving attachments by hand | Needs the hosted app, link expiry, file checks and abuse limits. After deploy |
+| **Live Excel connection** (OneDrive / Google Sheets) | Downloading and replacing the file by hand | Needs accounts, permissions and care (a bug would write to the real file). Only if testers ask |
 
 ## How we will know it helps
 

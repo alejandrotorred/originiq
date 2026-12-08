@@ -2,11 +2,14 @@
 
 // Three-step import: upload -> check mapping + validate -> save valid rows.
 // All checks happen in the backend; this screen only shows what the API returns.
+// Excel round trip (D-044): uploading the same file again shows what changes before
+// saving, and "Download corrected file" gives the person's own file back, marked up.
 
 import { useEffect, useState } from "react";
 import {
   ApiError,
   commitImport,
+  downloadCorrectedFile,
   listWorkspaces,
   submitMapping,
   uploadImport,
@@ -17,12 +20,25 @@ import {
 } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
+/** Rows the save button would write: new ones plus changed ones. */
+function toSave(batch: ImportBatch): number {
+  const v = batch.validation;
+  if (!v) return 0;
+  return (v.new_rows ?? v.valid_rows) + v.updated_rows;
+}
+
 function errorText(err: unknown): string {
   if (err instanceof ApiError) {
     const problems = err.details?.problems;
     return Array.isArray(problems) ? `${err.message} ${problems.join(" ")}` : err.message;
   }
   return err instanceof Error ? err.message : String(err);
+}
+
+type Step = "upload" | "validate" | "commit" | "download";
+
+function shown(value: string | null, empty: string): string {
+  return value == null || value === "" ? empty : value;
 }
 
 export default function ImportWizard() {
@@ -33,7 +49,7 @@ export default function ImportWizard() {
   const [batch, setBatch] = useState<ImportBatch | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [result, setResult] = useState<CommitResult | null>(null);
-  const [busy, setBusy] = useState<"upload" | "validate" | "commit" | null>(null);
+  const [busy, setBusy] = useState<Step | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,7 +61,7 @@ export default function ImportWizard() {
       });
   }, []);
 
-  async function run<T>(step: "upload" | "validate" | "commit", action: () => Promise<T>) {
+  async function run<T>(step: Step, action: () => Promise<T>) {
     setBusy(step);
     setError(null);
     try {
@@ -79,6 +95,13 @@ export default function ImportWizard() {
     if (!workspace || !batch) return;
     const committed = await run("commit", () => commitImport(workspace.id, batch.id));
     if (committed) setResult(committed);
+  }
+
+  async function onDownload() {
+    if (!workspace || !batch) return;
+    await run("download", () =>
+      downloadCorrectedFile(workspace.id, batch.id, batch.file_name, t.importCorrectedSuffix),
+    );
   }
 
   function reset() {
@@ -140,6 +163,7 @@ export default function ImportWizard() {
           <button type="submit" disabled={!file || busy !== null}>
             {busy === "upload" ? t.importUploading : t.importUpload}
           </button>
+          <p className="note">{t.importRoundTripHint}</p>
           <p className="note">{t.importDemoHint}</p>
         </form>
       )}
@@ -159,12 +183,12 @@ export default function ImportWizard() {
               {batch.fields.map((f) => (
                 <tr key={f.name}>
                   <td>
-                    {f.label}
+                    {t.importFieldLabels[f.name] ?? f.label}
                     {f.required && <span className="required"> ({t.importRequired})</span>}
                   </td>
                   <td>
                     <select
-                      aria-label={f.label}
+                      aria-label={t.importFieldLabels[f.name] ?? f.label}
                       value={mapping[f.name] ?? ""}
                       onChange={(e) => changeMapping(f.name, e.target.value)}
                     >
@@ -226,7 +250,53 @@ export default function ImportWizard() {
             <dd data-testid="invalid-rows">{batch.validation.invalid_rows}</dd>
             <dt>{t.importWarnings}</dt>
             <dd>{batch.validation.warning_count}</dd>
+            {batch.validation.new_rows !== null && (
+              <>
+                <dt>{t.importNew}</dt>
+                <dd data-testid="new-rows">{batch.validation.new_rows}</dd>
+                <dt>{t.importUpdated}</dt>
+                <dd data-testid="updated-rows">{batch.validation.updated_rows}</dd>
+                <dt>{t.importUnchanged}</dt>
+                <dd>{batch.validation.unchanged_rows}</dd>
+              </>
+            )}
           </dl>
+          {batch.validation.not_in_file.length > 0 && (
+            <p className="note">{t.importNotInFile(batch.validation.not_in_file)}</p>
+          )}
+          {batch.validation.changes.length > 0 && (
+            <>
+              <h3>{t.importChangesTitle}</h3>
+              <p className="note">{t.importChangesIntro}</p>
+              <div className="scroll">
+                <table className="grid small" data-testid="changes">
+                  <thead>
+                    <tr>
+                      <th>{t.importRow}</th>
+                      <th>{t.importCode}</th>
+                      <th>{t.importColumn}</th>
+                      <th>{t.importBefore}</th>
+                      <th>{t.importAfter}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {batch.validation.changes.map((c) => (
+                      <tr key={`${c.row}-${c.field}`}>
+                        <td>{c.row}</td>
+                        <td>{c.code}</td>
+                        <td>{c.column}</td>
+                        <td>{shown(c.before, t.importEmpty)}</td>
+                        <td>
+                          <strong>{shown(c.after, t.importEmpty)}</strong>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+          <h3>{t.importIssuesTitle}</h3>
           {batch.validation.issues.length === 0 ? (
             <p>{t.importNoIssues}</p>
           ) : (
@@ -265,9 +335,14 @@ export default function ImportWizard() {
             <button
               type="button"
               onClick={onCommit}
-              disabled={busy !== null || batch.validation.valid_rows === 0}
+              disabled={busy !== null || toSave(batch) === 0}
             >
-              {busy === "commit" ? t.importCommitting : t.importCommit(batch.validation.valid_rows)}
+              {busy === "commit"
+                ? t.importCommitting
+                : t.importCommit(
+                    batch.validation.new_rows ?? batch.validation.valid_rows,
+                    batch.validation.updated_rows,
+                  )}
             </button>
           </div>
         </section>
@@ -275,10 +350,24 @@ export default function ImportWizard() {
 
       {result && (
         <section className="card" role="status">
-          <p data-testid="import-done">{t.importDone(result.created, result.skipped)}</p>
+          <p data-testid="import-done">
+            {t.importDone(result.created, result.updated, result.unchanged, result.skipped)}
+          </p>
           <button type="button" onClick={reset}>
             {t.importAnother}
           </button>
+        </section>
+      )}
+
+      {batch?.can_download_corrected && batch.validation && (
+        <section className="card" aria-labelledby="corrected-heading">
+          <h2 id="corrected-heading">{t.importCorrectedTitle}</h2>
+          <p className="note">{t.importCorrectedText}</p>
+          <div className="actions">
+            <button type="button" className="secondary" onClick={onDownload} disabled={busy !== null}>
+              {busy === "download" ? t.importCorrectedBusy : t.importCorrectedButton}
+            </button>
+          </div>
         </section>
       )}
     </div>

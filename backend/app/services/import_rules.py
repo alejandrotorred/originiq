@@ -2,13 +2,21 @@
 
 Each row ends up either valid (with clean values) or invalid (with errors).
 Warnings never block a row; they tell the analyst something was changed or looks odd.
-Every issue carries the sheet and row number, so the analyst can find it in the file.
+Every issue carries the sheet and row number, so the analyst can find it in the file,
+and a message (key + values, D-041) so the screen and the corrected file can show it in
+English or Spanish.
+
+Re-importing (D-044): a code / SKU that is already saved is not an error. The row is
+"new", "update" (with each changed field, before -> after) or "same". Only mapped,
+non-empty cells count: an empty cell never erases a saved value.
 """
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from app.i18n import Msg
 from app.services.normalize import (
     clean_text,
     gtin_check_digit_ok,
@@ -131,7 +139,7 @@ class RowChecker:
         self.sheet, self.row, self.mapping = sheet, row, mapping
         self.issues: list[dict[str, Any]] = []
 
-    def add(self, severity: str, field: str, code: str, message: str, value: Any = None) -> None:
+    def add(self, severity: str, field: str, code: str, message: Msg, value: Any = None) -> None:
         self.issues.append(
             {
                 "sheet": self.sheet,
@@ -140,7 +148,8 @@ class RowChecker:
                 "column": self.mapping.get(field),
                 "severity": severity,
                 "code": code,
-                "message": message,
+                "message": str(message),
+                "msg": message.to_json(),
                 "value": value,
             }
         )
@@ -158,13 +167,14 @@ def _get(values: dict[str, Any], mapping: dict[str, str], field: str) -> str | N
 def _country(chk: RowChecker, field: str, raw: str | None, required: bool = False) -> str | None:
     if raw is None:
         if required:
-            chk.add("error", field, "missing", "Country is required.")
+            chk.add("error", field, "missing", Msg("imp.missing.country"))
         return None
     code = normalize_country(raw)
     if code is None:
-        chk.add("error", field, "invalid_country", f"'{raw}' is not a known country.", raw)
+        chk.add("error", field, "invalid_country", Msg("imp.invalid_country", raw=raw), raw)
     elif code != raw.upper():
-        chk.add("warning", field, "country_converted", f"'{raw}' read as {code}.", raw)
+        msg = Msg("imp.country_converted", raw=raw, code=code)
+        chk.add("warning", field, "country_converted", msg, raw)
     return code
 
 
@@ -174,21 +184,21 @@ def check_supplier_row(
     code = _get(values, mapping, "supplier_code")
     name = _get(values, mapping, "legal_name")
     if code is None:
-        chk.add("error", "supplier_code", "missing", "Supplier code is required.")
+        chk.add("error", "supplier_code", "missing", Msg("imp.missing.supplier_code"))
     if name is None:
-        chk.add("error", "legal_name", "missing", "Legal name is required.")
+        chk.add("error", "legal_name", "missing", Msg("imp.missing.legal_name"))
 
     hq_raw = _get(values, mapping, "hq_country")
     hq = _country(chk, "hq_country", hq_raw)
     if hq_raw is None:
-        chk.add("warning", "hq_country", "missing", "HQ country is empty.")
+        chk.add("warning", "hq_country", "missing", Msg("imp.missing.hq_country"))
 
     role_raw = _get(values, mapping, "role")
     role = "unknown"
     if role_raw:
         role = ROLE_WORDS.get(role_raw.lower(), "unknown")
         if role == "unknown":
-            message = f"Role '{role_raw}' not recognised."
+            message = Msg("imp.unknown_role", raw=role_raw)
             chk.add("warning", "role", "unknown_role", message, role_raw)
 
     identifiers = []
@@ -197,7 +207,7 @@ def check_supplier_row(
         if raw:
             ident = normalize_identifier(raw)
             if scheme == "DUNS" and not (ident.isdigit() and len(ident) == 9):
-                chk.add("warning", field, "duns_format", "DUNS should have 9 digits.", raw)
+                chk.add("warning", field, "duns_format", Msg("imp.duns_format"), raw)
             identifiers.append({"scheme": scheme, "value": ident})
 
     addresses = []
@@ -217,6 +227,10 @@ def check_supplier_row(
         "identifiers": identifiers,
         "aliases": split_list(_get(values, mapping, "aliases")),
         "addresses": addresses,
+        # Flat copies, so a re-import can compare field by field (D-044).
+        "address_line": line,
+        "city": city,
+        "ship_from_country": ship_from,
     }
 
 
@@ -226,16 +240,16 @@ def check_product_row(
     sku = _get(values, mapping, "sku")
     name = _get(values, mapping, "name")
     if sku is None:
-        chk.add("error", "sku", "missing", "SKU is required.")
+        chk.add("error", "sku", "missing", Msg("imp.missing.sku"))
     if name is None:
-        chk.add("error", "name", "missing", "Product name is required.")
+        chk.add("error", "name", "missing", Msg("imp.missing.name"))
 
     hs_raw = _get(values, mapping, "hs_code_declared")
     hs = None
     if hs_raw:
         hs = normalize_hs_code(hs_raw)
         if hs is None:
-            message = "HS code must be 6-10 digits."
+            message = Msg("imp.invalid_hs")
             chk.add("error", "hs_code_declared", "invalid_hs", message, hs_raw)
 
     origin = _country(
@@ -250,7 +264,7 @@ def check_product_row(
     if gtin:
         gtin_clean = normalize_identifier(gtin)
         if not gtin_check_digit_ok(gtin_clean):
-            chk.add("warning", "gtin", "gtin_check_digit", "GTIN check digit is wrong.", gtin)
+            chk.add("warning", "gtin", "gtin_check_digit", Msg("imp.gtin_check_digit"), gtin)
         identifiers.append({"scheme": "GTIN", "value": gtin_clean})
 
     supplier_code = _get(values, mapping, "supplier_code")
@@ -259,7 +273,7 @@ def check_product_row(
     if relation_raw:
         relation = RELATION_WORDS.get(relation_raw.lower(), "")
         if not relation:
-            message = "Use manufactures, sells or distributes."
+            message = Msg("imp.invalid_relation")
             chk.add("error", "relation", "invalid_relation", message, relation_raw)
 
     return {
@@ -278,20 +292,80 @@ ROW_CHECKS = {"suppliers": check_supplier_row, "products": check_product_row}
 KEY_FIELD = {"suppliers": "supplier_code", "products": "sku"}
 
 
+def comparable(kind: str, clean: dict[str, Any]) -> dict[str, Any]:
+    """The values a file can state, by field name, in one plain form, so a saved record
+    and a file row can be compared field by field. Lists become sorted "a; b" text."""
+    idents = {i["scheme"]: i["value"] for i in clean.get("identifiers", [])}
+    if kind == "suppliers":
+        aliases = sorted(clean.get("aliases") or [])
+        return {
+            "legal_name": clean.get("legal_name"),
+            "hq_country": clean.get("hq_country"),
+            "role": clean.get("role"),
+            "vat_number": idents.get("VAT"),
+            "duns": idents.get("DUNS"),
+            "aliases": "; ".join(aliases) if aliases else None,
+            "address_line": clean.get("address_line"),
+            "city": clean.get("city"),
+            "ship_from_country": clean.get("ship_from_country"),
+        }
+    return {
+        "name": clean.get("name"),
+        "description": clean.get("description"),
+        "hs_code_declared": clean.get("hs_code_declared"),
+        "origin_country_recorded": clean.get("origin_country_recorded"),
+        "mpn": idents.get("MPN"),
+        "gtin": idents.get("GTIN"),
+        "supplier_code": clean.get("supplier_code"),
+        "relation": clean.get("relation"),
+    }
+
+
+def changed_fields(
+    kind: str,
+    values: dict[str, Any],
+    mapping: dict[str, str],
+    clean: dict[str, Any],
+    current: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    """Fields where the file row says something different from the saved record.
+
+    Only mapped columns with a value count (an empty cell never erases). A value the
+    checks could not use (an unknown role, an unknown supplier code) is not a change.
+    """
+    new = comparable(kind, clean)
+    changes = []
+    for field, column in mapping.items():
+        if field == KEY_FIELD[kind] or field not in new:
+            continue
+        if clean_text(values.get(column)) is None:
+            continue  # empty cell: keep what is saved
+        after = new[field]
+        if after is None or (field == "role" and after == "unknown"):
+            continue
+        before = current.get(field)
+        if field == "relation" and not (current.get("supplier_code") or new["supplier_code"]):
+            continue  # no supplier link saved or given: a relation word has nothing to describe
+        if after != before:
+            changes.append({"field": field, "column": column, "before": before, "after": after})
+    return changes
+
+
 def validate_rows(
     kind: str,
     sheet: str,
     rows: list[dict[str, Any]],
     mapping: dict[str, str],
-    existing_keys: set[str] | None = None,
+    existing: Mapping[str, Mapping[str, Any]] | None = None,
     known_supplier_codes: set[str] | None = None,
 ) -> dict[str, Any]:
     """Validate every row. Returns a report that is stored on the import batch as JSON.
 
-    existing_keys: codes/SKUs already in the workspace (re-importing is an error in MVP).
+    existing: saved records by code / SKU, each as comparable() values. A row with a
+    saved code is an update (if something changed) or unchanged, never an error.
     known_supplier_codes: for products, used to warn when the supplier is unknown.
     """
-    existing_keys = existing_keys or set()
+    existing = existing or {}
     key_field = KEY_FIELD[kind]
     seen: dict[str, int] = {}
     results = []
@@ -300,10 +374,8 @@ def validate_rows(
         clean = ROW_CHECKS[kind](raw["values"], mapping, chk)
         key = clean.get(key_field)
         if key and key in seen:
-            chk.add("error", key_field, "duplicate", f"Same as row {seen[key]}.", key)
-        elif key and key in existing_keys:
-            message = "Already imported in this workspace."
-            chk.add("error", key_field, "already_exists", message, key)
+            message = Msg("imp.duplicate", row=seen[key])
+            chk.add("error", key_field, "duplicate", message, key)
         if key and key not in seen:
             seen[key] = raw["row"]
         supplier_code = clean.get("supplier_code") if kind == "products" else None
@@ -313,18 +385,39 @@ def validate_rows(
             and supplier_code not in known_supplier_codes
         )
         if unknown_supplier:
-            message = "No supplier with this code; product is imported without a supplier link."
+            message = Msg("imp.unknown_supplier")
             chk.add("warning", "supplier_code", "unknown_supplier", message, supplier_code)
             clean["supplier_code"] = None
+        valid = not chk.has_errors
+        action, changes = None, []
+        if valid:
+            if key in existing:
+                changes = changed_fields(kind, raw["values"], mapping, clean, existing[key])
+                action = "update" if changes else "same"
+            else:
+                action = "new"
         results.append(
-            {"row": raw["row"], "valid": not chk.has_errors, "clean": clean, "issues": chk.issues}
+            {
+                "row": raw["row"],
+                "valid": valid,
+                "action": action,
+                "changes": changes,
+                "clean": clean,
+                "issues": chk.issues,
+            }
         )
 
     issues = [issue for r in results for issue in r["issues"]]
     return {
+        "kind": kind,
         "total_rows": len(results),
         "valid_rows": sum(r["valid"] for r in results),
         "invalid_rows": sum(not r["valid"] for r in results),
+        "new_rows": sum(r["action"] == "new" for r in results),
+        "updated_rows": sum(r["action"] == "update" for r in results),
+        "unchanged_rows": sum(r["action"] == "same" for r in results),
+        # Saved before but not in this file. Listed only: nothing is deleted.
+        "not_in_file": sorted(set(existing) - set(seen)),
         "error_count": sum(i["severity"] == "error" for i in issues),
         "warning_count": sum(i["severity"] == "warning" for i in issues),
         "issues": issues,

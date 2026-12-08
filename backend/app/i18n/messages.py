@@ -416,6 +416,57 @@ EN: dict[str, str] = {
     "err.invalid_request": "Invalid request",
     "err.internal": "Something went wrong on the server.",
     "err.rate_limited": "Too many requests. Please wait a moment and try again.",
+    "err.no_original_file": "This import has no stored file. Upload the file again.",
+    "err.too_big_to_correct": "The file is too large for a corrected copy (over {n} cells).",
+    "err.not_checked_yet": "Check the column mapping first.",
+    "err.unreadable_copy": "The stored file could not be opened again.",
+    # -------------------------------------------------- spreadsheet import issues (D-044)
+    "imp.missing.country": "Country is required.",
+    "imp.missing.supplier_code": "Supplier code is required.",
+    "imp.missing.legal_name": "Legal name is required.",
+    "imp.missing.hq_country": "HQ country is empty.",
+    "imp.missing.sku": "SKU is required.",
+    "imp.missing.name": "Product name is required.",
+    "imp.invalid_country": "'{raw}' is not a known country.",
+    "imp.country_converted": "'{raw}' read as {code}.",
+    "imp.unknown_role": "Role '{raw}' not recognised.",
+    "imp.duns_format": "DUNS should have 9 digits.",
+    "imp.invalid_hs": "HS code must be 6-10 digits.",
+    "imp.gtin_check_digit": "GTIN check digit is wrong.",
+    "imp.invalid_relation": "Use manufactures, sells or distributes.",
+    "imp.duplicate": "Same as row {row}.",
+    "imp.unknown_supplier": (
+        "No supplier with this code; product is imported without a supplier link."
+    ),
+    # -------------------------------------------------- corrected copy of the file (D-044)
+    "fix.written": "OriginIQ: your file said “{before}”; saved as “{after}” ({why}).",
+    "fix.why.country": "country code",
+    "fix.why.code": "codes in capitals",
+    "fix.error": "OriginIQ, row not saved: {message}",
+    "fix.warning": "OriginIQ, please check: {message}",
+    "fix.formula": (
+        "OriginIQ: this cell holds a formula, so it was not changed. Value OriginIQ saved: "
+        "“{after}”."
+    ),
+    "fix.sheet.title": "OriginIQ",
+    "fix.sheet.intro": (
+        "Changes and problems OriginIQ found in “{file}” on {date}. Yellow: written in the "
+        "standard form. Red: error, the row was not saved. Orange: please check. Your "
+        "original file was not changed."
+    ),
+    "fix.sheet.none": "No changes or problems found.",
+    "fix.col.sheet": "Sheet",
+    "fix.col.row": "Row",
+    "fix.col.column": "Column",
+    "fix.col.kind": "What",
+    "fix.col.before": "In your file",
+    "fix.col.after": "Saved as",
+    "fix.col.note": "Note",
+    "fix.kind.written": "Written in standard form",
+    "fix.kind.error": "Error: row not saved",
+    "fix.kind.warning": "Please check",
+    "fix.kind.formula": "Formula: not changed",
+    "fix.file_suffix": "corrected",
 }
 
 ES: dict[str, str] = {
@@ -835,6 +886,59 @@ ES: dict[str, str] = {
     "err.invalid_request": "Solicitud no válida",
     "err.internal": "Algo falló en el servidor.",
     "err.rate_limited": "Demasiadas solicitudes. Espere un momento e inténtelo de nuevo.",
+    "err.no_original_file": "Esta importación no tiene el archivo guardado. Vuelva a subirlo.",
+    "err.too_big_to_correct": (
+        "El archivo es demasiado grande para una copia corregida (más de {n} celdas)."
+    ),
+    "err.not_checked_yet": "Primero compruebe qué columna corresponde a cada campo.",
+    "err.unreadable_copy": "No se pudo volver a abrir el archivo guardado.",
+    # -------------------------------------------------- spreadsheet import issues (D-044)
+    "imp.missing.country": "El país es obligatorio.",
+    "imp.missing.supplier_code": "El código de proveedor es obligatorio.",
+    "imp.missing.legal_name": "La razón social es obligatoria.",
+    "imp.missing.hq_country": "El país de la sede está vacío.",
+    "imp.missing.sku": "El SKU es obligatorio.",
+    "imp.missing.name": "El nombre del producto es obligatorio.",
+    "imp.invalid_country": "'{raw}' no es un país conocido.",
+    "imp.country_converted": "'{raw}' se leyó como {code}.",
+    "imp.unknown_role": "No se reconoce el tipo '{raw}'.",
+    "imp.duns_format": "El DUNS debe tener 9 dígitos.",
+    "imp.invalid_hs": "El código HS debe tener de 6 a 10 dígitos.",
+    "imp.gtin_check_digit": "El dígito de control del GTIN es incorrecto.",
+    "imp.invalid_relation": "Use manufactures, sells o distributes.",
+    "imp.duplicate": "Igual que la fila {row}.",
+    "imp.unknown_supplier": (
+        "No hay ningún proveedor con este código; el producto se importa sin proveedor."
+    ),
+    # -------------------------------------------------- corrected copy of the file (D-044)
+    "fix.written": "OriginIQ: su archivo decía “{before}”; se guardó como “{after}” ({why}).",
+    "fix.why.country": "código de país",
+    "fix.why.code": "códigos en mayúsculas",
+    "fix.error": "OriginIQ, fila no guardada: {message}",
+    "fix.warning": "OriginIQ, revise: {message}",
+    "fix.formula": (
+        "OriginIQ: esta celda tiene una fórmula, así que no se cambió. Valor que guardó "
+        "OriginIQ: “{after}”."
+    ),
+    "fix.sheet.title": "OriginIQ",
+    "fix.sheet.intro": (
+        "Cambios y problemas que OriginIQ encontró en “{file}” el {date}. Amarillo: escrito "
+        "en la forma estándar. Rojo: error, la fila no se guardó. Naranja: revise. Su "
+        "archivo original no se modificó."
+    ),
+    "fix.sheet.none": "No se encontraron cambios ni problemas.",
+    "fix.col.sheet": "Hoja",
+    "fix.col.row": "Fila",
+    "fix.col.column": "Columna",
+    "fix.col.kind": "Qué",
+    "fix.col.before": "En su archivo",
+    "fix.col.after": "Guardado como",
+    "fix.col.note": "Nota",
+    "fix.kind.written": "Escrito en forma estándar",
+    "fix.kind.error": "Error: fila no guardada",
+    "fix.kind.warning": "Revise",
+    "fix.kind.formula": "Fórmula: sin cambios",
+    "fix.file_suffix": "corregido",
 }
 
 MESSAGES: dict[str, dict[str, str]] = {"en": EN, "es": ES}
