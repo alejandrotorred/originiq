@@ -64,6 +64,7 @@ CLAIM_TYPES = (
 )
 CLAIM_SOURCE_KINDS = ("document", "master_data")
 CLAIM_STATUSES = ("unreviewed", "accepted", "disputed")
+ORIGIN_KINDS = ("non_preferential", "preferential", "not_stated")  # D-048
 EVIDENCE_RELATIONS = ("supports", "contradicts", "context")
 FLAG_SEVERITIES = ("info", "low", "medium", "high")
 FLAG_STATUSES = ("open", "resolved")  # resolved = the rule no longer fires
@@ -455,6 +456,10 @@ class OriginClaim(IdMixin, Base):
     extraction_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("document_extraction.id"))
     source_record_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_record.id"))
     status: Mapped[str] = mapped_column(str_enum("claim_status", *CLAIM_STATUSES))
+    # Declared origins only (D-048): non_preferential | preferential | not_stated, and
+    # the agreement a preferential statement names, as printed. None for other claims.
+    origin_kind: Mapped[str | None] = mapped_column(str_enum("origin_kind", *ORIGIN_KINDS))
+    preference_agreement: Mapped[str | None] = mapped_column(Text)
 
     source_record: Mapped[SourceRecord] = relationship()
     document: Mapped[Document | None] = relationship()

@@ -11,6 +11,10 @@ Which statements count as what:
 - The origin recorded in the customer's own product data is a master-data
   declared_origin claim. R003 checks whether it is just the supplier's HQ country;
   R010 checks whether any document backs it up.
+- Kinds of origin (D-048): preferential and non-preferential statements answer
+  different questions, so R002 compares statements only within one group
+  (rules.base.origin_groups). R003, R008 and R010 work with countries "made in", so
+  they read only non-preferential statements and those that do not say their kind.
 """
 
 from datetime import date
@@ -18,7 +22,17 @@ from decimal import Decimal
 from typing import Any
 
 from app.i18n import Msg
-from app.rules.base import CaseFacts, ClaimFact, DocFact, EvidenceRef, Finding, Place, Rule
+from app.rules.base import (
+    NON_PREFERENTIAL_GROUP,
+    CaseFacts,
+    ClaimFact,
+    DocFact,
+    EvidenceRef,
+    Finding,
+    Place,
+    Rule,
+    origin_groups,
+)
 
 ORIGIN_DOC_TYPES = ("origin_declaration", "origin_certificate")
 # Fields some rule reads; R009 watches their confidence.
@@ -38,9 +52,25 @@ def _claim_ref(c: ClaimFact, verb: str) -> EvidenceRef:
     """Evidence note for a claim; verb is a message key such as "declares_origin"."""
     shown = c.value_as_printed or c.value
     printed = Msg("ev.printed", shown=shown) if shown != c.value else ""
+    if verb == "declares_origin" and c.origin_kind == "preferential":
+        agreement = Msg("ev.under", agreement=c.agreement) if c.agreement else ""
+        note = Msg(
+            "ev.claim.declares_pref_origin",
+            who=c.asserted_by,
+            value=c.value,
+            printed=printed,
+            agreement=agreement,
+        )
+        return EvidenceRef(c.place, note)
     return EvidenceRef(
         c.place, Msg(f"ev.claim.{verb}", who=c.asserted_by, value=c.value, printed=printed)
     )
+
+
+def _plain_origins(facts: CaseFacts, source_kind: str | None = None) -> list[ClaimFact]:
+    """Declared origins that are not preferential (non-preferential or kind not stated)."""
+    declared = facts.claims_of("declared_origin", source_kind)
+    return [c for c in declared if c.origin_kind != "preferential"]
 
 
 def _values(claims: list[ClaimFact]) -> list[str]:
@@ -82,21 +112,38 @@ def _doc_place(d: DocFact) -> Place:
 
 
 def r002_conflicting_origins(facts: CaseFacts, params: dict[str, Any]) -> list[Finding]:
-    declared = facts.claims_of("declared_origin", "document")
-    values = _values(declared)
-    if len(values) < 2:
-        return []
-    return [
-        Finding(
-            key="case",
-            title=Msg("r002.title", values=values),
-            explanation=Msg(
-                "r002.explanation", statements=len(declared), count=len(values), values=values
-            ),
-            evidence=[_claim_ref(c, "declares_origin") for c in declared],
-            inputs={"declared_origins": values},
+    """Documents disagree on the origin, comparing only statements of the same kind.
+
+    One finding per group (rules.base.origin_groups). The non-preferential group keeps
+    the key "case", as before kinds existed; a preferential group's key names its
+    agreement, so a conflict under one agreement is not mixed with another.
+    """
+    findings = []
+    groups = origin_groups(facts.claims_of("declared_origin", "document"))
+    for group, declared in groups.items():
+        values = _values(declared)
+        if len(values) < 2:
+            continue
+        plain = group == NON_PREFERENTIAL_GROUP
+        agreement = next((c.agreement for c in declared if c.agreement), None)
+        inputs: dict[str, Any] = {"declared_origins": values}
+        counts = {"statements": len(declared), "count": len(values), "values": values}
+        if plain:
+            explanation = Msg("r002.explanation", **counts)
+        else:
+            inputs |= {"origin_kind": "preferential", "agreement": agreement}
+            named = agreement or Msg("r002.no_agreement")
+            explanation = Msg("r002.explanation_preferential", agreement=named, **counts)
+        findings.append(
+            Finding(
+                key="case" if plain else f"pref:{group.removeprefix('preferential:')}",
+                title=Msg("r002.title", values=values),
+                explanation=explanation,
+                evidence=[_claim_ref(c, "declares_origin") for c in declared],
+                inputs=inputs,
+            )
         )
-    ]
+    return findings
 
 
 # ---------------------------------------------------------------- R003
@@ -104,7 +151,7 @@ def r002_conflicting_origins(facts: CaseFacts, params: dict[str, Any]) -> list[F
 
 def _origin_copied_from_hq(facts: CaseFacts) -> tuple[ClaimFact, ClaimFact] | None:
     """(recorded origin, HQ claim) when R003 fires, else None. R010 uses it too."""
-    recorded = facts.claims_of("declared_origin", "master_data")
+    recorded = _plain_origins(facts, "master_data")
     hq = facts.claims_of("hq_country", "master_data")
     if not recorded or not hq:
         return None
@@ -122,7 +169,7 @@ def r003_origin_from_hq(facts: CaseFacts, params: dict[str, Any]) -> list[Findin
     if copied is None:
         return []
     origin, hq_claim = copied
-    others = [c for c in facts.claims_of("declared_origin", "document") if c.value != origin.value]
+    others = [c for c in _plain_origins(facts, "document") if c.value != origin.value]
     evidence = [
         _claim_ref(origin, "records_origin"),
         _claim_ref(hq_claim, "records_hq"),
@@ -342,7 +389,7 @@ def r007_incomplete_bom(facts: CaseFacts, params: dict[str, Any]) -> list[Findin
 
 
 def r008_ship_from_differs(facts: CaseFacts, params: dict[str, Any]) -> list[Finding]:
-    declared = facts.claims_of("declared_origin", "document")
+    declared = _plain_origins(facts, "document")  # "EU" (preferential) is not a country
     values = _values(declared)
     if len(values) != 1 or facts.claims_of("manufacturing_country"):
         return []  # no declaration, conflicting ones (R002), or a manufacturing site is known
@@ -410,12 +457,15 @@ def r010_records_unsupported(facts: CaseFacts, params: dict[str, Any]) -> list[F
     """The origin in the customer's product data is backed by no document.
 
     Fires when the product record has an origin, at least one document declares an
-    origin, and no document declares the recorded one. Stays quiet when R003 fires:
+    origin, and no document declares the recorded one (preferential statements are left
+    out: D-048). Stays quiet when R003 fires:
     R003 already says the recorded origin looks copied from the HQ and lists the
     documents that disagree, so a second flag would repeat the same problem.
     """
-    recorded = facts.claims_of("declared_origin", "master_data")
-    declared = facts.claims_of("declared_origin", "document")
+    recorded = _plain_origins(facts, "master_data")
+    # Your product data holds the country "made in"; preferential statements answer
+    # another question and neither back it up nor contradict it (D-048).
+    declared = _plain_origins(facts, "document")
     if not recorded or not declared or _origin_copied_from_hq(facts):
         return []
     origin = recorded[0]
@@ -456,7 +506,7 @@ RULES: tuple[Rule, ...] = (
     ),
     Rule(
         "R002",
-        "1",
+        "2",
         "Conflicting declared origins",
         "high",
         "data_consistency",
@@ -466,7 +516,7 @@ RULES: tuple[Rule, ...] = (
     ),
     Rule(
         "R003",
-        "1",
+        "2",
         "Origin possibly inferred from supplier country",
         "medium",
         "origin_conflict",
@@ -519,7 +569,7 @@ RULES: tuple[Rule, ...] = (
     ),
     Rule(
         "R008",
-        "1",
+        "2",
         "Ship-from differs from declared origin, no manufacturing evidence",
         "info",
         "origin_conflict",
@@ -541,7 +591,7 @@ RULES: tuple[Rule, ...] = (
     ),
     Rule(
         "R010",
-        "1",
+        "2",
         "Recorded origin not backed by any document",
         "high",
         "origin_conflict",

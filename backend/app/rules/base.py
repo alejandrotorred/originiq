@@ -12,6 +12,7 @@ from decimal import Decimal
 from typing import Any
 
 from app.i18n import Msg
+from app.services.normalize import agreement_key
 
 # ---------------------------------------------------------------- facts (rule input)
 
@@ -41,6 +42,54 @@ class ClaimFact:
     place: Place
     value_as_printed: str | None = None
     asserted_on: date | None = None
+    # Declared origins only (D-048): "non_preferential" | "preferential" | "not_stated",
+    # and the agreement a preferential statement names (as printed).
+    origin_kind: str | None = None
+    agreement: str | None = None
+
+
+# ---------------------------------------------------------------- kinds of origin (D-048)
+#
+# Non-preferential origin ("made in", Union Customs Code art. 59-61) and preferential
+# origin under a trade agreement (art. 64) are different legal questions. A part can be
+# non-preferential DE and preferential "EU" at the same time, so statements are only
+# compared within one group:
+# - "non_preferential": non-preferential statements and those that do not say which
+#   kind they are (a plain "Country of origin" line, the origin in your product data);
+# - "preferential:<agreement>": preferential statements under the same agreement.
+#   A preferential statement that names no agreement joins every agreement's group.
+NON_PREFERENTIAL_GROUP = "non_preferential"
+
+
+def origin_groups(claims: list[ClaimFact]) -> dict[str, list[ClaimFact]]:
+    """Declared-origin claims split into groups that can be compared (see above).
+
+    Keys: "non_preferential", "preferential:<agreement key>", or "preferential:" when
+    no preferential statement names an agreement. Empty groups are left out.
+    """
+    groups: dict[str, list[ClaimFact]] = {}
+    preferential = [c for c in claims if c.origin_kind == "preferential"]
+    plain = [c for c in claims if c.origin_kind != "preferential"]
+    if plain:
+        groups[NON_PREFERENTIAL_GROUP] = plain
+    named = sorted({agreement_key(c.agreement) for c in preferential} - {""})
+    unnamed = [c for c in preferential if not agreement_key(c.agreement)]
+    for key in named:
+        members = [c for c in preferential if agreement_key(c.agreement) == key]
+        groups[f"preferential:{key}"] = members + unnamed
+    if unnamed and not named:
+        groups["preferential:"] = unnamed
+    return groups
+
+
+def comparable(a: ClaimFact, b: ClaimFact) -> bool:
+    """True when two declared-origin statements answer the same question."""
+    if (a.origin_kind == "preferential") != (b.origin_kind == "preferential"):
+        return False
+    if a.origin_kind != "preferential":
+        return True
+    ka, kb = agreement_key(a.agreement), agreement_key(b.agreement)
+    return not ka or not kb or ka == kb
 
 
 @dataclass(frozen=True)

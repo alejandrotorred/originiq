@@ -186,6 +186,8 @@ def load_facts(session: Session, case: InvestigationCase) -> CaseFacts:
                 value_as_printed=c.value_as_printed,
                 asserted_on=c.asserted_on,
                 place=place_of(c.source_record),
+                origin_kind=c.origin_kind,
+                agreement=c.preference_agreement,
             )
             for c in claims
         ),

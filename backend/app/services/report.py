@@ -410,10 +410,21 @@ def _claim(c: ClaimOut, loc: str) -> str:
         for ev in c.evidence[1:]
     )
     return (
-        f"<tr><td><strong>{esc(c.value)}</strong>{printed}</td>"
+        f"<tr><td><strong>{esc(c.value)}</strong>{printed}{_kind(c, loc)}</td>"
         f"<td>{esc(c.asserted_by)}" + (f", {c.asserted_on}" if c.asserted_on else "") + "</td>"
         f"<td>{where}{excerpt}" + (f"<ul>{relations}</ul>" if relations else "") + "</td></tr>"
     )
+
+
+def _kind(c: ClaimOut, loc: str) -> str:
+    """Which kind of origin a declared origin is about (D-048); empty for other claims."""
+    if c.claim_type != "declared_origin" or not c.origin_kind:
+        return ""
+    text = word(loc, "kind", c.origin_kind)
+    if c.origin_kind == "preferential" and c.preference_agreement:
+        text += f" · {c.preference_agreement}"
+    css = "pill" if c.origin_kind != "not_stated" else "muted"
+    return f' <span class="{css}">{esc(text)}</span>'
 
 
 CLAIM_ORDER = (
@@ -434,7 +445,8 @@ def _claims(detail: CaseDetail, loc: str) -> str:
     head = _head(loc, "rep.th.value", "rep.th.stated_by", "rep.th.source_evidence")
     for claim_type in CLAIM_ORDER:
         group = [c for c in detail.claims if c.claim_type == claim_type]
-        conflict = len({c.value for c in group}) > 1
+        # Only statements of the same kind are linked as contradicting (D-048).
+        conflict = any(ev.relation == "contradicts" for c in group for ev in c.evidence)
         pill = f' <span class="pill bad">{esc(t(loc, "rep.claims.disagree"))}</span>'
         title = esc(word(loc, "claim", claim_type)) + (pill if conflict else "")
         if not group:
@@ -442,7 +454,10 @@ def _claims(detail: CaseDetail, loc: str) -> str:
             parts.append(f'<h3>{title}</h3><p class="muted">{no_source}</p>')
             continue
         rows = "".join(_claim(c, loc) for c in group)
-        parts.append(f"<h3>{title}</h3><table>{head}<tbody>{rows}</tbody></table>")
+        kinds = ""
+        if any(c.origin_kind == "preferential" for c in group):
+            kinds = f'<p class="muted">{esc(t(loc, "rep.claims.kinds_note"))}</p>'
+        parts.append(f"<h3>{title}</h3>{kinds}<table>{head}<tbody>{rows}</tbody></table>")
     return "".join(parts)
 
 

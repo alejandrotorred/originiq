@@ -34,7 +34,7 @@ from app.db.models import (
 )
 from app.services.cases import CaseProblem
 from app.services.flags import place_of
-from app.services.normalize import normalize_country
+from app.services.normalize import EU, is_eu, normalize_country
 
 ORIGIN_KINDS = ("non_preferential", "preferential")
 
@@ -72,6 +72,8 @@ def _evidence_copy(claim: OriginClaim) -> dict[str, Any]:
     return {
         "claim_type": claim.claim_type,
         "value": claim.value,
+        "origin_kind": claim.origin_kind,
+        "preference_agreement": claim.preference_agreement,
         "value_as_printed": claim.value_as_printed,
         "asserted_by": claim.asserted_by,
         "source_record_id": str(claim.source_record_id),
@@ -85,7 +87,11 @@ def record_conclusion(
     session: Session, case: InvestigationCase, data: ConclusionInput, actor: str
 ) -> ReviewDecision:
     """Check the conclusion is complete, then save it, audit it and add it to the history."""
-    country = normalize_country(data.country or "")
+    # "EU" is a valid answer only for preferential origin (D-048).
+    preferential = data.origin_kind == "preferential"
+    if is_eu(data.country or "") and not preferential:
+        raise _problem("eu_not_preferential", "EU is only valid for preferential origin.")
+    country = EU if is_eu(data.country or "") else normalize_country(data.country or "")
     if country is None:
         raise _problem("bad_country", "Give the country as an ISO code or a country name.")
     if data.origin_kind not in ORIGIN_KINDS:
@@ -117,14 +123,19 @@ def record_conclusion(
     chosen = sorted(chosen, key=lambda c: order[c.id])
 
     high = open_high_flags(session, case)
-    backed = any(c.value == country for c in chosen)
+    # Evidence backs the country only when it is about the same kind of origin: a
+    # preferential statement does not back a non-preferential conclusion, and back (D-048).
+    backed = any(
+        c.value == country and (c.origin_kind == "preferential") == preferential for c in chosen
+    )
     note = (data.note or "").strip() or None
     if not note and (high or not backed):
         reasons = []
         if high:
             reasons.append("high-severity flags are still open")
         if not backed:
-            reasons.append(f"none of the chosen evidence states {country}")
+            kind = "preferential" if preferential else "non-preferential"
+            reasons.append(f"none of the chosen evidence states {country} as {kind} origin")
         raise _problem("note_required", f"Add a note: {' and '.join(reasons)}.")
 
     payload = {

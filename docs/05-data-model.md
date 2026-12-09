@@ -125,6 +125,8 @@ Common columns on every table: `id` (UUID), `created_at`, `updated_at`. Workspac
 | asserted_by | text | Party that made the statement (e.g. supplier name) |
 | asserted_on | date, nullable | Document date |
 | jurisdiction / framework | text, nullable | If the document names one |
+| origin_kind | enum, nullable | Declared origins only (D-048): `non_preferential`, `preferential`, `not_stated` |
+| preference_agreement | text, nullable | Agreement a preferential statement names, as printed (D-048) |
 | source_record_id | FK | Exactly one primary source |
 | status | enum | `unreviewed`, `accepted`, `disputed` (set only via review_decision) |
 

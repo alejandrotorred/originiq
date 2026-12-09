@@ -25,6 +25,8 @@ EN: dict[str, str] = {
     "nar.source.master": "master data",
     "nar.printed_as": '{value} (printed as "{printed}")',
     "nar.claim.declared_origin": "declared origin",
+    "nar.claim.preferential_origin": "preferential origin",
+    "nar.claim.preferential_origin_under": "preferential origin ({agreement})",
     "nar.claim.manufacturing_country": "manufacturing site country",
     "nar.claim.manufacturer": "manufacturer",
     "nar.claim.ship_from_country": "ship-from country",
@@ -57,6 +59,10 @@ EN: dict[str, str] = {
     "ev.claim.records_hq": "{who} records the supplier's head office in {value}{printed}",
     "ev.claim.names_manufacturer": "{who} names manufacturer {value}{printed}",
     "ev.claim.ships_from": "{who} ships from {value}{printed}",
+    "ev.claim.declares_pref_origin": (
+        "{who} declares preferential origin {value}{agreement}{printed}"
+    ),
+    "ev.under": " ({agreement})",
     "ev.part_number": "part number “{part}”",
     "ev.product_record": "product {sku} record",
     "ev.valid_until": "valid until {valid_to}",
@@ -79,6 +85,8 @@ EN: dict[str, str] = {
     "field.document_date": "document date",
     "field.valid_to": "valid to",
     "field.bom_line": "bom line",
+    "field.origin_kind": "origin type",
+    "field.preference_agreement": "preferential agreement",
     # -------------------------------------------------- extraction notes (doc_extract)
     "ext.after_label": 'Found after the label "{label}:".',
     "ext.no_name": '"{label}:" is followed by no usable name.',
@@ -98,6 +106,21 @@ EN: dict[str, str] = {
     "ext.bom_origin_unknown": 'BOM line read, but origin "{origin}" is not a country we know.',
     "ext.bom": "BOM line read by its column layout.{missing}",
     "ext.bom_missing": " Not filled in: {fields}.",
+    "ext.eu_preferential": (
+        'Found after "{label}:". "EU" is only used for preferential origin, and this line says so.'
+    ),
+    "ext.eu_document_preferential": (
+        'Found after "{label}:". "EU" is accepted because the document states preferential '
+        "origin (origin type)."
+    ),
+    "ext.eu_not_preferential": (
+        '"EU" after "{label}:" is not a country. It is only valid as preferential origin, and '
+        "the document does not say it is. Correct it to a country, or check the origin type."
+    ),
+    "ext.origin_kind": 'Found after the label "{label}:".',
+    "ext.origin_kind_unknown": (
+        '"{raw}" after "{label}:" is not an origin type we know (preferential / non-preferential).'
+    ),
     "bom.field.component": "component",
     "bom.field.part": "part",
     "bom.field.quantity": "quantity",
@@ -113,6 +136,11 @@ EN: dict[str, str] = {
         "{statements} origin statements in the documents name {count} different countries "
         "({values}). At most one can be right for the same product."
     ),
+    "r002.explanation_preferential": (
+        "{statements} preferential origin statements under {agreement} name {count} different "
+        "origins ({values}). At most one can be right for the same product under that agreement."
+    ),
+    "r002.no_agreement": "an agreement that is not named",
     # -------------------------------------------------- R003
     "r003.title": "Recorded origin {origin} may just be the supplier's HQ country",
     "r003.explanation": (
@@ -358,6 +386,12 @@ EN: dict[str, str] = {
     "rep.concl.earlier_line": "{country} ({kind}) by {who}, {when} UTC",
     "rep.kind.non_preferential": "Non-preferential",
     "rep.kind.preferential": "Preferential",
+    "rep.kind.not_stated": "kind not stated",
+    "rep.claims.kinds_note": (
+        "Preferential origin (under a trade agreement) and non-preferential origin (where the "
+        "goods are made) are different questions. Only statements of the same kind are compared; "
+        "a statement that does not say its kind is compared with non-preferential ones."
+    ),
     "rep.rel.supports": "supports",
     "rep.rel.contradicts": "contradicts",
     "rep.rel.context": "context",
@@ -434,6 +468,8 @@ EN: dict[str, str] = {
     "err.value_too_long": "Keep the value under {n} characters.",
     "err.country_value": "Enter a country name or a two-letter ISO code (e.g. CN).",
     "err.date_value": "Enter a clear date, for example 2026-08-03.",
+    "err.eu_not_preferential": "EU is only valid for preferential origin. Enter one country.",
+    "err.origin_kind_value": "Enter preferential or non-preferential.",
     "err.bad_decision": "Use accept, dismiss or needs_info.",
     "err.note_required": "Say why the flag is dismissed (a note is required).",
     "err.already_committed": "This import was already committed.",
@@ -528,6 +564,8 @@ ES: dict[str, str] = {
     "nar.source.master": "datos maestros",
     "nar.printed_as": "{value} (impreso como «{printed}»)",
     "nar.claim.declared_origin": "origen declarado",
+    "nar.claim.preferential_origin": "origen preferencial",
+    "nar.claim.preferential_origin_under": "origen preferencial ({agreement})",
     "nar.claim.manufacturing_country": "país del lugar de fabricación",
     "nar.claim.manufacturer": "fabricante",
     "nar.claim.ship_from_country": "país de envío",
@@ -560,6 +598,10 @@ ES: dict[str, str] = {
     "ev.claim.records_hq": "{who} registra la sede del proveedor en {value}{printed}",
     "ev.claim.names_manufacturer": "{who} indica como fabricante a {value}{printed}",
     "ev.claim.ships_from": "{who} envía desde {value}{printed}",
+    "ev.claim.declares_pref_origin": (
+        "{who} declara origen preferencial {value}{agreement}{printed}"
+    ),
+    "ev.under": " ({agreement})",
     "ev.part_number": "referencia «{part}»",
     "ev.product_record": "ficha del producto {sku}",
     "ev.valid_until": "válido hasta {valid_to}",
@@ -580,6 +622,8 @@ ES: dict[str, str] = {
     "field.document_date": "fecha del documento",
     "field.valid_to": "válido hasta",
     "field.bom_line": "línea de la lista de materiales",
+    "field.origin_kind": "tipo de origen",
+    "field.preference_agreement": "acuerdo preferencial",
     # -------------------------------------------------- extraction notes (doc_extract)
     "ext.after_label": "Encontrado tras la etiqueta «{label}:».",
     "ext.no_name": "Tras «{label}:» no hay ningún nombre utilizable.",
@@ -603,6 +647,23 @@ ES: dict[str, str] = {
     ),
     "ext.bom": "Línea de la lista de materiales leída por la disposición de sus columnas.{missing}",
     "ext.bom_missing": " Sin rellenar: {fields}.",
+    "ext.eu_preferential": (
+        "Encontrado tras «{label}:». «UE» solo se usa como origen preferencial, y esta línea "
+        "lo dice."
+    ),
+    "ext.eu_document_preferential": (
+        "Encontrado tras «{label}:». «UE» se acepta porque el documento indica origen "
+        "preferencial (tipo de origen)."
+    ),
+    "ext.eu_not_preferential": (
+        "«UE» tras «{label}:» no es un país. Solo vale como origen preferencial, y el documento "
+        "no dice que lo sea. Corrígelo con un país, o revisa el tipo de origen."
+    ),
+    "ext.origin_kind": "Encontrado tras la etiqueta «{label}:».",
+    "ext.origin_kind_unknown": (
+        "«{raw}» tras «{label}:» no es un tipo de origen que conozcamos (preferencial / no "
+        "preferencial)."
+    ),
     "bom.field.component": "componente",
     "bom.field.part": "referencia",
     "bom.field.quantity": "cantidad",
@@ -619,6 +680,12 @@ ES: dict[str, str] = {
         "{statements} declaraciones de origen en los documentos nombran {count} países "
         "distintos ({values}). Como mucho una puede ser correcta para el mismo producto."
     ),
+    "r002.explanation_preferential": (
+        "{statements} declaraciones de origen preferencial bajo {agreement} nombran {count} "
+        "orígenes distintos ({values}). Como mucho una puede ser correcta para el mismo producto "
+        "con ese acuerdo."
+    ),
+    "r002.no_agreement": "un acuerdo que no se nombra",
     # -------------------------------------------------- R003
     "r003.title": "El origen registrado {origin} puede ser solo el país de la sede del proveedor",
     "r003.explanation": (
@@ -868,6 +935,12 @@ ES: dict[str, str] = {
     "rep.concl.earlier_line": "{country} ({kind}) por {who}, {when} UTC",
     "rep.kind.non_preferential": "No preferencial",
     "rep.kind.preferential": "Preferencial",
+    "rep.kind.not_stated": "tipo no indicado",
+    "rep.claims.kinds_note": (
+        "El origen preferencial (con un acuerdo comercial) y el no preferencial (dónde se fabrica) "
+        "son preguntas distintas. Solo se comparan declaraciones del mismo tipo; una declaración "
+        "que no indica su tipo se compara con las no preferenciales."
+    ),
     "rep.rel.supports": "apoya",
     "rep.rel.contradicts": "contradice",
     "rep.rel.context": "contexto",
@@ -947,6 +1020,8 @@ ES: dict[str, str] = {
     "err.value_too_long": "El valor debe tener menos de {n} caracteres.",
     "err.country_value": "Escriba el nombre de un país o un código ISO de dos letras (p. ej., CN).",
     "err.date_value": "Escriba una fecha clara, por ejemplo 2026-08-03.",
+    "err.eu_not_preferential": "«UE» solo vale para el origen preferencial. Escriba un país.",
+    "err.origin_kind_value": "Escriba preferencial o no preferencial.",
     "err.bad_decision": "Use accept, dismiss o needs_info.",
     "err.note_required": "Explique por qué descarta la alerta (la nota es obligatoria).",
     "err.already_committed": "Esta importación ya se guardó.",

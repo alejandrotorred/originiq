@@ -513,6 +513,9 @@ export type Claim = {
   status: string;
   source: SourceRef;
   evidence: Evidence[];
+  // Declared origins only (D-048).
+  origin_kind?: "non_preferential" | "preferential" | "not_stated" | null;
+  preference_agreement?: string | null;
 };
 
 export type CaseDetail = {
@@ -553,6 +556,8 @@ export type Conclusion = {
     value: string;
     value_as_printed: string | null;
     asserted_by: string;
+    origin_kind?: string | null;
+    preference_agreement?: string | null;
     label: string;
     excerpt: string | null;
     document_id: string | null;

@@ -181,6 +181,8 @@ const en = {
     valid_from: "Valid from",
     valid_to: "Valid until",
     bom_line: "BOM line",
+    origin_kind: "Origin type",
+    preference_agreement: "Preferential agreement",
   } as Record<string, string>,
 
   // Cases list
@@ -318,6 +320,8 @@ const en = {
   dimDeclared: (value: string, n: number) => `${value} in ${n} document${n === 1 ? "" : "s"}`,
   dimNoDeclared: "No document declares an origin.",
   dimRecorded: (value: string) => `Your records say ${value}.`,
+  dimDeclaredPreferential: (value: string, n: number) =>
+    `${value} as preferential origin in ${n} document${n === 1 ? "" : "s"}`,
 
   // Dashboard: flags
   flagsTitle: "Flags",
@@ -372,7 +376,13 @@ const en = {
   conclusionCountry: "Country of origin",
   conclusionCountryHint: "ISO code or country name, e.g. DE or Germany",
   conclusionKind: "Kind of origin",
-  originKinds: { non_preferential: "Non-preferential", preferential: "Preferential" } as Record<string, string>,
+  originKinds: {
+    non_preferential: "Non-preferential",
+    preferential: "Preferential",
+    not_stated: "kind not stated",
+  } as Record<string, string>,
+  pictureKindsNote:
+    "Preferential origin (under a trade agreement) and non-preferential origin (where the goods are made) are different questions: only statements of the same kind are compared.",
   conclusionFramework: "Agreement (required for preferential)",
   conclusionFrameworkHint: "e.g. EU-Japan EPA",
   conclusionJurisdiction: "Jurisdiction",
@@ -775,6 +785,8 @@ const es: Copy = {
     valid_from: "Válido desde",
     valid_to: "Válido hasta",
     bom_line: "Línea de la lista de materiales",
+    origin_kind: "Tipo de origen",
+    preference_agreement: "Acuerdo preferencial",
   } as Record<string, string>,
 
   // Cases list
@@ -912,6 +924,8 @@ const es: Copy = {
   dimDeclared: (value: string, n: number) => `${value} en ${n} documento${n === 1 ? "" : "s"}`,
   dimNoDeclared: "Ningún documento declara un origen.",
   dimRecorded: (value: string) => `Tus registros dicen ${value}.`,
+  dimDeclaredPreferential: (value: string, n: number) =>
+    `${value} como origen preferencial en ${n} documento${n === 1 ? "" : "s"}`,
 
   // Dashboard: flags
   flagsTitle: "Alertas",
@@ -966,7 +980,13 @@ const es: Copy = {
   conclusionCountry: "País de origen",
   conclusionCountryHint: "Código ISO o nombre del país, p. ej. DE o Alemania",
   conclusionKind: "Tipo de origen",
-  originKinds: { non_preferential: "No preferencial", preferential: "Preferencial" } as Record<string, string>,
+  originKinds: {
+    non_preferential: "No preferencial",
+    preferential: "Preferencial",
+    not_stated: "tipo no indicado",
+  } as Record<string, string>,
+  pictureKindsNote:
+    "El origen preferencial (con un acuerdo comercial) y el no preferencial (dónde se fabrica) son preguntas distintas: solo se comparan declaraciones del mismo tipo.",
   conclusionFramework: "Acuerdo (obligatorio si es preferencial)",
   conclusionFrameworkHint: "p. ej. AAE UE-Japón",
   conclusionJurisdiction: "Jurisdicción",

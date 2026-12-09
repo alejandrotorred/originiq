@@ -45,9 +45,13 @@ function dimensionLines(t: Copy, d: Dimension): string[] {
       return docs.map((doc) => t.dimFreshDoc(doc.file_name, t.freshnessStates[doc.state] ?? doc.state, doc.date));
     }
     case "origin_conflict": {
-      const declared = i.declared as { value: string; sources: string[] }[];
+      const declared = i.declared as { value: string; preferential?: boolean; sources: string[] }[];
       const lines = declared.length
-        ? declared.map((x) => t.dimDeclared(x.value, x.sources.length))
+        ? declared.map((x) =>
+            x.preferential
+              ? t.dimDeclaredPreferential(x.value, x.sources.length)
+              : t.dimDeclared(x.value, x.sources.length),
+          )
         : [t.dimNoDeclared];
       if (i.recorded) lines.push(t.dimRecorded(i.recorded));
       return lines;

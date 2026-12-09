@@ -98,8 +98,15 @@ export default function ConclusionPanel({
   const code = country.trim().toUpperCase();
   // Same checks as the backend, so the person sees why before sending. Only a 2-letter code
   // can be compared here; for a country name the backend gives the answer.
+  // Evidence must be about the same kind of origin as the conclusion (D-048).
   const backed =
-    code.length !== 2 || detail.claims.some((c) => chosen.includes(c.id) && c.value === code);
+    code.length !== 2 ||
+    detail.claims.some(
+      (c) =>
+        chosen.includes(c.id) &&
+        c.value === code &&
+        (c.origin_kind === "preferential") === (kind === "preferential"),
+    );
   const noteNeeded = highOpen || !backed;
   const ready =
     country.trim().length >= 2 &&

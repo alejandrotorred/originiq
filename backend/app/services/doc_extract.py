@@ -18,20 +18,23 @@ The reviewer screen shows the reason next to every score.
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
 from app.i18n import Msg
 from app.services.normalize import (
+    EU,
     clean_text,
+    is_eu,
     normalize_country,
     normalize_identifier,
     normalize_name,
+    normalize_origin_kind,
 )
 
-EXTRACTOR_VERSION = "doc-rules-2"  # bump when patterns or scoring change
+EXTRACTOR_VERSION = "doc-rules-3"  # bump when patterns or scoring change
 
 HIGH = Decimal("0.95")
 ASSUMED = Decimal("0.90")
@@ -157,6 +160,36 @@ def read_country(raw: str, label: str) -> Reading:
     return Reading(code, HIGH, Msg("ext.country", label=label))
 
 
+# Labels that say which kind of origin the line states (D-048).
+ORIGIN_LINE_KINDS = {
+    "preferential origin": "preferential",
+    "non-preferential origin": "non_preferential",
+}
+
+
+def read_declared_origin(raw: str, label: str) -> Reading:
+    """A declared origin. The label may say its kind ("Preferential origin: EU").
+
+    "EU" is accepted only on a preferential line here; on other lines it waits for
+    the document's "Origin type" (see _settle_eu) and is otherwise left for review.
+    """
+    kind = ORIGIN_LINE_KINDS.get(label.lower())
+    details = {"origin_kind": kind} if kind else None
+    if is_eu(raw):
+        if kind == "preferential":
+            return Reading(EU, HIGH, Msg("ext.eu_preferential", label=label), details)
+        return Reading(None, NOT_UNDERSTOOD, Msg("ext.eu_not_preferential", label=label), details)
+    reading = read_country(raw, label)
+    return Reading(reading.normalized, reading.confidence, reading.reason, details)
+
+
+def read_origin_kind(raw: str, label: str) -> Reading:
+    kind = normalize_origin_kind(raw)
+    if kind is None:
+        return Reading(None, NOT_UNDERSTOOD, Msg("ext.origin_kind_unknown", raw=raw, label=label))
+    return Reading(kind, HIGH, Msg("ext.origin_kind", label=label))
+
+
 def read_place_country(raw: str, label: str) -> Reading:
     """ "Rotterdam, Netherlands" -> NL (the country is the last comma-separated part)."""
     last = raw.rsplit(",", 1)[-1]
@@ -186,7 +219,8 @@ class LabelField:
     name: str
     labels: tuple[str, ...]
     reader: Callable[[str, str], Reading]
-    kind: str  # "text" | "name" | "identifier" | "country" | "date" (used to check corrections)
+    # "text" | "name" | "identifier" | "country" | "date" | "origin_kind" (checks corrections)
+    kind: str
 
 
 LABEL_FIELDS: list[LabelField] = [
@@ -211,7 +245,21 @@ LABEL_FIELDS: list[LabelField] = [
     # Only an explicit site counts as manufacturing evidence; a "Manufacturer address"
     # may be a head office, so it is not read as the place of manufacture.
     LabelField("manufacturing_country", ("Manufacturing site",), read_place_country, "country"),
-    LabelField("declared_origin", ("Country of origin",), read_country, "country"),
+    LabelField(
+        "declared_origin",
+        ("Country of origin", "Preferential origin", "Non-preferential origin"),
+        read_declared_origin,
+        "country",
+    ),
+    # Which kind of origin the document's statements are about, and under which
+    # agreement (D-048). Only printed words count; nothing is guessed from the title.
+    LabelField("origin_kind", ("Origin type", "Type of origin"), read_origin_kind, "origin_kind"),
+    LabelField(
+        "preference_agreement",
+        ("Preferential agreement", "Trade agreement", "Agreement"),
+        read_text,
+        "text",
+    ),
     LabelField(
         "part_number", ("Part number", "Product part number"), read_identifier, "identifier"
     ),
@@ -349,7 +397,31 @@ def extract_fields(pages: list[str]) -> list[ExtractedField]:
                 )
         found.extend(_bom_line(m, page_number) for m in BOM_LINE.finditer(text))
     found.sort(key=lambda f: (f.page_number, f.span_start))
-    return found
+    return _settle_eu(found)
+
+
+def _settle_eu(found: list[ExtractedField]) -> list[ExtractedField]:
+    """Accept "Country of origin: EU" when the document says its origin is preferential.
+
+    "EU" is not a country, so it is only a valid origin in a preferential statement.
+    A line without its own kind takes the kind printed on the document ("Origin type").
+    """
+    kinds = {f.normalized_value for f in found if f.field_name == "origin_kind"}
+    if kinds != {"preferential"}:
+        return found  # not stated, not understood, or both kinds: a person decides
+    settled = []
+    for f in found:
+        line_kind = (f.details or {}).get("origin_kind")
+        if f.field_name == "declared_origin" and line_kind is None and is_eu(f.raw_value):
+            label = f.extractor.removeprefix("label:").capitalize()
+            f = replace(
+                f,
+                normalized_value=EU,
+                confidence=HIGH,
+                confidence_reason=Msg("ext.eu_document_preferential", label=label),
+            )
+        settled.append(f)
+    return settled
 
 
 # ---------------------------------------------------------------- reviewer corrections
@@ -362,12 +434,13 @@ class CorrectionError(ValueError):
 MAX_CORRECTION_CHARS = 500
 
 
-def normalize_correction(field_name: str, value: str) -> str:
+def normalize_correction(field_name: str, value: str, preferential: bool = False) -> str:
     """Check and normalise a value typed by a reviewer, using the field's kind.
 
-    A corrected country must be a known country (stored as ISO code); a corrected
-    date must be a clear date (stored as ISO). Names and part numbers get the same
-    normalisation as extracted values, so both can be compared. Other text is kept.
+    A corrected country must be a known country (stored as ISO code); "EU" only when
+    the statement is preferential (D-048). A corrected date must be a clear date
+    (stored as ISO). Names and part numbers get the same normalisation as extracted
+    values, so both can be compared. Other text is kept.
     """
     text = clean_text(value)
     if text is None:
@@ -375,6 +448,15 @@ def normalize_correction(field_name: str, value: str) -> str:
     if len(text) > MAX_CORRECTION_CHARS:
         raise CorrectionError(f"Keep the value under {MAX_CORRECTION_CHARS} characters.")
     kind = FIELD_KINDS.get(field_name, "text")
+    if kind == "country" and field_name == "declared_origin" and is_eu(text):
+        if not preferential:
+            raise CorrectionError("EU is only valid for preferential origin. Enter one country.")
+        return EU
+    if kind == "origin_kind":
+        origin_kind = normalize_origin_kind(text)
+        if origin_kind is None:
+            raise CorrectionError("Enter preferential or non-preferential.")
+        return origin_kind
     if kind == "country":
         code = normalize_country(text)
         if code is None:

@@ -18,7 +18,7 @@ from app.db.models import (
     RiskFlag,
     RuleDefinition,
 )
-from app.rules.base import CaseFacts
+from app.rules.base import CaseFacts, origin_groups
 from app.rules.definitions import ORIGIN_DOC_TYPES, RULES_BY_ID, freshness
 
 EVIDENCE_TYPES = ("origin_document", "invoice", "tech_sheet", "bom", "manufacturer")
@@ -132,9 +132,13 @@ def document_freshness(facts: CaseFacts, max_age_months: int) -> dict[str, Any]:
 
 
 def origin_conflict(facts: CaseFacts, flags: list[RiskFlag]) -> dict[str, Any]:
-    declared: dict[str, list[str]] = {}
-    for c in facts.claims_of("declared_origin", "document"):
-        declared.setdefault(c.value, []).append(c.place.label)
+    statements = facts.claims_of("declared_origin", "document")
+    declared: dict[tuple[str, bool], list[str]] = {}
+    for c in statements:
+        preferential = c.origin_kind == "preferential"
+        declared.setdefault((c.value, preferential), []).append(c.place.label)
+    # Only statements of the same kind can disagree (D-048).
+    disagree = any(len({c.value for c in g}) > 1 for g in origin_groups(statements).values())
     recorded = facts.claims_of("declared_origin", "master_data")
     # R003 / R008 / R010 belong to this dimension; R002 (conflicting declarations)
     # also matters here.
@@ -143,7 +147,7 @@ def origin_conflict(facts: CaseFacts, flags: list[RiskFlag]) -> dict[str, Any]:
         for f in flags
         if f.status == "open" and (f.dimension == "origin_conflict" or f.rule_id == "R002")
     ]
-    if len(declared) > 1:
+    if disagree:
         status = "bad"
     elif not declared:
         status = "unknown"
@@ -153,7 +157,10 @@ def origin_conflict(facts: CaseFacts, flags: list[RiskFlag]) -> dict[str, Any]:
         "key": "origin_conflict",
         "status": status,
         "inputs": {
-            "declared": [{"value": v, "sources": s} for v, s in sorted(declared.items())],
+            "declared": [
+                {"value": v, "preferential": p, "sources": s}
+                for (v, p), s in sorted(declared.items())
+            ],
             "recorded": recorded[0].value if recorded else None,
             "open_flags": sorted(set(open_flags)),
         },

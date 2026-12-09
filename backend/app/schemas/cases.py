@@ -101,6 +101,9 @@ class ClaimOut(BaseModel):
     status: str
     source: SourceRef
     evidence: list[EvidenceOut]
+    # Declared origins only (D-048): non_preferential | preferential | not_stated.
+    origin_kind: str | None = None
+    preference_agreement: str | None = None
 
 
 class FlagEvidenceOut(BaseModel):
@@ -175,6 +178,8 @@ class ConclusionEvidenceOut(BaseModel):
     value: str
     value_as_printed: str | None
     asserted_by: str
+    origin_kind: str | None = None  # D-048; None in conclusions saved before it
+    preference_agreement: str | None = None
     label: str
     excerpt: str | None
     document_id: uuid.UUID | None

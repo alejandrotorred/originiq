@@ -40,7 +40,7 @@ from app.llm.structured import generate_structured
 from app.rules.base import CaseFacts
 from app.rules.definitions import RULES
 from app.schemas.narrative import REQUIRED_CAVEAT, NarrativeDraft, Statement
-from app.services.normalize import COUNTRY_NAMES, ISO_ALPHA2, strip_accents
+from app.services.normalize import COUNTRY_NAMES, EU, ISO_ALPHA2, agreement_key, strip_accents
 
 PROMPT_VERSION = "narrative-1"
 TEMPLATE_VERSION = "template-1"
@@ -75,6 +75,9 @@ class PackItem:
     label: str | None = None  # "case2_invoice.pdf · page 1"
     claim_type: str | None = None
     value: str | None = None
+    # Declared origins only (D-048): "" for non-preferential or not stated, else
+    # "preferential:<agreement key>". The template only compares items of one group.
+    origin_group: str | None = None
     document_id: str | None = None
     extraction_id: str | None = None
     page: int | None = None
@@ -124,12 +127,16 @@ def build_pack(facts: CaseFacts, open_flags: list[RiskFlag], analyzed: bool) -> 
         if c.value_as_printed and c.value_as_printed.strip().upper() != c.value.upper():
             shown = Msg("nar.printed_as", value=c.value, printed=c.value_as_printed)
         source = "document" if c.source_kind == "document" else "master"
+        group = None
+        if c.claim_type == "declared_origin":
+            preferential = c.origin_kind == "preferential"
+            group = f"preferential:{agreement_key(c.agreement)}" if preferential else ""
         text_msg = Msg(
             "nar.claim",
             who=c.asserted_by,
             source=Msg(f"nar.source.{source}"),
             label=label_msg(c.place.label),
-            claim=Msg(f"nar.claim.{c.claim_type}"),
+            claim=_claim_msg(c.claim_type, group, c.agreement),
             shown=shown,
         )
         items.append(
@@ -142,6 +149,7 @@ def build_pack(facts: CaseFacts, open_flags: list[RiskFlag], analyzed: bool) -> 
                 label=c.place.label,
                 claim_type=c.claim_type,
                 value=c.value,
+                origin_group=group,
                 document_id=_str(c.place.document_id),
                 extraction_id=_str(c.place.extraction_id),
                 page=c.place.page,
@@ -174,6 +182,21 @@ def build_pack(facts: CaseFacts, open_flags: list[RiskFlag], analyzed: bool) -> 
     return items
 
 
+def _claim_msg(claim_type: str, group: str | None, agreement: str | None = None) -> Msg:
+    """ "declared origin", or "preferential origin (EU-Japan EPA)" for preferential ones."""
+    if group and group.startswith("preferential:"):
+        if agreement:
+            return Msg("nar.claim.preferential_origin_under", agreement=agreement)
+        return Msg("nar.claim.preferential_origin")
+    return Msg(f"nar.claim.{claim_type}")
+
+
+def _agreement_in(item: PackItem) -> str | None:
+    """The agreement named in an item's claim message (as printed), if any."""
+    claim = item.text_msg.params.get("claim") if item.text_msg else None
+    return claim.params.get("agreement") if isinstance(claim, Msg) else None
+
+
 def _str(value) -> str | None:
     return None if value is None else str(value)
 
@@ -190,12 +213,16 @@ def template_messages(pack: list[PackItem]) -> dict:
     statements = [{"text": rules.text_msg or rules.text, "citations": [rules.id]}]
 
     present = set()
+    groups: list[tuple[str, list[PackItem]]] = []
     for claim_type in CLAIM_LABELS:
-        group = [i for i in claims if i.claim_type == claim_type]
-        if not group:
-            continue
+        of_type = [i for i in claims if i.claim_type == claim_type]
+        # Declared origins: one group per kind (D-048), so "DE" (made in) and "EU"
+        # (preferential) are not reported as a disagreement.
+        for key in sorted({i.origin_group or "" for i in of_type}):
+            groups.append((claim_type, [i for i in of_type if (i.origin_group or "") == key]))
+    for claim_type, group in groups:
         present.add(claim_type)
-        claim = Msg(f"nar.claim.{claim_type}")
+        claim = _claim_msg(claim_type, group[0].origin_group, _agreement_in(group[0]))
         counts: dict[str, int] = {}
         for i in group:
             counts[i.value or ""] = counts.get(i.value or "", 0) + 1
@@ -291,6 +318,8 @@ def countries_in(text: str) -> set[str]:
     found = {c for c in _CODE.findall(text) if c in ISO_ALPHA2}
     words = " " + re.sub(r"[^a-z]+", " ", strip_accents(text).lower()) + " "
     found |= {code for name, code in COUNTRY_NAMES.items() if f" {name} " in words}
+    if re.search(r"\bEU\b", text) or " european union " in words:
+        found.add(EU)  # not a country, but an origin a draft must not invent (D-048)
     return found
 
 
@@ -458,6 +487,7 @@ def generate(
 
 def _pack_json(item: PackItem) -> dict:
     data = asdict(item)
+    data.pop("origin_group")
     data.pop("claim_type")
     data.pop("value")
     data.pop("excerpt")

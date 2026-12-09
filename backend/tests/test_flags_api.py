@@ -351,9 +351,10 @@ def test_resolved_flags_say_why(client, demo, db_session):
 
 def test_a_new_rule_version_is_its_own_reason():
     from app.db.models import RiskFlag
+    from app.rules.definitions import RULES_BY_ID
     from app.services.flags import resolved_reason
 
     flag = RiskFlag(rule_id="R003", rule_version="0", evidence=[], document_id=None)
     assert resolved_reason(flag, {}, set()) == "rule_changed"
-    flag.rule_version = "1"
+    flag.rule_version = RULES_BY_ID["R003"].version
     assert resolved_reason(flag, {}, set()) == "data_changed"

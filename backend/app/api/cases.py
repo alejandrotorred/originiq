@@ -129,6 +129,8 @@ def claim_out(c: OriginClaim, locale: str = DEFAULT_LOCALE) -> ClaimOut:
         asserted_on=c.asserted_on,
         source_kind=c.source_kind,
         status=c.status,
+        origin_kind=c.origin_kind,
+        preference_agreement=c.preference_agreement,
         source=source_ref(c.source_record, locale),
         evidence=[
             EvidenceOut(
@@ -274,6 +276,8 @@ def conclusions_out(
                         value=e["value"],
                         value_as_printed=e.get("value_as_printed"),
                         asserted_by=e.get("asserted_by", ""),
+                        origin_kind=e.get("origin_kind"),
+                        preference_agreement=e.get("preference_agreement"),
                         label=localize_label(e.get("label", ""), locale),
                         excerpt=e.get("excerpt"),
                         document_id=e.get("document_id"),

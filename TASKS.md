@@ -144,6 +144,10 @@
 - [x] Review proposal 8: analyst's conclusion (D-047)
 - [ ] Review proposal 8 follow-up: record a conclusion in the next practice session (needs the owner's decision; never filled in by the system)
 - [ ] Review 2026-12-09, next proposals in the owner's order: #3 preferential vs non-preferential, #2 manufacturing country vs declared origin
+- [x] Review proposal 3: preferential vs non-preferential origin, a label only (D-048)
+- [ ] Review proposal 3 follow-up: a demo or practice document that prints "Origin type: Preferential" / "Agreement:" (today only tests and the check case show it). A synthetic check case exists in the demo data: "D-048 check: preferential EU next to made-in DE (Claude test)"; "Reset demo data" removes it.
+- [ ] Review proposal 3 follow-up (needs owner OK): import column for a recorded preferential origin + agreement in the product file (today product data has one origin, read as "kind not stated")
+- [ ] Review 2026-12-09, next proposal in the owner's order: #2 manufacturing country vs declared origin
 - [ ] **After the practice (owner request 2026-12-09): suggested fixes in import notes.** Each import error/warning gets a "likely cause + suggestion" line, in the corrected file's cell notes, the "OriginIQ" sheet and the *Problems and warnings* table (EN + ES). Fixed rules, no LLM; never applied automatically, the person decides. First ideas from the practice file:
   - Duplicate code: compare cleaned names (no punctuation/case) + country + role; if they match, "probably the same supplier written twice; row N has more data; delete this row, or give it a new code if it is another company"
   - Unknown country: closest country name ("Portgal" → Portugal, PT), backed by other country columns in the row (Ships from)

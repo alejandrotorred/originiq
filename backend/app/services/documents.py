@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models import AuditLog, Document, DocumentExtraction, DocumentPage
+from app.services.claims import statement_kind
 from app.services.doc_extract import (
     EXTRACTOR_VERSION,
     detect_doc_type,
@@ -211,7 +212,9 @@ def review_extraction(
     if action == "correct":
         if value is None:
             raise DocumentProblem("value_required", "A correction needs a value.")
-        extraction.corrected_value = normalize_correction(extraction.field_name, value)
+        extraction.corrected_value = normalize_correction(
+            extraction.field_name, value, preferential=statement_kind(extraction) == "preferential"
+        )
         extraction.review_status = "corrected"
     else:
         extraction.corrected_value = None

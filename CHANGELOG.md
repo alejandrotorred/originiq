@@ -197,3 +197,10 @@
 - Saved as an append-only `establish_origin` review decision on the case (new target "case", migration `d9b2f47a0c15`); the evidence is copied, and later analyses mark any piece that is no longer in the case. A note is required when high flags are open or no chosen evidence states the country.
 - Report: conclusion section, earlier conclusions, and gaps for a missing, expired or weakened conclusion. History shows "Analyst's conclusion recorded" and (from #7) "Flag reopened". Texts in EN and ES.
 - Tests: 12 new (one updated); 443 backend tests pass. Browser: panel and its client-side checks seen on Case 2 (nothing saved).
+
+## 2026-12-09 — Review proposal 3: preferential vs non-preferential origin
+- Each declared origin now says which kind it is: non-preferential, preferential (with the agreement the document names) or "kind not stated" (D-048). The kind comes only from printed words: "Preferential origin:", "Non-preferential origin:", "Origin type:", "Agreement:" (extractor `doc-rules-3`; new columns `origin_claim.origin_kind` and `preference_agreement`, migration `e5a7c3d91f20`).
+- Only statements of the same kind are compared: a preferential "EU" next to a "made in DE" is no longer a conflict. R002, R003, R008 and R010 are now version 2 (decided flags of these rules reopen once on the next analysis, as D-046 intends).
+- "EU" is accepted only as preferential origin: in extraction, in reviewer corrections and in the analyst's conclusion. A conclusion's evidence must be of the same kind.
+- Shown on the case page, dashboard, report and case summary, in EN and ES.
+- Tests: 19 new (one updated); 462 backend tests pass. Browser: a synthetic check case (EU preferential + DE invoice) in EN and ES, document screen, report and summary.

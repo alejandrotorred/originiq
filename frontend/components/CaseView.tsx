@@ -91,13 +91,30 @@ function MentionList({ title, intro, items, testId }: { title: string; intro: st
   );
 }
 
+// Preferential and non-preferential origin are different questions (D-048).
+function OriginKind({ claim }: { claim: Claim }) {
+  const t = useT();
+  if (claim.claim_type !== "declared_origin" || !claim.origin_kind) return null;
+  const label = t.originKinds[claim.origin_kind] ?? claim.origin_kind;
+  if (claim.origin_kind === "not_stated") return <span className="muted small spaced">{label}</span>;
+  const agreement = claim.origin_kind === "preferential" && claim.preference_agreement;
+  return (
+    <span className="pill spaced" data-testid="origin-kind">
+      {agreement ? `${label} · ${claim.preference_agreement}` : label}
+    </span>
+  );
+}
+
 function ClaimCard({ claim }: { claim: Claim }) {
   const t = useT();
   // evidence[0] is the claim's own source; the rest compare it with other statements.
   const others = claim.evidence.slice(1);
   return (
     <div className="claim" data-testid="claim">
-      <div className="claim-value">{claim.value}</div>
+      <div className="claim-value">
+        {claim.value}
+        <OriginKind claim={claim} />
+      </div>
       {claim.value_as_printed && claim.value_as_printed !== claim.value && (
         <div className="muted">“{claim.value_as_printed}”</div>
       )}
@@ -123,13 +140,16 @@ function OriginPicture({ claims }: { claims: Claim[] }) {
     <div className="picture" data-testid="origin-picture">
       {PICTURE_COLUMNS.map((type) => {
         const column = claims.filter((c) => c.claim_type === type);
-        const conflict = new Set(column.map((c) => c.value)).size > 1;
+        // Only statements of the same kind are linked as contradicting (D-048).
+        const conflict = column.some((c) => c.evidence.some((ev) => ev.relation === "contradicts"));
+        const kinds = column.some((c) => c.origin_kind === "preferential");
         return (
           <div key={type} className="picture-col" data-claim-type={type}>
             <h3>
               {t.claimLabels[type]}
               {conflict && <span className="pill pill-bad spaced">{t.pictureConflict}</span>}
             </h3>
+            {kinds && <p className="note compact">{t.pictureKindsNote}</p>}
             {column.length === 0 ? (
               <p className="muted">{t.pictureMissing}</p>
             ) : (

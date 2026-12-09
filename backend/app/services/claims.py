@@ -12,6 +12,12 @@ the same type: same value = corroboration ("supports"), different value =
 "contradicts". Whether a contradiction is a problem is decided by rules (Stage 5)
 and by people, not here.
 
+Each declared origin also carries its kind (D-048): non-preferential, preferential
+(with the agreement the document names) or "not_stated". The kind comes only from
+words printed on the document ("Preferential origin:", "Origin type:"), never from
+its title; the origin in your product data is "not_stated". Only statements of the
+same kind are linked as supporting or contradicting each other (rules.base.comparable).
+
 Fields the system did not understand and nobody corrected are not turned into
 claims; they are listed as "needs review" instead of being guessed.
 """
@@ -34,6 +40,7 @@ from app.db.models import (
     SourceRecord,
     Supplier,
 )
+from app.rules.base import ClaimFact, Place, comparable
 from app.services.matching import effective_value
 
 # Document field -> claim type.
@@ -55,6 +62,50 @@ CLAIM_LABELS = {
     "declared_origin": "Declared origin",
     "manufacturer": "Manufacturer",
 }
+
+
+def statement_kind(extraction: DocumentExtraction) -> str:
+    """Kind of origin a declared-origin field states (D-048).
+
+    The line's own label wins ("Preferential origin: EU"); else the document's
+    "Origin type" field, as reviewed (a rejected or unreadable one does not count);
+    else "not_stated". Two different readable origin types on one document also give
+    "not_stated": a person has to say which applies.
+    """
+    line_kind = (extraction.details or {}).get("origin_kind")
+    if line_kind:
+        return line_kind
+    kinds = {
+        effective_value(e)
+        for e in extraction.document.extractions
+        if e.field_name == "origin_kind" and effective_value(e)
+    }
+    return kinds.pop() if len(kinds) == 1 else "not_stated"
+
+
+def document_agreement(document: Document) -> str | None:
+    """The agreement a document names (as reviewed), or None."""
+    return next(
+        (
+            effective_value(e)
+            for e in document.extractions
+            if e.field_name == "preference_agreement" and effective_value(e)
+        ),
+        None,
+    )
+
+
+def _as_fact(claim: OriginClaim) -> ClaimFact:
+    """Just enough of a claim to ask rules.base.comparable."""
+    return ClaimFact(
+        claim_type=claim.claim_type,
+        value=claim.value,
+        source_kind=claim.source_kind,
+        asserted_by=claim.asserted_by,
+        place=Place(label=""),
+        origin_kind=claim.origin_kind,
+        agreement=claim.preference_agreement,
+    )
 
 
 @dataclass
@@ -197,6 +248,7 @@ def build_claims(session: Session, case: InvestigationCase) -> BuildSummary:
                 product.source_record,
                 asserted_by=PRODUCT_MASTER_DATA,
                 source_kind="master_data",
+                origin_kind="not_stated",
             )
 
     # 2. The case's documents.
@@ -219,11 +271,19 @@ def build_claims(session: Session, case: InvestigationCase) -> BuildSummary:
     }
     for document in documents:
         asserted_by, issuer_supplier, asserted_on = _document_facts(document, confirmed_supplier)
+        agreement = document_agreement(document)
         for e in document.extractions:
             claim_type = FIELD_TO_CLAIM.get(e.field_name)
             value = effective_value(e)
             if claim_type is None or value is None:
                 continue
+            kind: dict = {}
+            if claim_type == "declared_origin":
+                origin_kind = statement_kind(e)
+                kind = {
+                    "origin_kind": origin_kind,
+                    "preference_agreement": agreement if origin_kind == "preferential" else None,
+                }
             add(
                 claim_type,
                 value,
@@ -235,12 +295,15 @@ def build_claims(session: Session, case: InvestigationCase) -> BuildSummary:
                 source_kind="document",
                 document_id=document.id,
                 extraction_id=e.id,
+                **kind,
             )
 
     session.add_all(claims)
     session.flush()
 
     # 3. Evidence: each claim's own source, then agreement/disagreement with others.
+    # Declared origins of different kinds answer different questions: not linked.
+    facts = {id(c): _as_fact(c) for c in claims}
     for claim in claims:
         label = CLAIM_LABELS[claim.claim_type]
         claim.evidence.append(
@@ -253,6 +316,10 @@ def build_claims(session: Session, case: InvestigationCase) -> BuildSummary:
         )
         for other in claims:
             if other is claim or other.claim_type != claim.claim_type:
+                continue
+            if claim.claim_type == "declared_origin" and not comparable(
+                facts[id(claim)], facts[id(other)]
+            ):
                 continue
             same = other.value == claim.value
             summary.contradictions += 0 if same else 1

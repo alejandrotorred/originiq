@@ -131,6 +131,43 @@ def normalize_country(value: str) -> str | None:
     return COUNTRY_NAMES.get(key)
 
 
+# "EU" is not a country: in the EU it is only used for preferential origin (D-048).
+EU_NAMES = frozenset({"eu", "european union", "union europea", "ue"})
+EU = "EU"
+
+
+def is_eu(value: str) -> bool:
+    """ "EU", "European Union", "Unión Europea" -> True."""
+    key = re.sub(r"[^a-z ]+", "", strip_accents(value).lower()).strip()
+    return re.sub(r"\s+", " ", key) in EU_NAMES
+
+
+# Kind of origin a statement is about (D-048). Words in English and Spanish.
+ORIGIN_KIND_WORDS = {
+    "preferential": "preferential",
+    "preferential origin": "preferential",
+    "preferencial": "preferential",
+    "origen preferencial": "preferential",
+    "non preferential": "non_preferential",
+    "nonpreferential": "non_preferential",
+    "not preferential": "non_preferential",
+    "non preferential origin": "non_preferential",
+    "no preferencial": "non_preferential",
+    "origen no preferencial": "non_preferential",
+}
+
+
+def normalize_origin_kind(value: str) -> str | None:
+    """ "Non-preferential" -> "non_preferential"; "Preferencial" -> "preferential"."""
+    key = re.sub(r"[^a-z]+", " ", strip_accents(value).lower()).strip()
+    return ORIGIN_KIND_WORDS.get(key)
+
+
+def agreement_key(value: str | None) -> str:
+    """Agreement name -> comparison key ("EU-Japan EPA" == "eu japan epa"); "" if none."""
+    return re.sub(r"[^a-z0-9]+", " ", strip_accents(value or "").lower()).strip()
+
+
 def normalize_hs_code(value: str) -> str | None:
     """Declared HS/tariff code -> digits only (6 to 10 digits); None if not valid."""
     digits = re.sub(r"[\s.\-]+", "", value)
