@@ -489,6 +489,9 @@ export type Mention = {
   raw_value: string;
 };
 
+// An origin line about another part number in a multi-product document (D-052).
+export type SetAside = Mention & { value: string | null; part_number: string };
+
 export type SourceRef = {
   kind: "document_page" | "spreadsheet_row";
   label: string;
@@ -543,6 +546,7 @@ export type CaseDetail = {
   matches: Match[];
   unmatched: Mention[];
   needs_review: Mention[];
+  set_aside: SetAside[];
   claims: Claim[];
   flags: Flag[];
   dimensions: Dimension[];

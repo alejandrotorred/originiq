@@ -295,6 +295,12 @@ EN: dict[str, str] = {
     "rep.th.who": "Who",
     "rep.th.details": "Details",
     "rep.gap.missing_types": "Evidence types not in the case: {names}.",
+    "rep.claims.set_aside_title": "Lines about other products (not used)",
+    "rep.claims.set_aside_note": (
+        "These documents list several part numbers. Only the lines under this case's "
+        "product are used above; these lines are about other part numbers."
+    ),
+    "rep.claims.set_aside_line": '{label} "{raw}" under part number {part} in {doc}',
     "rep.gap.unreadable": (
         '{label} "{raw}" in {doc} could not be read; a reviewer must correct it before '
         "it counts as evidence."
@@ -869,6 +875,12 @@ ES: dict[str, str] = {
     "rep.th.who": "Quién",
     "rep.th.details": "Detalles",
     "rep.gap.missing_types": "Tipos de prueba que faltan en el caso: {names}.",
+    "rep.claims.set_aside_title": "Líneas de otros productos (no se usan)",
+    "rep.claims.set_aside_note": (
+        "Estos documentos listan varios números de pieza. Arriba solo se usan las líneas "
+        "bajo el producto de este caso; estas líneas son de otros números de pieza."
+    ),
+    "rep.claims.set_aside_line": "{label} «{raw}» bajo el número de pieza {part} en {doc}",
     "rep.gap.unreadable": (
         "{label} «{raw}» en {doc} no se pudo leer; un revisor debe corregirlo antes de "
         "que cuente como prueba."

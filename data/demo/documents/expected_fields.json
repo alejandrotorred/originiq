@@ -11,6 +11,10 @@
       ["manufacturing_country", 1, "Werkstrasse 14, Kassel, Germany", "DE", "0.90"],
       ["part_number", 1, "QC-BL60-24", "QCBL6024", "0.95"],
       ["declared_origin", 1, "Germany", "DE", "0.95"],
+      ["part_number", 1, "QC-FN12-05", "QCFN1205", "0.95"],
+      ["declared_origin", 1, "China", "CN", "0.95"],
+      ["part_number", 1, "QC-HX220-48", "QCHX22048", "0.95"],
+      ["declared_origin", 1, "Czechia", "CZ", "0.95"],
       ["valid_from", 1, "01.07.2026", "2026-07-01", "0.95"],
       ["valid_to", 1, "30.06.2027", "2027-06-30", "0.95"]
     ]

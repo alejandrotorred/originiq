@@ -34,6 +34,7 @@ import {
   type FlagDecision,
   type Match,
   type Mention,
+  type SetAside,
   type SourceRef,
 } from "@/lib/api";
 import type { Copy } from "@/lib/copy";
@@ -83,6 +84,26 @@ function MentionList({ title, intro, items, testId }: { title: string; intro: st
         {items.map((m) => (
           <li key={m.extraction_id}>
             {fieldLabel(t, m.field_name)}: “{m.raw_value}” — {m.document_name}{" "}
+            <Link href={`/documents/${m.document_id}`}>{t.openInDocument}</Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// Origin lines about other part numbers in a multi-product document (D-052).
+function SetAsideList({ items }: { items: SetAside[] }) {
+  const t = useT();
+  if (items.length === 0) return null;
+  return (
+    <section className="card" data-testid="set-aside">
+      <h2>{t.setAsideTitle}</h2>
+      <p className="note compact">{t.setAsideIntro}</p>
+      <ul className="plain-list">
+        {items.map((m) => (
+          <li key={m.extraction_id}>
+            {fieldLabel(t, m.field_name)}: “{m.raw_value}” {t.setAsideFor(m.part_number)} — {m.document_name}{" "}
             <Link href={`/documents/${m.document_id}`}>{t.openInDocument}</Link>
           </li>
         ))}
@@ -325,6 +346,8 @@ export default function CaseView({ caseId }: { caseId: string }) {
         items={detail.needs_review}
         testId="needs-review"
       />
+
+      <SetAsideList items={detail.set_aside} />
 
       <section className="card" aria-labelledby="matches-heading">
         <h2 id="matches-heading">{t.matchesTitle}</h2>

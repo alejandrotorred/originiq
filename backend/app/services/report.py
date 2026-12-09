@@ -479,6 +479,22 @@ def _claims(detail: CaseDetail, loc: str) -> str:
         if any(c.origin_kind == "preferential" for c in group):
             kinds = f'<p class="muted">{esc(t(loc, "rep.claims.kinds_note"))}</p>'
         parts.append(f"<h3>{title}</h3>{kinds}<table>{head}<tbody>{rows}</tbody></table>")
+    if detail.set_aside:  # lines about other part numbers (D-052)
+        lines = [
+            t(
+                loc,
+                "rep.claims.set_aside_line",
+                label=word(loc, "field", s.field_name),
+                raw=s.raw_value,
+                part=s.part_number,
+                doc=s.document_name,
+            )
+            for s in detail.set_aside
+        ]
+        parts.append(
+            f"<h3>{esc(t(loc, 'rep.claims.set_aside_title'))}</h3>"
+            f'<p class="muted">{esc(t(loc, "rep.claims.set_aside_note"))}</p>' + _list(lines, "")
+        )
     return "".join(parts)
 
 

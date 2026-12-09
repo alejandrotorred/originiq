@@ -72,6 +72,13 @@ class MentionOut(BaseModel):
     raw_value: str
 
 
+class SetAsideOut(MentionOut):
+    """An origin line about another part number in a multi-product document (D-052)."""
+
+    value: str | None  # as reviewed (correction, else the reading)
+    part_number: str  # the part number printed above it
+
+
 class SourceRef(BaseModel):
     kind: str  # "document_page" | "spreadsheet_row"
     label: str  # e.g. "case2_invoice.pdf · page 1" or "suppliers.csv · row 3"
@@ -245,6 +252,8 @@ class CaseDetail(BaseModel):
     matches: list[MatchOut]
     unmatched: list[MentionOut]
     needs_review: list[MentionOut]
+    # Origin lines left out because they are about another part number (D-052).
+    set_aside: list[SetAsideOut] = []
     claims: list[ClaimOut]
     flags: list[FlagOut]
     dimensions: list[DimensionOut]

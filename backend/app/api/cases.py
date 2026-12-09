@@ -46,6 +46,7 @@ from app.schemas.cases import (
     MatchOut,
     MentionOut,
     RuleOut,
+    SetAsideOut,
     SourceRef,
     UnconfirmedReadingOut,
 )
@@ -224,6 +225,10 @@ def detail_out(
     mentions = matching.case_mentions(session, case)
     # A mention is "unmatched" when no candidate is confirmed or still open for it.
     resolved = {c.extraction_id for c in candidates if c.status != "rejected"}
+    # Other products' part numbers in a multi-product document are not "unmatched" (D-052).
+    for scope in claims.case_scopes(session, case).values():
+        resolved |= scope.set_aside
+    set_aside = claims.set_aside_lines(session, case)
     claim_rows = session.scalars(
         select(OriginClaim)
         .where(OriginClaim.case_id == case.id)
@@ -252,6 +257,14 @@ def detail_out(
         matches=[match_out(c) for c in candidates],
         unmatched=[mention_out(e) for e in mentions if e.id not in resolved],
         needs_review=[mention_out(e) for e in claims.needs_review(session, case)],
+        set_aside=[
+            SetAsideOut(
+                **mention_out(s.extraction).model_dump(),
+                value=matching.effective_value(s.extraction),
+                part_number=s.part_number,
+            )
+            for s in set_aside
+        ],
         claims=[claim_out(c, locale) for c in claim_rows],
         flags=[flag_out(f, decisions[f.id], locale) for f in flag_rows],
         dimensions=[

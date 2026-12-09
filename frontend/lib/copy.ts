@@ -249,6 +249,10 @@ const en = {
   needsReviewIntro:
     "These values could not be understood, so they are not used. Correct them on the document screen, then analyse again.",
   openInDocument: "review",
+  setAsideTitle: "Lines about other products (not used)",
+  setAsideIntro:
+    "These documents list several part numbers. Only the lines under this case's product are used; the lines below are about other part numbers, so they are left out. If one of them is really this product, confirm its part number in the matches below and analyse again.",
+  setAsideFor: (part: string) => `under part number ${part}`,
 
   pictureTitle: "Origin picture",
   pictureIntro:
@@ -862,6 +866,10 @@ const es: Copy = {
   needsReviewIntro:
     "Estos valores no se pudieron entender, así que no se usan. Corrígelos en la pantalla del documento y vuelve a analizar.",
   openInDocument: "revisar",
+  setAsideTitle: "Líneas de otros productos (no se usan)",
+  setAsideIntro:
+    "Estos documentos listan varios números de pieza. Solo se usan las líneas bajo el producto de este caso; las de abajo son de otros números de pieza, así que se dejan fuera. Si alguna es en realidad este producto, confirma su número de pieza en las coincidencias de abajo y vuelve a analizar.",
+  setAsideFor: (part: string) => `bajo el número de pieza ${part}`,
 
   pictureTitle: "Mapa de origen",
   pictureIntro:

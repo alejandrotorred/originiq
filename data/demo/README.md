@@ -55,7 +55,7 @@ Eight synthetic PDFs, one fact per `Label: value` line. `expected_fields.json` l
 | Case | File | Type | What to notice |
 |---|---|---|---|
 | 1 clean | `case1_invoice.pdf` | invoice | origin DE, ships from Kassel DE |
-| 1 clean | `case1_declaration.pdf` | declaration | manufacturer Quorvane, origin DE, valid to 2027-06-30 |
+| 1 clean | `case1_declaration.pdf` | declaration | manufacturer Quorvane, valid to 2027-06-30; lists three products: QC-BL60-24 (the case product) DE, QC-FN12-05 CN, QC-HX220-48 CZ. Only the case product's line counts (D-052) |
 | 2 trader | `case2_invoice.pdf` | invoice | seller Tessaline (IE), ships from Rotterdam NL, **no origin printed** |
 | 2 trader | `case2_certificate.pdf` | certificate | manufacturer **Velmora** (VN), origin VN |
 | 2 trader | `case2_declaration.pdf` | declaration | manufacturer named as **Tessaline**; valid 2024-05-10 to 2025-05-09, so it **does not cover** the invoice of 2026-11-02; slash dates are **ambiguous** (confidence 0.70) |

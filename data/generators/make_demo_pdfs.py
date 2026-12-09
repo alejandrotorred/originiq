@@ -56,8 +56,19 @@ DOCUMENTS: dict[str, tuple[str, list[list[str]]]] = {
                 "Manufacturer: Quorvane Components GmbH",
                 "Manufacturing site: Werkstrasse 14, Kassel, Germany",
                 "",
+                # A long-term declaration for several products (D-052): only the
+                # QC-BL60-24 block is about the case product. The other origins
+                # must not contradict it (no false R002 / R011 / R005 / R009).
                 "Part number: QC-BL60-24",
+                "Description: Brushless DC motor 24V, 60 W",
                 "Country of origin: Germany",
+                "Part number: QC-FN12-05",
+                "Description: Cooling fan 12V, 50 mm",
+                "Country of origin: China",
+                "Part number: QC-HX220-48",
+                "Description: Motor housing 48V",
+                "Country of origin: Czechia",
+                "",
                 "Valid from: 01.07.2026",
                 "Valid until: 30.06.2027",
                 "",

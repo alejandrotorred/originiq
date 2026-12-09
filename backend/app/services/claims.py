@@ -20,6 +20,10 @@ same kind are linked as supporting or contradicting each other (rules.base.compa
 
 Fields the system did not understand and nobody corrected are not turned into
 claims; they are listed as "needs review" instead of being guessed.
+
+In a document that lists several part numbers, an origin line counts only when it
+sits under the case product's part number (D-052, app.services.product_scope);
+lines about other products are set aside and listed, never turned into claims.
 """
 
 import uuid
@@ -42,6 +46,7 @@ from app.db.models import (
 )
 from app.rules.base import ClaimFact, Place, comparable
 from app.services.matching import effective_value
+from app.services.product_scope import DocumentScope, Line, document_scope
 
 # Document field -> claim type.
 FIELD_TO_CLAIM = {
@@ -113,11 +118,91 @@ class BuildSummary:
     claims: int = 0
     evidence: int = 0
     contradictions: int = 0
+    set_aside: int = 0
     needs_review: list[dict] = field(default_factory=list)
 
 
+def _lines(document: Document) -> list[Line]:
+    return [
+        Line(
+            id=e.id,
+            field_name=e.field_name,
+            page=e.page_number,
+            start=e.span_start,
+            value=effective_value(e),
+            raw=e.raw_value,
+        )
+        for e in document.extractions
+    ]
+
+
+def case_scopes(
+    session: Session, case: InvestigationCase, documents: list[Document] | None = None
+) -> dict[uuid.UUID, DocumentScope]:
+    """Product scope of each of the case's documents (D-052), by document id."""
+    if documents is None:
+        documents = list(
+            session.scalars(
+                select(Document)
+                .where(Document.case_id == case.id)
+                .options(selectinload(Document.extractions))
+            )
+        )
+    identifiers: frozenset[str] | None = None
+    confirmed: frozenset = frozenset()
+    if case.product_id:
+        product = session.scalar(
+            select(Product)
+            .where(Product.id == case.product_id)
+            .options(selectinload(Product.identifiers))
+        )
+        assert product is not None
+        identifiers = frozenset(i.value for i in product.identifiers)
+        confirmed = frozenset(
+            session.scalars(
+                select(EntityMatchCandidate.extraction_id).where(
+                    EntityMatchCandidate.case_id == case.id,
+                    EntityMatchCandidate.product_id == case.product_id,
+                    EntityMatchCandidate.status == "confirmed",
+                )
+            )
+        )
+    return {d.id: document_scope(_lines(d), identifiers, confirmed) for d in documents}
+
+
+@dataclass(frozen=True)
+class SetAside:
+    """An origin line left out because it is about another part number (D-052)."""
+
+    extraction: DocumentExtraction
+    part_number: str  # as printed
+
+
+def set_aside_lines(session: Session, case: InvestigationCase) -> list[SetAside]:
+    """Claim fields in the case's documents that are about another product."""
+    documents = list(
+        session.scalars(
+            select(Document)
+            .where(Document.case_id == case.id)
+            .options(selectinload(Document.extractions))
+            .order_by(Document.file_name)
+        )
+    )
+    scopes = case_scopes(session, case, documents)
+    out = []
+    for document in documents:
+        scope = scopes[document.id]
+        for e in sorted(document.extractions, key=lambda e: (e.page_number, e.span_start)):
+            if e.field_name in FIELD_TO_CLAIM and e.id in scope.set_aside:
+                out.append(SetAside(e, scope.part_raw[scope.part_of[e.id]]))
+    return out
+
+
 def needs_review(session: Session, case: InvestigationCase) -> list[DocumentExtraction]:
-    """Claim fields in the case's documents that have no usable value yet."""
+    """Claim fields in the case's documents that have no usable value yet.
+
+    Fields about another product (D-052) are not listed: nobody needs to review them.
+    """
     query = (
         select(DocumentExtraction)
         .join(Document)
@@ -128,7 +213,13 @@ def needs_review(session: Session, case: InvestigationCase) -> list[DocumentExtr
         )
         .options(selectinload(DocumentExtraction.document))
     )
-    return [e for e in session.scalars(query) if effective_value(e) is None]
+    pending = [e for e in session.scalars(query) if effective_value(e) is None]
+    if not pending:
+        return pending
+    set_aside: set = set()
+    for scope in case_scopes(session, case).values():
+        set_aside |= scope.set_aside
+    return [e for e in pending if e.id not in set_aside]
 
 
 def _document_source(session: Session, extraction: DocumentExtraction) -> SourceRecord:
@@ -269,13 +360,18 @@ def build_claims(session: Session, case: InvestigationCase) -> BuildSummary:
         )
         if m.supplier_id
     }
+    scopes = case_scopes(session, case, list(documents))
     for document in documents:
         asserted_by, issuer_supplier, asserted_on = _document_facts(document, confirmed_supplier)
         agreement = document_agreement(document)
+        set_aside = scopes[document.id].set_aside
         for e in document.extractions:
             claim_type = FIELD_TO_CLAIM.get(e.field_name)
             value = effective_value(e)
             if claim_type is None or value is None:
+                continue
+            if e.id in set_aside:
+                summary.set_aside += 1  # about another part number (D-052)
                 continue
             kind: dict = {}
             if claim_type == "declared_origin":

@@ -42,6 +42,7 @@ from app.db.models import (
 )
 from app.rules.base import CaseFacts, ClaimFact, DocFact, FieldFact, Finding, Place, Rule
 from app.rules.definitions import RULES, RULES_BY_ID
+from app.services.claims import case_scopes
 from app.services.matching import effective_value
 
 FLAG_DECISIONS = {"accept": "accepted", "dismiss": "dismissed", "needs_info": "needs_info"}
@@ -172,6 +173,10 @@ def load_facts(session: Session, case: InvestigationCase) -> CaseFacts:
             ),
         )
 
+    # Fields about another part number in a multi-product document are not shown to
+    # the rules at all (D-052): R005 and R009 must not flag every other product listed.
+    scopes = case_scopes(session, case, list(documents))
+
     return CaseFacts(
         check_date=case.check_date or date.today(),
         supplier_role=supplier_role,
@@ -201,6 +206,7 @@ def load_facts(session: Session, case: InvestigationCase) -> CaseFacts:
                 fields=tuple(
                     field_fact(d, e)
                     for e in sorted(d.extractions, key=lambda e: (e.page_number, e.span_start))
+                    if e.id not in scopes[d.id].set_aside
                 ),
             )
             for d in documents

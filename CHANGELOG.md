@@ -222,3 +222,9 @@
 - Demo Case 2: R006 now says the declaration does not cover the invoice of 2026-11-02; Case 2 has 7 open flags (a third R009 for "valid from"). The answer key (rules per case) does not change. Decided R006 flags reopen once.
 - Fixed: a flag that rested on an unconfirmed reading of a field with no label would have failed to load (D-050).
 - Tests: 10 new, 8 updated; 488 backend tests pass; lint, types, production build; benchmark re-run (precision and recall still 1.00). Browser: Case 2 in EN, Spanish texts through the API.
+
+## 2026-12-09 — Review proposal 4: declarations that list several products
+- In a document that prints two or more different part numbers, each origin line (declared origin, manufacturing site) now belongs to the part number printed above it (D-052, `app/services/product_scope.py`). Only lines under the case product's part number (same identifier, or a match a person confirmed) become case data; lines about other part numbers are set aside: no claims, not "fields to review", not shown to the rules, so no false R002 / R011 and no R005 / R009 for every other product on the list. Lines before the first part number still count for the whole document.
+- The case page and the report list the set-aside lines ("Lines about other products (not used)", with the part number and a link to the document). Other products' part numbers no longer show as "No match found". EN and ES.
+- Demo Case 1: `case1_declaration.pdf` is now a long-term declaration for three products (QC-BL60-24 Germany, QC-FN12-05 China, QC-HX220-48 Czechia). Case 1 still has no flags; the answer key and the extraction key were updated (13 fields).
+- Tests: 11 new, 2 updated; 499 backend tests pass; lint, types, production build; benchmark re-run (precision and recall still 1.00, extraction exact). Browser: a check case "D-052 check: declaration lists three products (Claude test)" in EN and ES, and its report.
