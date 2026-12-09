@@ -22,8 +22,8 @@ def test_benchmark_on_the_golden_cases(db_session, workspace, upload_dir):
     case2 = result["cases"][1]
     assert case2["flags_found"] == ["R003", "R004", "R006", "R008", "R009"]
     assert case2["narrative"]["method"] == "template"
-    # 6 flags from 5 rules: one rule fires on two items. None reviewed yet.
-    assert case2["decisions_left"]["open_flags_to_review"] == 6
+    # 7 flags from 5 rules: R009 fires on three dates (D-051). None reviewed yet.
+    assert case2["decisions_left"]["open_flags_to_review"] == 7
 
 
 def test_benchmark_markdown_leaves_the_manual_baseline_empty(db_session, workspace, upload_dir):

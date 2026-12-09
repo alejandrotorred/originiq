@@ -114,7 +114,8 @@ def test_dimensions_show_their_inputs(client, demo):
     assert dims["evidence_completeness"]["inputs"]["missing"] == ["tech_sheet", "bom"]
     assert dims["data_consistency"]["status"] == "bad"  # R004 is high severity
     states = {d["file_name"]: d["state"] for d in dims["document_freshness"]["inputs"]["documents"]}
-    assert states == {"case2_certificate.pdf": "current", "case2_declaration.pdf": "expired"}
+    # D-051: the declaration (2024-05-10 to 2025-05-09) does not cover the invoice of 2026-11-02.
+    assert states == {"case2_certificate.pdf": "current", "case2_declaration.pdf": "not_covering"}
     assert dims["origin_conflict"]["inputs"]["recorded"] == "IE"
 
 
@@ -148,7 +149,8 @@ def test_decisions_are_recorded_audited_and_kept_on_reanalysis(client, demo, db_
 def test_threshold_comes_from_the_rule_table(client, demo, db_session):
     rules = client.get(f"{base(demo)}/rules").json()
     r006 = next(r for r in rules if r["rule_id"] == "R006")
-    assert r006["params"] == {"max_age_months": 12} and r006["enabled"]
+    assert r006["params"] == {"max_age_months": 12, "max_age_months_declaration": 24}
+    assert r006["enabled"]
 
     # A 1-month limit makes the Case 2 certificate (2026-09-15, 2 months old) stale too.
     row = db_session.scalar(
@@ -174,8 +176,9 @@ def test_case_list_counts_open_flags(client, demo):
     case2 = next(
         c for c in client.get(f"{base(demo)}/cases").json() if c["title"].startswith("Case 2")
     )
-    assert case2["open_flags"] == 6
-    assert case2["flags_by_severity"] == {"high": 1, "medium": 2, "low": 2, "info": 1}
+    # R009 three times: two ambiguous dates plus "valid from", which R006 reads (D-051).
+    assert case2["open_flags"] == 7
+    assert case2["flags_by_severity"] == {"high": 1, "medium": 2, "low": 3, "info": 1}
 
 
 def test_flags_of_another_workspace_are_hidden(client, demo, db_session):
@@ -196,7 +199,7 @@ def test_freshness_is_right_before_the_rules_run(client, demo):
     assert detail["flags"] == []
     (fresh,) = [d for d in detail["dimensions"] if d["key"] == "document_freshness"]
     states = {d["file_name"]: d["state"] for d in fresh["inputs"]["documents"]}
-    assert states["case2_declaration.pdf"] == "expired"
+    assert states["case2_declaration.pdf"] == "not_covering"
     assert fresh["status"] == "bad"
 
 
@@ -299,8 +302,17 @@ def test_time_alone_does_not_reopen_a_decision(client, demo, db_session):
     case.check_date = date(2027, 6, 1)
     db_session.commit()
     again = flag_of(analyze(client, demo, 2)["case"], "R006")
-    assert again["inputs"]["check_date"] != r006["inputs"]["check_date"]
     assert again["review_status"] == "needs_info"
+
+
+def test_check_date_and_age_are_left_out_of_the_comparison():
+    """An "expired" or "stale" R006 flag lists the check date and age; they move daily."""
+    from app.services.flags import _comparable
+
+    then = {"valid_to": "2025-05-09", "check_date": "2026-12-01", "age_months": 3}
+    now = {"valid_to": "2025-05-09", "check_date": "2027-06-01", "age_months": 9}
+    assert _comparable("R006", "2", then) == _comparable("R006", "2", now)
+    assert _comparable("R006", "2", then) != _comparable("R006", "2", {**now, "valid_to": "x"})
 
 
 def test_decisions_saved_before_snapshots_still_hold(client, demo, db_session):

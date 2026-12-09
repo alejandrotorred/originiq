@@ -193,6 +193,110 @@ def test_r006_ignores_invoices():
     assert run("R006", CaseFacts(CHECK, documents=(old_invoice,))) == []
 
 
+# R006 v2 (D-051): validity against the invoice dates; age limit per type, only
+# for documents that print no end date.
+
+
+def declaration(start, end, issued=None, id_="decl", name="decl.pdf"):
+    fields = [field_("document_date", issued or start, ext=f"{id_}-date")]
+    if start:
+        fields.append(field_("valid_from", start, ext=f"{id_}-from"))
+    if end:
+        fields.append(field_("valid_to", end, ext=f"{id_}-to"))
+    return doc("origin_declaration", *fields, name=name, id_=id_)
+
+
+def invoice(day, id_="inv", name="invoice.pdf"):
+    return doc("invoice", field_("document_date", day, ext=f"{id_}-date"), name=name, id_=id_)
+
+
+def test_r006_invoice_inside_the_period_is_covered():
+    facts = CaseFacts(
+        CHECK, documents=(declaration("2026-07-01", "2027-06-30"), invoice("2026-10-14"))
+    )
+    assert run("R006", facts) == []
+
+
+def test_r006_invoice_outside_the_period_is_named():
+    facts = CaseFacts(
+        CHECK, documents=(declaration("2024-05-10", "2025-05-09"), invoice("2026-11-02"))
+    )
+    (finding,) = run("R006", facts)
+    assert str(finding.title) == "decl.pdf does not cover the invoice of 2026-11-02"
+    assert finding.inputs == {
+        "valid_from": "2024-05-10",
+        "valid_to": "2025-05-09",
+        "invoice_dates": ["2026-11-02"],
+    }
+    # The invoice first, then the period it falls outside.
+    assert [str(e.note) for e in finding.evidence] == [
+        "invoice dated 2026-11-02",
+        "valid from 2024-05-10",
+        "valid until 2025-05-09",
+    ]
+
+
+def test_r006_invoice_before_the_period_starts_is_not_covered():
+    facts = CaseFacts(
+        CHECK, documents=(declaration("2026-09-01", "2027-08-31"), invoice("2026-08-15"))
+    )
+    (finding,) = run("R006", facts)
+    assert finding.inputs["invoice_dates"] == ["2026-08-15"]
+
+
+def test_r006_a_renewed_declaration_covers_for_the_old_one():
+    old = declaration("2024-05-10", "2025-05-09", id_="old", name="old.pdf")
+    new = declaration("2026-01-01", "2026-12-31", id_="new", name="new.pdf")
+    facts = CaseFacts(CHECK, documents=(old, new, invoice("2026-11-02")))
+    # The invoice is covered by the new one; the old one is only expired on the check date.
+    (finding,) = run("R006", facts)
+    assert finding.document_id == "old" and "expired" in str(finding.title)
+
+
+def test_r006_only_invoices_outside_every_period_count():
+    facts = CaseFacts(
+        CHECK,
+        documents=(
+            declaration("2026-01-01", "2026-06-30"),
+            invoice("2026-03-01", id_="i1", name="march.pdf"),
+            invoice("2026-09-01", id_="i2", name="september.pdf"),
+        ),
+    )
+    (finding,) = run("R006", facts)
+    assert finding.inputs["invoice_dates"] == ["2026-09-01"]
+    assert "september.pdf" in str(finding.explanation)
+
+
+def test_r006_a_certificate_without_a_period_says_nothing_about_coverage():
+    cert = doc("origin_certificate", field_("document_date", "2026-09-15"), id_="cert")
+    facts = CaseFacts(CHECK, documents=(cert, invoice("2026-11-02")))
+    assert run("R006", facts) == []
+
+
+def test_r006_a_running_declaration_is_never_stale_by_age():
+    """A 24-month declaration issued 20 months ago is fine until its end date (the bug the
+    review found: v1 called it stale after 12 months)."""
+    facts = CaseFacts(CHECK, documents=(declaration("2025-04-01", "2027-03-31"),))
+    assert run("R006", facts) == []
+
+
+def test_r006_age_limit_per_type_when_no_end_date_is_printed():
+    decl_18 = declaration(None, None, issued="2025-06-01")
+    cert_18 = doc("origin_certificate", field_("document_date", "2025-06-01"))
+    assert run("R006", CaseFacts(CHECK, documents=(decl_18,))) == []  # limit 24
+    (finding,) = run("R006", CaseFacts(CHECK, documents=(cert_18,)))  # limit 12
+    assert finding.inputs["max_age_months"] == 12
+    decl_30 = declaration(None, None, issued="2024-06-01")
+    (finding,) = run("R006", CaseFacts(CHECK, documents=(decl_30,)))
+    assert finding.inputs["max_age_months"] == 24 and finding.inputs["age_months"] == 30
+
+
+def test_r006_without_invoices_falls_back_to_the_check_date():
+    facts = CaseFacts(CHECK, documents=(declaration("2024-05-10", "2025-05-09"),))
+    (finding,) = run("R006", facts)
+    assert "expired" in str(finding.title)
+
+
 # R007
 
 
@@ -243,12 +347,13 @@ def test_r009_only_unreviewed_low_confidence_fields_rules_use():
     d = doc(
         "origin_declaration",
         field_("declared_origin", None, raw="P.R. China", confidence="0.40", ext="a"),
-        field_("valid_from", "2024-05-10", confidence="0.70", ext="b"),  # no rule reads it
+        field_("valid_from", "2024-05-10", confidence="0.70", ext="b"),  # R006 reads it (D-051)
         field_("valid_to", "2025-05-09", confidence="0.70", status="confirmed", ext="c"),
         field_("document_date", "2024-05-10", confidence="0.70", ext="d"),
+        field_("document_number", "X-1", confidence="0.70", ext="e"),  # no rule reads it
     )
     findings = run("R009", CaseFacts(CHECK, documents=(d,)))
-    assert sorted(f.key for f in findings) == ["ext:a", "ext:d"]
+    assert sorted(f.key for f in findings) == ["ext:a", "ext:b", "ext:d"]
 
 
 def test_findings_always_carry_evidence():

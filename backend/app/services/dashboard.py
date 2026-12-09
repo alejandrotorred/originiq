@@ -97,7 +97,7 @@ def supplier_identity(session: Session, case: InvestigationCase) -> dict[str, An
     }
 
 
-def document_freshness(facts: CaseFacts, max_age_months: int) -> dict[str, Any]:
+def document_freshness(facts: CaseFacts, params: dict[str, Any]) -> dict[str, Any]:
     """Computed from the dates directly (same helper and threshold as R006), so it is
     right even before the rules have run."""
     docs = []
@@ -105,7 +105,7 @@ def document_freshness(facts: CaseFacts, max_age_months: int) -> dict[str, Any]:
         if d.doc_type not in ORIGIN_DOC_TYPES:
             continue
         issued, valid_to = d.first("document_date"), d.first("valid_to")
-        state, _ = freshness(d, facts.check_date, max_age_months)
+        state, _ = freshness(d, facts, params)
         docs.append(
             {
                 "document_id": str(d.id),
@@ -118,7 +118,7 @@ def document_freshness(facts: CaseFacts, max_age_months: int) -> dict[str, Any]:
     states = {d["state"] for d in docs}
     if not docs:
         status = "unknown"
-    elif "expired" in states:
+    elif states & {"expired", "not_covering"}:
         status = "bad"
     elif states & {"stale", "undated"}:
         status = "warn"
@@ -176,11 +176,11 @@ def dimensions(
             RuleDefinition.workspace_id == case.workspace_id, RuleDefinition.rule_id == "R006"
         )
     )
-    max_age = int({**r006.default_params, **(stored or {})}["max_age_months"])
+    r006_params = {**r006.default_params, **(stored or {})}
     return [
         evidence_completeness(facts),
         data_consistency(flags),
         supplier_identity(session, case),
-        document_freshness(facts, max_age),
+        document_freshness(facts, r006_params),
         origin_conflict(facts, flags),
     ]

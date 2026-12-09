@@ -286,7 +286,8 @@ const en = {
     evidence_completeness: "Counts document types present, not whether they are correct.",
     data_consistency: "Based on open flags R002, R004 and R005.",
     supplier_identity: "Based on matches between the documents' seller name and the case supplier.",
-    document_freshness: "Only declarations and certificates of origin are checked.",
+    document_freshness:
+      "Only declarations and certificates of origin are checked. Invoice dates stand in for import dates.",
     origin_conflict: "Document statements only; your own records are shown separately.",
   } as Record<string, string>,
   evidenceTypes: {
@@ -310,6 +311,7 @@ const en = {
   } as Record<string, string>,
   freshnessStates: {
     current: "current",
+    not_covering: "does not cover an invoice date",
     expired: "expired",
     stale: "too old",
     undated: "no date",
@@ -897,7 +899,8 @@ const es: Copy = {
     evidence_completeness: "Cuenta los tipos de documento presentes, no si son correctos.",
     data_consistency: "Basado en las alertas abiertas R002, R004 y R005.",
     supplier_identity: "Basado en las coincidencias entre el vendedor de los documentos y el proveedor del caso.",
-    document_freshness: "Solo se revisan declaraciones y certificados de origen.",
+    document_freshness:
+      "Solo se revisan declaraciones y certificados de origen. La fecha de la factura se usa en lugar de la fecha de importación.",
     origin_conflict: "Solo declaraciones de documentos; tus propios registros se muestran aparte.",
   } as Record<string, string>,
   evidenceTypes: {
@@ -921,6 +924,7 @@ const es: Copy = {
   } as Record<string, string>,
   freshnessStates: {
     current: "vigente",
+    not_covering: "no cubre la fecha de una factura",
     expired: "caducado",
     stale: "demasiado antiguo",
     undated: "sin fecha",

@@ -125,13 +125,16 @@ def _flag(case, rule_id):
 def test_case2_expiry_says_it_rests_on_the_unsure_date(client, demo):
     base, cid, case = _case2(client, demo)
     r006 = _flag(case, "R006")
-    (item,) = r006["unconfirmed_readings"]
-    assert item["field"] == "valid_to"
-    assert item["field_label"] == "valid to"
+    # R006 v2 (D-051) rests on the declaration's period: both of its dates are unsure.
+    # The invoice date it compares with was read with confidence, so it is not named.
+    readings = r006["unconfirmed_readings"]
+    assert [r["field"] for r in readings] == ["valid_from", "valid_to"]
+    assert [r["field_label"] for r in readings] == ["valid from", "valid to"]
+    item = readings[1]
     r009_fields = {
         f["evidence"][0]["extraction_id"] for f in case["flags"] if f["rule_id"] == "R009"
     }
-    assert item["extraction_id"] in r009_fields
+    assert {r["extraction_id"] for r in readings} <= r009_fields
     assert uuid.UUID(item["document_id"]) and Decimal(item["confidence"]) < THRESHOLD
     assert all(not f["unconfirmed_readings"] for f in case["flags"] if f["rule_id"] == "R009")
     # Flags that rest only on sure or master-data values say nothing.
@@ -145,7 +148,7 @@ def test_case2_expiry_says_it_rests_on_the_unsure_date(client, demo):
 @requires_db
 def test_case2_in_spanish(client, demo):
     base, cid, case = _case2(client, demo, {"Accept-Language": "es"})
-    (item,) = _flag(case, "R006")["unconfirmed_readings"]
+    item = _flag(case, "R006")["unconfirmed_readings"][1]
     assert item["field_label"] == "válido hasta"
     assert "· página " in item["label"]
     report = client.get(f"{base}/cases/{cid}/report", headers={"Accept-Language": "es"}).text
@@ -153,15 +156,19 @@ def test_case2_in_spanish(client, demo):
 
 
 @requires_db
-def test_confirming_the_date_clears_the_note_and_keeps_the_decision(client, demo):
-    """Confirming keeps the same value, so a decision on R006 still holds (D-046)."""
+def test_confirming_the_dates_clears_the_note_and_keeps_the_decision(client, demo):
+    """Confirming keeps the same values, so a decision on R006 still holds (D-046)."""
     base, cid, case = _case2(client, demo)
     r006 = _flag(case, "R006")
     res = client.post(
         f"{base}/flags/{r006['id']}/decision", json={"decision": "needs_info", "note": "asked"}
     )
     assert res.status_code == 200, res.text
-    ext = r006["unconfirmed_readings"][0]["extraction_id"]
+    first, ext = (r["extraction_id"] for r in r006["unconfirmed_readings"])
+    res = client.patch(f"{base}/extractions/{first}", json={"action": "confirm"})
+    assert res.status_code == 200, res.text
+    _, _, case = _case2(client, demo)
+    assert [r["field"] for r in _flag(case, "R006")["unconfirmed_readings"]] == ["valid_to"]
     res = client.patch(f"{base}/extractions/{ext}", json={"action": "confirm"})
     assert res.status_code == 200, res.text
     _, _, case = _case2(client, demo)

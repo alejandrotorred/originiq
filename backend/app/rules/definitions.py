@@ -28,6 +28,7 @@ from app.rules.base import (
     ClaimFact,
     DocFact,
     EvidenceRef,
+    FieldFact,
     Finding,
     Place,
     Rule,
@@ -43,6 +44,7 @@ RULE_FIELDS = (
     "manufacturer_name",
     "part_number",
     "document_date",
+    "valid_from",
     "valid_to",
     "bom_line",
 )
@@ -276,29 +278,131 @@ def r005_identifier_mismatch(facts: CaseFacts, params: dict[str, Any]) -> list[F
 # ---------------------------------------------------------------- R006
 
 
-def freshness(doc: DocFact, check_date: date, max_age: int) -> tuple[str, int | None]:
-    """State of an origin document on the check date: expired / stale / current / undated.
+# Origin documents can be judged on two dates (D-051):
+# - the invoice dates in the case, standing in for the import date: was the shipment
+#   covered by a declaration's validity period? This is what an audit asks.
+# - the case check date: is the document still current for the next shipments?
+# A document that prints an end date is judged by it; the age limit is only for
+# documents without one, and it differs per type (a long-term supplier's declaration
+# may run longer than a one-off certificate).
+
+
+def max_age_for(doc: DocFact, params: dict[str, Any]) -> int:
+    """The age limit (months) for an origin document without an end date."""
+    if doc.doc_type == "origin_declaration":
+        return int(params["max_age_months_declaration"])
+    return int(params["max_age_months"])
+
+
+def _date(f: FieldFact | None) -> date | None:
+    return date.fromisoformat(f.value) if f and f.value else None
+
+
+def invoice_dates(facts: CaseFacts) -> list[tuple[date, DocFact, FieldFact]]:
+    """(date, invoice, field) for every invoice in the case with a usable date."""
+    out = []
+    for doc in facts.documents:
+        issued = doc.first("document_date") if doc.doc_type == "invoice" else None
+        if issued:
+            out.append((date.fromisoformat(issued.value), doc, issued))
+    return sorted(out, key=lambda x: (x[0], x[1].file_name))
+
+
+def has_period(doc: DocFact) -> bool:
+    return bool(doc.first("valid_from") or doc.first("valid_to"))
+
+
+def covers(doc: DocFact, day: date) -> bool:
+    """True if the document's printed validity period includes the day.
+
+    A period with only one end is open on the other side."""
+    start, end = _date(doc.first("valid_from")), _date(doc.first("valid_to"))
+    return (start is None or start <= day) and (end is None or day <= end)
+
+
+def uncovered_invoices(doc: DocFact, facts: CaseFacts) -> list[tuple[date, DocFact, FieldFact]]:
+    """Invoices outside this document's period that no other origin document covers.
+
+    Only documents that print a period count: a certificate with no period says
+    nothing about which shipments it covers. When an old and a renewed declaration
+    are both in the case, the old one is not blamed for invoices the new one covers.
+    """
+    if doc.doc_type not in ORIGIN_DOC_TYPES or not has_period(doc):
+        return []
+    others = [
+        d
+        for d in facts.documents
+        if d.id != doc.id and d.doc_type in ORIGIN_DOC_TYPES and has_period(d)
+    ]
+    return [
+        inv
+        for inv in invoice_dates(facts)
+        if not covers(doc, inv[0]) and not any(covers(d, inv[0]) for d in others)
+    ]
+
+
+def freshness(doc: DocFact, facts: CaseFacts, params: dict[str, Any]) -> tuple[str, int | None]:
+    """State of an origin document: not_covering / expired / stale / current / undated.
 
     Shared by R006 and the dashboard, so both always agree. Returns (state, age in months).
     """
     valid_to, issued = doc.first("valid_to"), doc.first("document_date")
-    age = _months_between(date.fromisoformat(issued.value), check_date) if issued else None
-    if valid_to and date.fromisoformat(valid_to.value) < check_date:
+    age = _months_between(date.fromisoformat(issued.value), facts.check_date) if issued else None
+    if uncovered_invoices(doc, facts):
+        return "not_covering", age
+    if valid_to and date.fromisoformat(valid_to.value) < facts.check_date:
         return "expired", age
-    if age is not None and age > max_age:
+    if not valid_to and age is not None and age > max_age_for(doc, params):
         return "stale", age
     return ("current" if (issued or valid_to) else "undated"), age
 
 
+def _period_text(doc: DocFact) -> tuple[str, str]:
+    start, end = doc.first("valid_from"), doc.first("valid_to")
+    return (start.value if start else "…"), (end.value if end else "…")
+
+
+def _period_ref(f: FieldFact) -> EvidenceRef:
+    if f.field_name == "valid_to":
+        return EvidenceRef(f.place, Msg("ev.valid_until", valid_to=f.value))
+    return EvidenceRef(f.place, Msg("ev.valid_from", valid_from=f.value))
+
+
 def r006_expired_or_stale(facts: CaseFacts, params: dict[str, Any]) -> list[Finding]:
-    max_age = int(params["max_age_months"])
     findings = []
     for doc in facts.documents:
         if doc.doc_type not in ORIGIN_DOC_TYPES:
             continue
         valid_to, issued = doc.first("valid_to"), doc.first("document_date")
-        state, age = freshness(doc, facts.check_date, max_age)
-        if state == "expired" and valid_to:
+        state, age = freshness(doc, facts, params)
+        if state == "not_covering":
+            missed = uncovered_invoices(doc, facts)
+            dates = [d.isoformat() for d, _, _ in missed]
+            start, end = _period_text(doc)
+            period_fields = [f for f in (doc.first("valid_from"), valid_to) if f]
+            findings.append(
+                Finding(
+                    key=f"doc:{doc.id}",
+                    title=Msg("r006.not_covering.title", file=doc.file_name, dates=dates),
+                    explanation=Msg(
+                        "r006.not_covering.explanation",
+                        start=start,
+                        end=end,
+                        dates=dates,
+                        invoices=[inv.file_name for _, inv, _ in missed],
+                    ),
+                    evidence=[
+                        *[
+                            EvidenceRef(f.place, Msg("ev.invoice_dated", issued=d.isoformat()))
+                            for d, _, f in missed
+                        ],
+                        *[_period_ref(f) for f in period_fields],
+                    ],
+                    inputs={"valid_from": start, "valid_to": end, "invoice_dates": dates},
+                    document_id=doc.id,
+                )
+            )
+        elif state == "expired" and valid_to:
             findings.append(
                 Finding(
                     key=f"doc:{doc.id}",
@@ -316,6 +420,7 @@ def r006_expired_or_stale(facts: CaseFacts, params: dict[str, Any]) -> list[Find
                 )
             )
         elif state == "stale" and issued:
+            max_age = max_age_for(doc, params)
             findings.append(
                 Finding(
                     key=f"doc:{doc.id}",
@@ -582,14 +687,16 @@ RULES: tuple[Rule, ...] = (
     ),
     Rule(
         "R006",
-        "1",
+        "2",
         "Expired or stale document",
         "medium",
         "document_freshness",
-        "An origin declaration or certificate has expired, or is older than the configured age.",
-        "Request a current declaration.",
+        "An origin declaration or certificate does not cover the invoice dates in the case, "
+        "has expired on the check date, or (when it prints no end date) is older than the "
+        "limit for its type.",
+        "Request a declaration that covers the shipment dates.",
         r006_expired_or_stale,
-        {"max_age_months": 12},
+        {"max_age_months": 12, "max_age_months_declaration": 24},
         frozenset({"check_date", "age_months"}),
     ),
     Rule(

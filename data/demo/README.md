@@ -58,7 +58,7 @@ Eight synthetic PDFs, one fact per `Label: value` line. `expected_fields.json` l
 | 1 clean | `case1_declaration.pdf` | declaration | manufacturer Quorvane, origin DE, valid to 2027-06-30 |
 | 2 trader | `case2_invoice.pdf` | invoice | seller Tessaline (IE), ships from Rotterdam NL, **no origin printed** |
 | 2 trader | `case2_certificate.pdf` | certificate | manufacturer **Velmora** (VN), origin VN |
-| 2 trader | `case2_declaration.pdf` | declaration | manufacturer named as **Tessaline**; **expired** 2025; slash dates are **ambiguous** (confidence 0.70) |
+| 2 trader | `case2_declaration.pdf` | declaration | manufacturer named as **Tessaline**; valid 2024-05-10 to 2025-05-09, so it **does not cover** the invoice of 2026-11-02; slash dates are **ambiguous** (confidence 0.70) |
 | 3 conflict | `case3_invoice.pdf` | invoice | origin **Germany** |
 | 3 conflict | `case3_declaration.pdf` | declaration | origin **"P.R. China"** (not understood, 0.40 → reviewer corrects to CN); part **TV-PS4810-B** ≠ TV-PS4810 |
 | 3 conflict | `case3_bom.pdf` | BOM, 2 pages | lines 3 and 5 have **no origin**, line 6 has **no quantity** |
@@ -68,5 +68,5 @@ Eight synthetic PDFs, one fact per `Label: value` line. `expected_fields.json` l
 | Case | Flags | Why |
 |---|---|---|
 | 1 | none | everything agrees; a manufacturing site in DE supports the recorded origin |
-| 2 | R003, R004, R006, R008, R009 | ERP origin IE = HQ country; two manufacturer names; declaration expired; ships from NL, declared VN, no manufacturing site; ambiguous slash dates not yet checked |
+| 2 | R003, R004, R006, R008, R009 | ERP origin IE = HQ country; two manufacturer names; declaration does not cover the invoice date (R006 v2, D-051); ships from NL, declared VN, no manufacturing site; ambiguous slash dates not yet checked |
 | 3 | R005, R007, R008, R009 before review; **R002, R005, R007** after correcting "P.R. China" to China | part TV-PS4810-B; BOM gaps; the unreadable origin hides the DE/CN conflict until a person corrects it |

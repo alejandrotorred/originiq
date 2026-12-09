@@ -22,6 +22,7 @@ from app.db.models import (
     SourceRecord,
 )
 from app.i18n import DEFAULT_LOCALE, localize_label, localized, rule_text, t
+from app.i18n.messages import MESSAGES
 from app.rules.definitions import RULES, RULES_BY_ID
 from app.schemas.cases import (
     AnalyzeOut,
@@ -145,6 +146,12 @@ def claim_out(c: OriginClaim, locale: str = DEFAULT_LOCALE) -> ClaimOut:
     )
 
 
+def field_label(field: str, locale: str) -> str:
+    """A field name in words; a field with no label yet is shown by its name."""
+    key = f"field.{field}"
+    return t(locale, key) if key in MESSAGES[DEFAULT_LOCALE] else field.replace("_", " ")
+
+
 def flag_out(flag: RiskFlag, decisions: list, locale: str = DEFAULT_LOCALE) -> FlagOut:
     """A flag for the API, its texts in the requested language (D-041)."""
     rule = RULES_BY_ID[flag.rule_id]
@@ -168,7 +175,7 @@ def flag_out(flag: RiskFlag, decisions: list, locale: str = DEFAULT_LOCALE) -> F
         unconfirmed_readings=[
             UnconfirmedReadingOut(
                 **{k: v for k, v in r.items() if k != "label"},
-                field_label=t(locale, f"field.{r['field']}"),
+                field_label=field_label(r["field"], locale),
                 label=localize_label(r["label"], locale) or r["label"],
             )
             for r in flag.unconfirmed_readings or []

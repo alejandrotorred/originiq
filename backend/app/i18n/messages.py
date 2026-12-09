@@ -67,6 +67,8 @@ EN: dict[str, str] = {
     "ev.part_number": "part number “{part}”",
     "ev.product_record": "product {sku} record",
     "ev.valid_until": "valid until {valid_to}",
+    "ev.valid_from": "valid from {valid_from}",
+    "ev.invoice_dated": "invoice dated {issued}",
     "ev.dated": "dated {issued}",
     "ev.no_bom_lines": "no BOM lines found",
     "ev.bom_line_missing": "line {line}: {missing}",
@@ -85,6 +87,7 @@ EN: dict[str, str] = {
     "field.part_number": "part number",
     "field.document_date": "document date",
     "field.valid_to": "valid to",
+    "field.valid_from": "valid from",
     "field.bom_line": "bom line",
     "field.origin_kind": "origin type",
     "field.preference_agreement": "preferential agreement",
@@ -171,14 +174,21 @@ EN: dict[str, str] = {
     "r005.match.rejected": "the possible match was rejected",
     "r005.match.none": "no possible match was found",
     # -------------------------------------------------- R006
+    "r006.not_covering.title": "{file} does not cover the invoice of {dates}",
+    "r006.not_covering.explanation": (
+        "The document is valid from {start} to {end}. The invoice dated {dates} "
+        "({invoices}) falls outside that period, and no other origin document in the case "
+        "covers it. The invoice date stands in for the import date; check which declaration "
+        "covered the shipment."
+    ),
     "r006.expired.title": "{file} expired on {valid_to}",
     "r006.expired.explanation": (
         "The document is valid until {valid_to}, before the case check date {check_date}."
     ),
     "r006.stale.title": "{file} is {age} months old",
     "r006.stale.explanation": (
-        "The document is dated {issued}, {age} months before the check date; documents "
-        "older than {max_age} months count as stale."
+        "The document is dated {issued}, {age} months before the check date, and prints no "
+        "end date; documents of this type older than {max_age} months count as stale."
     ),
     # -------------------------------------------------- R007
     "r007.empty.title": "{file} has no readable lines",
@@ -413,6 +423,7 @@ EN: dict[str, str] = {
     "rep.rel.contradicts": "contradicts",
     "rep.rel.context": "context",
     "rep.fresh.current": "current",
+    "rep.fresh.not_covering": "does not cover an invoice date",
     "rep.fresh.stale": "stale",
     "rep.fresh.expired": "expired",
     "rep.fresh.undated": "undated",
@@ -623,6 +634,8 @@ ES: dict[str, str] = {
     "ev.part_number": "referencia «{part}»",
     "ev.product_record": "ficha del producto {sku}",
     "ev.valid_until": "válido hasta {valid_to}",
+    "ev.valid_from": "válido desde {valid_from}",
+    "ev.invoice_dated": "factura con fecha {issued}",
     "ev.dated": "con fecha {issued}",
     "ev.no_bom_lines": "no se encontraron líneas en la lista de materiales",
     "ev.bom_line_missing": "línea {line}: {missing}",
@@ -639,6 +652,7 @@ ES: dict[str, str] = {
     "field.part_number": "referencia",
     "field.document_date": "fecha del documento",
     "field.valid_to": "válido hasta",
+    "field.valid_from": "válido desde",
     "field.bom_line": "línea de la lista de materiales",
     "field.origin_kind": "tipo de origen",
     "field.preference_agreement": "acuerdo preferencial",
@@ -733,6 +747,13 @@ ES: dict[str, str] = {
     "r005.match.rejected": "la posible coincidencia fue rechazada",
     "r005.match.none": "no se encontró ninguna posible coincidencia",
     # -------------------------------------------------- R006
+    "r006.not_covering.title": "{file} no cubre la factura del {dates}",
+    "r006.not_covering.explanation": (
+        "El documento es válido del {start} al {end}. La factura con fecha {dates} "
+        "({invoices}) queda fuera de ese periodo, y ningún otro documento de origen del caso "
+        "la cubre. La fecha de la factura se usa en lugar de la fecha de importación; "
+        "compruebe qué declaración cubría el envío."
+    ),
     "r006.expired.title": "{file} caducó el {valid_to}",
     "r006.expired.explanation": (
         "El documento es válido hasta el {valid_to}, antes de la fecha de verificación del "
@@ -740,8 +761,9 @@ ES: dict[str, str] = {
     ),
     "r006.stale.title": "{file} tiene {age} meses",
     "r006.stale.explanation": (
-        "El documento tiene fecha {issued}, {age} meses antes de la fecha de verificación; "
-        "los documentos con más de {max_age} meses se consideran desactualizados."
+        "El documento tiene fecha {issued}, {age} meses antes de la fecha de verificación, y "
+        "no indica fecha de fin; los documentos de este tipo con más de {max_age} meses se "
+        "consideran desactualizados."
     ),
     # -------------------------------------------------- R007
     "r007.empty.title": "{file} no tiene líneas legibles",
@@ -979,6 +1001,7 @@ ES: dict[str, str] = {
     "rep.rel.contradicts": "contradice",
     "rep.rel.context": "contexto",
     "rep.fresh.current": "vigente",
+    "rep.fresh.not_covering": "no cubre la fecha de una factura",
     "rep.fresh.stale": "desactualizado",
     "rep.fresh.expired": "caducado",
     "rep.fresh.undated": "sin fecha",
@@ -1169,9 +1192,10 @@ RULE_TEXT_ES: dict[str, tuple[str, str, str]] = {
     ),
     "R006": (
         "Documento caducado o desactualizado",
-        "Una declaración o un certificado de origen ha caducado o supera la antigüedad "
-        "configurada.",
-        "Pida una declaración vigente.",
+        "Una declaración o un certificado de origen no cubre las fechas de las facturas del "
+        "caso, ha caducado en la fecha de verificación o (si no indica fecha de fin) supera "
+        "la antigüedad máxima para su tipo.",
+        "Pida una declaración que cubra las fechas de los envíos.",
     ),
     "R007": (
         "Lista de materiales incompleta",

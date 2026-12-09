@@ -215,3 +215,10 @@
 - The flag itself is unchanged (same severity, text and inputs); confirming the reading removes the note and keeps any decision. New column `risk_flag.unconfirmed_readings` (migration `f2b6d8e4a913`).
 - Demo Case 2: R006 "expired on 2025-05-09" now names "09/05/2025" (valid to, confidence 0.70). The golden answer key does not change.
 - Tests: 10 new; 478 backend tests pass; lint, types, production build. Browser: Case 2 flag card in EN and ES, link to the highlighted field, report.
+
+## 2026-12-09 — Review proposal 5: validity against the invoice date, age limit per type
+- R006 is now version 2 (D-051). It first checks that the declarations' validity periods cover the invoice dates in the case ("<file> does not cover the invoice of <date>"); an old declaration is not blamed when another document in the case covers the date. Then expiry on the check date, as before. The age limit now applies only to documents that print no end date, and differs by type (12 months for certificates, 24 for declarations; both in the rule table).
+- "Valid from" is now used, so R009 also watches it. The document freshness box has a new state, "does not cover an invoice date", and says invoice dates stand in for import dates. EN and ES.
+- Demo Case 2: R006 now says the declaration does not cover the invoice of 2026-11-02; Case 2 has 7 open flags (a third R009 for "valid from"). The answer key (rules per case) does not change. Decided R006 flags reopen once.
+- Fixed: a flag that rested on an unconfirmed reading of a field with no label would have failed to load (D-050).
+- Tests: 10 new, 8 updated; 488 backend tests pass; lint, types, production build; benchmark re-run (precision and recall still 1.00). Browser: Case 2 in EN, Spanish texts through the API.
