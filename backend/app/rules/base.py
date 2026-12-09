@@ -123,3 +123,6 @@ class Rule:
     suggested_action: str
     check: Callable[[CaseFacts, dict[str, Any]], list[Finding]]
     default_params: dict[str, Any] = field(default_factory=dict)
+    # Input keys that change on their own with time (e.g. check_date). They are left out
+    # when deciding whether a flag still shows what the person decided on (D-046).
+    volatile_inputs: frozenset[str] = frozenset()

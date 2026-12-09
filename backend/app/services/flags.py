@@ -4,14 +4,18 @@ Steps for one case (called by cases.analyze, after claims are rebuilt):
 1. load_facts: read claims, documents, fields and matches into plain CaseFacts.
 2. run every enabled rule with its settings from rule_definition.
 3. save the findings as risk_flag rows:
-   - same fingerprint as an existing flag -> update it (keep the person's decision),
+   - same fingerprint as an existing flag -> update it and keep the person's decision,
+     unless the values differ from what the person saw when deciding: then the flag goes
+     back to "unreviewed" and its history says why (D-046),
    - new fingerprint -> new flag,
-   - an open flag no rule produced this time -> "resolved" (the problem went away).
+   - an open flag no rule produced this time -> "resolved", with the reason
+     (data changed, document removed, rule disabled, rule changed).
 
 The system never decides an origin here: flags point at problems and evidence.
 """
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
@@ -35,7 +39,7 @@ from app.db.models import (
     Supplier,
 )
 from app.rules.base import CaseFacts, ClaimFact, DocFact, FieldFact, Finding, Place, Rule
-from app.rules.definitions import RULES
+from app.rules.definitions import RULES, RULES_BY_ID
 from app.services.matching import effective_value
 
 FLAG_DECISIONS = {"accept": "accepted", "dismiss": "dismissed", "needs_info": "needs_info"}
@@ -235,10 +239,113 @@ def _evidence_rows(finding: Finding) -> list[FlagEvidence]:
     ]
 
 
+# ---------------------------------------------------------------- decision snapshots (D-046)
+
+
+def snapshot(flag: RiskFlag) -> dict[str, Any]:
+    """What a person sees when deciding on a flag: rule version, values and evidence.
+
+    Saved in the decision's payload, so we can always show on which evidence it was made.
+    """
+    return {
+        "rule_version": flag.rule_version,
+        "inputs": flag.inputs,
+        "evidence": [
+            {"label": ev.label, "excerpt": ev.excerpt, "note": ev.note} for ev in flag.evidence
+        ],
+    }
+
+
+def _comparable(rule_id: str, rule_version: str, inputs: dict[str, Any]) -> dict[str, Any]:
+    """The part of a snapshot that must stay the same for a decision to still hold.
+
+    Inputs that move with time alone (a rule's volatile_inputs, e.g. R006's check_date)
+    are left out; otherwise every decision on R006 would reopen the next day.
+    """
+    rule = RULES_BY_ID.get(rule_id)
+    volatile = rule.volatile_inputs if rule else frozenset()
+    return {
+        "rule_version": rule_version,
+        "inputs": {k: v for k, v in inputs.items() if k not in volatile},
+    }
+
+
+def decision_still_holds(flag: RiskFlag, last: ReviewDecision | None) -> bool:
+    """True if the flag still shows what the person decided on.
+
+    Decisions saved before D-046 have no snapshot; we cannot compare them, so they hold.
+    """
+    if last is None or not last.payload or "inputs" not in last.payload:
+        return True
+    then = _comparable(flag.rule_id, last.payload.get("rule_version", ""), last.payload["inputs"])
+    return then == _comparable(flag.rule_id, flag.rule_version, flag.inputs)
+
+
+def _latest_decisions(session: Session, flag_ids: list[uuid.UUID]) -> dict[uuid.UUID, Any]:
+    return {fid: ds[-1] for fid, ds in decisions_for(session, flag_ids).items() if ds}
+
+
+def _reopen(session: Session, flag: RiskFlag, last: ReviewDecision) -> None:
+    """Send a decided flag back to "unreviewed": its values are not the ones decided on."""
+    before = flag.review_status
+    flag.review_status = "unreviewed"
+    then = (last.payload or {}).get("inputs", {})
+    session.add(
+        AuditLog(
+            workspace_id=flag.workspace_id,
+            actor="system",
+            action="flag.reopened",
+            entity_type="risk_flag",
+            entity_id=flag.id,
+            before={"review_status": before, "inputs": then},
+            after={"review_status": "unreviewed", "inputs": flag.inputs},
+        )
+    )
+    session.add(
+        CaseEvent(
+            case_id=flag.case_id,
+            type="flag.reopened",
+            payload={
+                "flag_id": str(flag.id),
+                "rule_id": flag.rule_id,
+                "previous_review_status": before,
+                "inputs_then": then,
+                "actor": "system",
+            },
+            created_at=datetime.now(UTC),
+        )
+    )
+
+
+def resolved_reason(
+    flag: RiskFlag, settings: dict[str, RuleDefinition], case_document_ids: set[uuid.UUID]
+) -> str:
+    """Why a flag no rule produced this time went away. Checked in this order:
+
+    1. rule_disabled: someone switched the rule off (the problem may still be there),
+    2. rule_changed: the rule's logic changed (new version in the code),
+    3. document_removed: a document in its evidence is no longer in the case,
+    4. data_changed: otherwise the values changed (a field corrected, a record updated).
+    """
+    row = settings.get(flag.rule_id)
+    rule = RULES_BY_ID.get(flag.rule_id)
+    if rule is None or (row is not None and not row.enabled):
+        return "rule_disabled"
+    if flag.rule_version != rule.version:
+        return "rule_changed"
+    evidence_docs = {ev.document_id for ev in flag.evidence if ev.document_id}
+    if flag.document_id:
+        evidence_docs.add(flag.document_id)
+    if evidence_docs - case_document_ids:
+        return "document_removed"
+    return "data_changed"
+
+
 def refresh_flags(session: Session, case: InvestigationCase) -> dict[str, int]:
     """Run the rules for a case and update its flags. Caller commits."""
     settings = rule_settings(session, case.workspace_id)
-    findings = run_rules(load_facts(session, case), settings)
+    facts = load_facts(session, case)
+    findings = run_rules(facts, settings)
     existing = {
         f.fingerprint: f
         for f in session.scalars(
@@ -247,9 +354,10 @@ def refresh_flags(session: Session, case: InvestigationCase) -> dict[str, int]:
             .options(selectinload(RiskFlag.evidence))
         )
     }
+    latest = _latest_decisions(session, [f.id for f in existing.values()])
     now = datetime.now(UTC)
     seen: set[str] = set()
-    created = 0
+    created = reopened = 0
     for rule, finding in findings:
         fingerprint = f"{rule.rule_id}:{finding.key}"
         seen.add(fingerprint)
@@ -278,15 +386,22 @@ def refresh_flags(session: Session, case: InvestigationCase) -> dict[str, int]:
         flag.product_id = case.product_id
         flag.document_id = finding.document_id
         flag.status = "open"
+        flag.resolved_reason = None
         flag.last_seen_at = now
         flag.evidence = _evidence_rows(finding)
+        last = latest.get(flag.id)
+        if flag.review_status != "unreviewed" and not decision_still_holds(flag, last):
+            _reopen(session, flag, last)
+            reopened += 1
+    case_document_ids = {d.id for d in facts.documents}
     resolved = 0
     for fingerprint, flag in existing.items():
         if fingerprint not in seen and flag.status == "open":
             flag.status = "resolved"
+            flag.resolved_reason = resolved_reason(flag, settings, case_document_ids)
             resolved += 1
     session.flush()
-    return {"open": len(seen), "new": created, "resolved": resolved}
+    return {"open": len(seen), "new": created, "resolved": resolved, "reopened": reopened}
 
 
 def _jsonable(value: Any) -> Any:
@@ -318,6 +433,24 @@ def get_flag(session: Session, workspace_id: uuid.UUID, flag_id: uuid.UUID) -> R
         .where(RiskFlag.id == flag_id, RiskFlag.workspace_id == workspace_id)
         .options(selectinload(RiskFlag.evidence))
     )
+
+
+def reopen_events(session: Session, flag_ids: list[uuid.UUID]) -> dict[uuid.UUID, list]:
+    """The "reopened by the system" events of each flag, oldest first (for the history)."""
+    out: dict[uuid.UUID, list] = {i: [] for i in flag_ids}
+    if not flag_ids:
+        return out
+    wanted = {str(i): i for i in flag_ids}
+    for e in session.scalars(
+        select(CaseEvent)
+        .where(
+            CaseEvent.type == "flag.reopened",
+            CaseEvent.payload["flag_id"].astext.in_(list(wanted)),
+        )
+        .order_by(CaseEvent.created_at, CaseEvent.id)
+    ):
+        out[wanted[e.payload["flag_id"]]].append(e)
+    return out
 
 
 def decisions_for(session: Session, flag_ids: list[uuid.UUID]) -> dict[uuid.UUID, list]:
@@ -352,6 +485,7 @@ def decide(
             target_id=flag.id,
             decision=decision,
             note=note,
+            payload=snapshot(flag),
             decided_by=actor,
             # Set here, not by the database: now() is fixed for a whole transaction,
             # and the history must keep its order even then.
@@ -378,3 +512,32 @@ def decide(
     )
     session.commit()
     return flag
+
+
+@dataclass(frozen=True)
+class HistoryEntry:
+    """One line of a flag's history: a person's decision, or a reopening by the system."""
+
+    decision: str  # accept | dismiss | needs_info | reopened
+    note: str | None
+    decided_by: str
+    created_at: datetime
+    inputs_then: dict[str, Any] | None = None  # reopened: the values the decision was made on
+
+
+def history_for(session: Session, flag_ids: list[uuid.UUID]) -> dict[uuid.UUID, list]:
+    """Decisions and system reopenings of each flag, merged in time order."""
+    decisions = decisions_for(session, flag_ids)
+    reopened = reopen_events(session, flag_ids)
+    out: dict[uuid.UUID, list] = {}
+    for fid in flag_ids:
+        entries = [
+            HistoryEntry(d.decision, d.note, d.decided_by, d.created_at) for d in decisions[fid]
+        ] + [
+            HistoryEntry(
+                "reopened", None, "system", e.created_at, (e.payload or {}).get("inputs_then")
+            )
+            for e in reopened[fid]
+        ]
+        out[fid] = sorted(entries, key=lambda h: h.created_at)
+    return out

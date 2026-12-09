@@ -151,6 +151,7 @@ Common columns on every table: `id` (UUID), `created_at`, `updated_at`. Workspac
 | flag.suggested_action | text | |
 | flag.subject (supplier/product/case ids) | FK | |
 | flag.dimension | enum | Which score dimension it affects |
+| flag.status, resolved_reason | enum | `open` / `resolved`; reason `data_changed`, `document_removed`, `rule_disabled`, `rule_changed` (D-046) |
 | flag_evidence.flag_id, source_record_id / evidence_item_id | FK | At least one per flag (enforced in tests) |
 
 ### review_decision / case_event / narrative / audit_log
@@ -159,7 +160,7 @@ Common columns on every table: `id` (UUID), `created_at`, `updated_at`. Workspac
 | review_decision.target_type / target_id | | flag, claim, extraction, match |
 | review_decision.decision | enum | `accept`, `dismiss`, `needs_info`, `correct`, `establish_origin` |
 | review_decision.note, decided_by, decided_at | | |
-| review_decision.payload | JSONB | e.g. `{country, jurisdiction, framework, effective_date}` for `establish_origin` |
+| review_decision.payload | JSONB | e.g. `{country, jurisdiction, framework, effective_date}` for `establish_origin`; for a flag: `{rule_version, inputs, evidence}` as the person saw it (D-046) |
 | case_event.type, payload | | Timeline entries |
 | narrative.method | enum | `llm`, `template` |
 | narrative.provider, model, model_version, prompt_version, prompt_hash, tokens_in/out, cost_estimate | | Reproducibility |

@@ -75,7 +75,8 @@ def test_report_reflects_review_decisions(client, demo):
     assert res.status_code == 200
     page = report(client, demo, case3["id"]).text
     assert "Dismissed by" in page and "Same part, new catalogue number" in page
-    assert "Resolved (the rule no longer fires)" in page  # R008 / R009 after the correction
+    assert "<h3>Resolved</h3>" in page  # R008 / R009 after the correction
+    assert "the data changed (a value was corrected or updated)" in page
 
 
 def test_report_uses_a_fresh_narrative_and_skips_a_stale_one(client, demo):

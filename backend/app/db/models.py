@@ -67,6 +67,8 @@ CLAIM_STATUSES = ("unreviewed", "accepted", "disputed")
 EVIDENCE_RELATIONS = ("supports", "contradicts", "context")
 FLAG_SEVERITIES = ("info", "low", "medium", "high")
 FLAG_STATUSES = ("open", "resolved")  # resolved = the rule no longer fires
+# Why a flag was resolved (D-046): a corrected value and a removed document are not the same.
+FLAG_RESOLVED_REASONS = ("data_changed", "document_removed", "rule_disabled", "rule_changed")
 FLAG_REVIEW_STATUSES = ("unreviewed", "accepted", "dismissed", "needs_info")
 DIMENSIONS = (
     "evidence_completeness",
@@ -549,6 +551,10 @@ class RiskFlag(IdMixin, Base):
         ForeignKey("document.id", ondelete="SET NULL")
     )
     status: Mapped[str] = mapped_column(str_enum("flag_status", *FLAG_STATUSES))
+    # Set when status becomes "resolved", cleared when the flag opens again (D-046).
+    resolved_reason: Mapped[str | None] = mapped_column(
+        str_enum("flag_resolved_reason", *FLAG_RESOLVED_REASONS)
+    )
     review_status: Mapped[str] = mapped_column(
         str_enum("flag_review_status", *FLAG_REVIEW_STATUSES)
     )
@@ -614,6 +620,7 @@ class ReviewDecision(IdMixin, Base):
     target_id: Mapped[uuid.UUID] = mapped_column(index=True)
     decision: Mapped[str] = mapped_column(str_enum("review_decision_kind", *REVIEW_DECISIONS))
     note: Mapped[str | None] = mapped_column(Text)
+    # For a flag: what the person saw when deciding (rule version, values, evidence), D-046.
     payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     decided_by: Mapped[str] = mapped_column(String(320))
 

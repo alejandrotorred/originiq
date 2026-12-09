@@ -413,11 +413,25 @@ export type Flag = {
   inputs: Record<string, unknown>;
   document_id: string | null;
   status: "open" | "resolved";
+  // Why a resolved flag went away (D-046); null while open or if resolved before reasons were kept.
+  resolved_reason: FlagResolvedReason | null;
   review_status: FlagReviewStatus;
   first_seen_at: string;
   last_seen_at: string;
   evidence: FlagEvidence[];
-  decisions: { decision: FlagDecision; note: string | null; decided_by: string; decided_at: string }[];
+  decisions: FlagHistoryEntry[];
+};
+
+export type FlagResolvedReason = "data_changed" | "document_removed" | "rule_disabled" | "rule_changed";
+
+// A person's decision, or "reopened": the system sent the flag back because its values
+// changed since the last decision (inputs_then = the values that decision was made on).
+export type FlagHistoryEntry = {
+  decision: FlagDecision | "reopened";
+  note: string | null;
+  decided_by: string;
+  decided_at: string;
+  inputs_then: Record<string, unknown> | null;
 };
 
 export type DimensionKey =

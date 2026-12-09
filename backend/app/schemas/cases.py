@@ -115,10 +115,11 @@ class FlagEvidenceOut(BaseModel):
 
 
 class FlagDecisionOut(BaseModel):
-    decision: str
+    decision: str  # accept | dismiss | needs_info | reopened (by the system, D-046)
     note: str | None
     decided_by: str
     decided_at: datetime
+    inputs_then: dict[str, Any] | None = None  # reopened: values the earlier decision saw
 
 
 class FlagOut(BaseModel):
@@ -135,6 +136,8 @@ class FlagOut(BaseModel):
     inputs: dict[str, Any]
     document_id: uuid.UUID | None
     status: str  # open | resolved
+    # data_changed | document_removed | rule_disabled | rule_changed; null if open or older
+    resolved_reason: str | None = None
     review_status: str
     first_seen_at: datetime
     last_seen_at: datetime

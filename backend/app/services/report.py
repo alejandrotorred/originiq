@@ -262,10 +262,15 @@ def _flag(f: FlagOut, loc: str) -> str:
             )
         )
         + (f": “{esc(d.note)}”" if d.note else "")
+        + (
+            " · " + esc(t(loc, "rep.decision.values_then", inputs=_inputs_text(d.inputs_then)))
+            if d.inputs_then
+            else ""
+        )
         + "</li>"
         for d in f.decisions
     )
-    inputs = "; ".join(f"{k}: {v}" for k, v in f.inputs.items())
+    inputs = _inputs_text(f.inputs)
     review = t(
         loc, "rep.flag.review", rule_name=f.rule_name, review=word(loc, "review", f.review_status)
     )
@@ -291,6 +296,16 @@ def _flag(f: FlagOut, loc: str) -> str:
     )
 
 
+def _inputs_text(inputs: dict) -> str:
+    return "; ".join(f"{k}: {v}" for k, v in inputs.items())
+
+
+def _resolved_line(f, loc: str) -> str:
+    """A resolved flag and why it went away (D-046): a fix is not a switched-off rule."""
+    why = word(loc, "resolved", f.resolved_reason or "unknown")
+    return f"{f.rule_id} v{f.rule_version}: {f.title} — {why}"
+
+
 def _flags(detail: CaseDetail, loc: str) -> str:
     open_flags = [f for f in detail.flags if f.status == "open"]
     resolved = [f for f in detail.flags if f.status == "resolved"]
@@ -302,7 +317,7 @@ def _flags(detail: CaseDetail, loc: str) -> str:
         body = "".join(_flag(f, loc) for f in open_flags)
     if resolved:
         body += f"<h3>{esc(t(loc, 'rep.flags.resolved'))}</h3>" + _list(
-            (f"{f.rule_id} v{f.rule_version}: {f.title}" for f in resolved), ""
+            (_resolved_line(f, loc) for f in resolved), ""
         )
     return body
 

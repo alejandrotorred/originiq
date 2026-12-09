@@ -1,11 +1,18 @@
 """Golden test (each demo case yields exactly its expected flags), flag trace, decisions."""
 
 import uuid
+from datetime import date
 
 import pytest
 from sqlalchemy import select
 
-from app.db.models import AuditLog, ReviewDecision, RuleDefinition, Workspace
+from app.db.models import (
+    AuditLog,
+    InvestigationCase,
+    ReviewDecision,
+    RuleDefinition,
+    Workspace,
+)
 from app.services.demo import CASE3_BEFORE_REVIEW, EXPECTED_FLAGS, load_demo
 from tests.conftest import requires_db
 
@@ -229,3 +236,124 @@ def test_flags_saved_before_messages_stay_english(client, demo, db_session):
     for en, es in zip(english, spanish["flags"], strict=True):
         assert (es["title"], es["explanation"]) == (en["title"], en["explanation"])
         assert es["rule_name"] != en["rule_name"]  # rule texts come from code, not the row
+
+
+# ---------------------------------------------------------------- decision snapshots (D-046)
+
+
+def decide(client, ws, flag_id: str, decision: str, note: str | None = None) -> dict:
+    res = client.post(
+        f"{base(ws)}/flags/{flag_id}/decision", json={"decision": decision, "note": note}
+    )
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def flag_of(case: dict, rule_id: str) -> dict:
+    return next(f for f in case["flags"] if f["rule_id"] == rule_id)
+
+
+def test_a_decision_keeps_what_the_person_saw(client, demo, db_session):
+    r003 = flag_of(analyze(client, demo, 2)["case"], "R003")
+    decide(client, demo, r003["id"], "accept")
+    row = db_session.scalar(
+        select(ReviewDecision).where(ReviewDecision.target_id == uuid.UUID(r003["id"]))
+    )
+    assert row.payload["rule_version"] == r003["rule_version"]
+    assert row.payload["inputs"] == r003["inputs"]
+    assert [e["label"] for e in row.payload["evidence"]] == [e["label"] for e in r003["evidence"]]
+
+
+def test_a_decision_on_other_values_reopens_the_flag(client, demo):
+    """The review's example: dismissed "China vs X", the document now says another country."""
+    case3 = analyze(client, demo, 3)["case"]
+    pending = case3["needs_review"][0]["extraction_id"]
+    correct_china(client, demo, case3)
+    r002 = flag_of(analyze(client, demo, 3)["case"], "R002")
+    decide(client, demo, r002["id"], "dismiss", "China is right, checked with the plant")
+
+    # Same values: the decision holds.
+    again = flag_of(analyze(client, demo, 3)["case"], "R002")
+    assert again["review_status"] == "dismissed"
+
+    # The same field now says Vietnam: R002 still fires, on other values.
+    res = client.patch(
+        f"{base(demo)}/extractions/{pending}", json={"action": "correct", "value": "Vietnam"}
+    )
+    assert res.status_code == 200, res.text
+    result = analyze(client, demo, 3)
+    reopened = flag_of(result["case"], "R002")
+    assert reopened["id"] == r002["id"]
+    assert (reopened["status"], reopened["review_status"]) == ("open", "unreviewed")
+    last = reopened["decisions"][-1]
+    assert (last["decision"], last["decided_by"]) == ("reopened", "system")
+    assert last["inputs_then"] == r002["inputs"]
+    assert [d["decision"] for d in reopened["decisions"]] == ["dismiss", "reopened"]
+
+
+def test_time_alone_does_not_reopen_a_decision(client, demo, db_session):
+    """R006's check date and age move every day; those values are left out of the check."""
+    r006 = flag_of(analyze(client, demo, 2)["case"], "R006")
+    decide(client, demo, r006["id"], "needs_info", "Asked for a current declaration")
+    case = db_session.get(InvestigationCase, uuid.UUID(case_id(client, demo, 2)))
+    case.check_date = date(2027, 6, 1)
+    db_session.commit()
+    again = flag_of(analyze(client, demo, 2)["case"], "R006")
+    assert again["inputs"]["check_date"] != r006["inputs"]["check_date"]
+    assert again["review_status"] == "needs_info"
+
+
+def test_decisions_saved_before_snapshots_still_hold(client, demo, db_session):
+    r003 = flag_of(analyze(client, demo, 2)["case"], "R003")
+    decide(client, demo, r003["id"], "accept")
+    row = db_session.scalar(
+        select(ReviewDecision).where(ReviewDecision.target_id == uuid.UUID(r003["id"]))
+    )
+    row.payload = None  # as saved before D-046
+    db_session.commit()
+    assert flag_of(analyze(client, demo, 2)["case"], "R003")["review_status"] == "accepted"
+
+
+def test_resolved_flags_say_why(client, demo, db_session):
+    # Data changed: correcting "P.R. China" removes R008 and R009 in Case 3.
+    case3 = analyze(client, demo, 3)["case"]
+    correct_china(client, demo, case3)
+    case3 = analyze(client, demo, 3)["case"]
+    reasons = {f["rule_id"]: f["resolved_reason"] for f in case3["flags"]}
+    assert reasons["R008"] == reasons["R009"] == "data_changed"
+    assert reasons["R002"] is None  # open
+
+    # Document removed: take the stale certificate out of Case 2.
+    case2 = analyze(client, demo, 2)["case"]
+    r006 = flag_of(case2, "R006")
+    res = client.delete(f"{base(demo)}/cases/{case2['id']}/documents/{r006['document_id']}")
+    assert res.status_code == 200, res.text
+    case2 = analyze(client, demo, 2)["case"]
+    assert flag_of(case2, "R006")["resolved_reason"] == "document_removed"
+
+    # Rule disabled: R003 switched off.
+    row = db_session.scalar(
+        select(RuleDefinition).where(
+            RuleDefinition.workspace_id == demo.id, RuleDefinition.rule_id == "R003"
+        )
+    )
+    row.enabled = False
+    db_session.commit()
+    case2 = analyze(client, demo, 2)["case"]
+    assert flag_of(case2, "R003")["resolved_reason"] == "rule_disabled"
+
+    # Back on: the flag opens again and loses its reason.
+    row.enabled = True
+    db_session.commit()
+    r003 = flag_of(analyze(client, demo, 2)["case"], "R003")
+    assert (r003["status"], r003["resolved_reason"]) == ("open", None)
+
+
+def test_a_new_rule_version_is_its_own_reason():
+    from app.db.models import RiskFlag
+    from app.services.flags import resolved_reason
+
+    flag = RiskFlag(rule_id="R003", rule_version="0", evidence=[], document_id=None)
+    assert resolved_reason(flag, {}, set()) == "rule_changed"
+    flag.rule_version = "1"
+    assert resolved_reason(flag, {}, set()) == "data_changed"

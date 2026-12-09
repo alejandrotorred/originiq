@@ -505,6 +505,7 @@ RULES: tuple[Rule, ...] = (
         "Request a current declaration.",
         r006_expired_or_stale,
         {"max_age_months": 12},
+        frozenset({"check_date", "age_months"}),
     ),
     Rule(
         "R007",

@@ -156,6 +156,7 @@ def flag_out(flag: RiskFlag, decisions: list, locale: str = DEFAULT_LOCALE) -> F
         inputs=flag.inputs,
         document_id=flag.document_id,
         status=flag.status,
+        resolved_reason=flag.resolved_reason,
         review_status=flag.review_status,
         first_seen_at=flag.first_seen_at,
         last_seen_at=flag.last_seen_at,
@@ -174,7 +175,11 @@ def flag_out(flag: RiskFlag, decisions: list, locale: str = DEFAULT_LOCALE) -> F
         ],
         decisions=[
             FlagDecisionOut(
-                decision=d.decision, note=d.note, decided_by=d.decided_by, decided_at=d.created_at
+                decision=d.decision,
+                note=d.note,
+                decided_by=d.decided_by,
+                decided_at=d.created_at,
+                inputs_then=d.inputs_then,
             )
             for d in decisions
         ],
@@ -206,7 +211,7 @@ def detail_out(
         .order_by(OriginClaim.claim_type, OriginClaim.source_kind.desc(), OriginClaim.asserted_by)
     ).all()
     flag_rows = flags.case_flags(session, case)
-    decisions = flags.decisions_for(session, [f.id for f in flag_rows])
+    decisions = flags.history_for(session, [f.id for f in flag_rows])
     facts = flags.load_facts(session, case)
     order = {e.id: i for i, e in enumerate(mentions)}
     candidates = sorted(candidates, key=lambda c: (order.get(c.extraction_id, 0), -c.score))
@@ -372,7 +377,7 @@ def flag_detail(
     flag = flags.get_flag(session, workspace.id, flag_id)
     if flag is None:
         raise HTTPException(status_code=404, detail="Flag not found")
-    return flag_out(flag, flags.decisions_for(session, [flag.id])[flag.id], locale)
+    return flag_out(flag, flags.history_for(session, [flag.id])[flag.id], locale)
 
 
 @router.post("/workspaces/{workspace_id}/flags/{flag_id}/decision", response_model=FlagOut)
@@ -388,7 +393,7 @@ def decide_flag(
     if flag is None:
         raise HTTPException(status_code=404, detail="Flag not found")
     flags.decide(session, flag, body.decision, actor, body.note)
-    return flag_out(flag, flags.decisions_for(session, [flag.id])[flag.id], locale)
+    return flag_out(flag, flags.history_for(session, [flag.id])[flag.id], locale)
 
 
 @router.get("/workspaces/{workspace_id}/rules", response_model=list[RuleOut])

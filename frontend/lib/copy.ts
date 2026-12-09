@@ -325,7 +325,15 @@ const en = {
     "What the rules found. A flag is a reason to look closer, not a conclusion. Open one to see the rule, the values it used and the evidence.",
   flagsNone: "No open flags.",
   flagsNotRun: "Analyse the case to run the rules.",
-  flagsResolvedTitle: (n: number) => `Resolved (${n}): the rule no longer fires`,
+  flagsResolvedTitle: (n: number) => `Resolved (${n})`,
+  flagResolvedWhy: "Why it was resolved",
+  flagResolvedReasons: {
+    data_changed: "The data changed: a value was corrected or updated.",
+    document_removed: "A document in its evidence was removed from the case.",
+    rule_disabled: "The rule was switched off. The problem may still be there.",
+    rule_changed: "The rule's logic changed (new version).",
+    unknown: "Not recorded (resolved before reasons were kept).",
+  } as Record<string, string>,
   severities: { high: "High", medium: "Medium", low: "Low", info: "Info" } as Record<string, string>,
   flagReviewStatuses: {
     unreviewed: "Not reviewed",
@@ -349,6 +357,9 @@ const en = {
   flagDecisionLine: (decision: string, who: string, when: string, note: string | null) =>
     `${decision} by ${who}, ${when}${note ? `: “${note}”` : ""}`,
   flagDecisionWords: { accept: "Accepted", dismiss: "Dismissed", needs_info: "Needs info" } as Record<string, string>,
+  flagReopenedLine: (when: string) =>
+    `Reopened by the system, ${when}: the values changed since the last decision. Review it again.`,
+  flagValuesThen: "Values then",
 
   // Narrative (Stage 6)
   narrativeTitle: "Case summary",
@@ -874,7 +885,15 @@ const es: Copy = {
     "Lo que encontraron las reglas. Una alerta es un motivo para mirar más de cerca, no una conclusión. Abre una para ver la regla, los valores que usó y las pruebas.",
   flagsNone: "No hay alertas abiertas.",
   flagsNotRun: "Analiza el caso para aplicar las reglas.",
-  flagsResolvedTitle: (n: number) => `Resueltas (${n}): la regla ya no se activa`,
+  flagsResolvedTitle: (n: number) => `Resueltas (${n})`,
+  flagResolvedWhy: "Por qué se resolvió",
+  flagResolvedReasons: {
+    data_changed: "Cambiaron los datos: se corrigió o actualizó un valor.",
+    document_removed: "Se quitó del caso un documento de sus pruebas.",
+    rule_disabled: "Se desactivó la regla. El problema puede seguir ahí.",
+    rule_changed: "Cambió la lógica de la regla (nueva versión).",
+    unknown: "No registrado (resuelta antes de guardar motivos).",
+  } as Record<string, string>,
   severities: { high: "Alta", medium: "Media", low: "Baja", info: "Info" } as Record<string, string>,
   flagReviewStatuses: {
     unreviewed: "Sin revisar",
@@ -898,6 +917,9 @@ const es: Copy = {
   flagDecisionLine: (decision: string, who: string, when: string, note: string | null) =>
     `${decision} por ${who}, ${when}${note ? `: “${note}”` : ""}`,
   flagDecisionWords: { accept: "Aceptada", dismiss: "Descartada", needs_info: "Falta información" } as Record<string, string>,
+  flagReopenedLine: (when: string) =>
+    `Reabierta por el sistema, ${when}: los valores cambiaron desde la última decisión. Revísala de nuevo.`,
+  flagValuesThen: "Valores entonces",
 
   // Narrative (Stage 6)
   narrativeTitle: "Resumen del caso",

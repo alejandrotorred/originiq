@@ -185,3 +185,9 @@
 - New rule R010 "Recorded origin not backed by any document" (high): the origin in the product data is declared by none of the case's documents. Quiet when R003 fires, through a helper both rules share (D-045). Texts in EN and ES.
 - Golden flags unchanged (Case 1 none; Case 2 R003, R004, R006, R008, R009; Case 3 R002, R005, R007; practice R003, R005, R009).
 - Tests: 5 new; 425 backend tests pass.
+
+## 2026-12-09 — Review proposal 7: decision snapshot and reason for "resolved"
+- Every flag decision now saves what the person saw (rule version, values, evidence) in `review_decision.payload` (D-046).
+- On re-analysis, a decided flag whose values or rule version changed goes back to "Not reviewed", with a "Reopened by the system" line (and the old values) in its history and in the report. Values that change only with time (R006 check date and age) do not reopen it.
+- Resolved flags say why: data changed, document removed, rule switched off, or rule changed. New column `risk_flag.resolved_reason` (migration `c4e8a1f6b237`). Shown on the flag card and in the report. Texts in EN and ES.
+- Tests: 6 new (one updated); 431 backend tests pass.

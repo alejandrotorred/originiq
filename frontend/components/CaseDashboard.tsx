@@ -73,6 +73,16 @@ function DimensionCard({ d }: { d: Dimension }) {
   );
 }
 
+function valueText(v: unknown): string {
+  return Array.isArray(v) ? v.join(", ") || "—" : String(v ?? "—");
+}
+
+function inputsText(inputs: Record<string, unknown>): string {
+  return Object.entries(inputs)
+    .map(([k, v]) => `${k.replaceAll("_", " ")}: ${valueText(v)}`)
+    .join("; ");
+}
+
 function EvidenceLine({ ev }: { ev: FlagEvidence }) {
   const t = useT();
   const href = ev.document_id
@@ -112,6 +122,11 @@ function FlagCard({
       </summary>
       <div className="flag-body">
         <p className="muted compact">{t.flagRule(flag.rule_id, flag.rule_version, flag.rule_name)}</p>
+        {flag.status === "resolved" && (
+          <p className="compact" data-testid="resolved-reason">
+            <strong>{t.flagResolvedWhy}:</strong> {t.flagResolvedReasons[flag.resolved_reason ?? "unknown"]}
+          </p>
+        )}
         <p className="compact">
           <strong>{t.flagWhenFires}:</strong> {flag.rule_description}
         </p>
@@ -125,7 +140,7 @@ function FlagCard({
               {Object.entries(flag.inputs).map(([k, v]) => (
                 <div key={k}>
                   <dt>{k.replaceAll("_", " ")}</dt>
-                  <dd>{Array.isArray(v) ? v.join(", ") || "—" : String(v ?? "—")}</dd>
+                  <dd>{valueText(v)}</dd>
                 </div>
               ))}
             </dl>
@@ -175,16 +190,27 @@ function FlagCard({
           <>
             <h3>{t.flagHistory}</h3>
             <ul className="plain-list small">
-              {flag.decisions.map((d, n) => (
-                <li key={n}>
-                  {t.flagDecisionLine(
-                    t.flagDecisionWords[d.decision] ?? d.decision,
-                    d.decided_by,
-                    new Date(d.decided_at).toLocaleString(),
-                    d.note,
-                  )}
-                </li>
-              ))}
+              {flag.decisions.map((d, n) =>
+                d.decision === "reopened" ? (
+                  <li key={n}>
+                    <strong>{t.flagReopenedLine(new Date(d.decided_at).toLocaleString())}</strong>
+                    {d.inputs_then && (
+                      <div className="muted">
+                        {t.flagValuesThen}: {inputsText(d.inputs_then)}
+                      </div>
+                    )}
+                  </li>
+                ) : (
+                  <li key={n}>
+                    {t.flagDecisionLine(
+                      t.flagDecisionWords[d.decision] ?? d.decision,
+                      d.decided_by,
+                      new Date(d.decided_at).toLocaleString(),
+                      d.note,
+                    )}
+                  </li>
+                ),
+              )}
             </ul>
           </>
         )}
