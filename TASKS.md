@@ -113,7 +113,7 @@
 
 ## Next — Stage 8.5: design and navigation (owner request 2026-12-09, before the deploy)
 Goal: an elegant, modern interface that is easy to understand, with good transitions between sections. Today the screens work but look plain and unconnected.
-- [ ] 1. Review the current screens (Today, Checklist, Cases, case page, Documents, document review, Import data, How it works, sign-in, report): what is confusing, what is inconsistent, what looks unfinished. Screenshots desktop + phone, EN + ES
+- [x] 1. Review the current screens (2026-12-09): `docs/design/01-review.md`, 16 screenshots in `docs/design/review/`. Top problems: no home page for a newcomer, no visual hierarchy, case page 6–10 screens long, no design system, weak links between sections. Not covered: sign-in screen, report (own plan), contrast measurement (step 7). Ends with 5 questions for step 2
 - [ ] 2. Design direction for the owner to approve before building: tone, colours, type, spacing, buttons, cards, tables, status pills, empty states; one or two mock-ups to choose from
 - [ ] 3. Design system in one place (CSS variables / shared components), so every screen looks the same; no new paid tools; ask before adding any library or font package
 - [ ] 4. Home page: what OriginIQ is in one sentence, who it is for, where to start (Today / open the demo case / How it works), "Demo data" label kept
