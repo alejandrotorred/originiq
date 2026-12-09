@@ -111,6 +111,18 @@
 - [ ] Hosted LLM adapter: pick a provider (or none) — needs an account/API key and may cost money (D-008)
 - [ ] Playwright for AC1/AC3 browser tests? (new tool; optional)
 
+## Next — Stage 8.5: design and navigation (owner request 2026-12-09, before the deploy)
+Goal: an elegant, modern interface that is easy to understand, with good transitions between sections. Today the screens work but look plain and unconnected.
+- [ ] 1. Review the current screens (Today, Checklist, Cases, case page, Documents, document review, Import data, How it works, sign-in, report): what is confusing, what is inconsistent, what looks unfinished. Screenshots desktop + phone, EN + ES
+- [ ] 2. Design direction for the owner to approve before building: tone, colours, type, spacing, buttons, cards, tables, status pills, empty states; one or two mock-ups to choose from
+- [ ] 3. Design system in one place (CSS variables / shared components), so every screen looks the same; no new paid tools; ask before adding any library or font package
+- [ ] 4. Home page: what OriginIQ is in one sentence, who it is for, where to start (Today / open the demo case / How it works), "Demo data" label kept
+- [ ] 5. Navigation: clear menu with the current section marked, page titles and breadcrumbs, links between related screens (case ↔ documents ↔ checklist), works on phones
+- [ ] 6. Screen by screen redesign, folding in the practice-session fixes listed below (flag decision feedback, "Open report" placement, checklist "Add document" at the top, second upload stuck on "Uploading…")
+- [ ] 7. Check: accessible contrast and keyboard use, EN + ES text fits, desktop + phone, production build; new screenshots in `docs/screenshots/` and the demo script updated
+- The printable case report keeps its own plan (Case report v2 below) but should use the same colours and type
+- Needs a DECISIONS entry for the design direction once the owner approves it
+
 ## Next — Stage 8 part 2 (deploy)
 - [ ] First deploy + the checks in `docs/deploy.md` §3; set `FORWARDED_ALLOW_IPS` from the host's docs
 - [ ] Public link with "Demo data" label; add it to README
