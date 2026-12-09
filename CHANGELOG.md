@@ -175,3 +175,7 @@
 - New fictional practice case in `data/practice/` (built by `data/generators/make_practice_files.py`): supplier CSV and product XLSX with planted problems, plus invoice, declaration and certificate PDFs. Story: a Portuguese distributor sells a hose made in Turkey; the ERP recorded the distributor's country as the origin.
 - Spanish step-by-step guide `docs/practice/guia-practica.md` (import → corrected file → documents → case → flags → Excel round trip → decision → report → checklist) and answer key `docs/practice/soluciones.md`.
 - Test `backend/tests/test_practice_case.py` (3 tests) walks the guide: import counts, corrected supplier file round trip, flags R003 + R005 + R009 → R005 only, checklist "due soon" and "missing".
+
+## 2026-12-09 — Practice session 1 (owner as analyst)
+- The owner worked the practice case end to end (import → corrected file → documents → case → flags → Excel round trip → decision → report → checklist → interview questions). Log: `docs/practice/log-2026-12-09.md`; English model answers: `docs/practice/interview-answers-en.md`.
+- Nine improvements found and listed in `TASKS.md` (import note suggestions, flag decision feedback, second PDF upload, report v2, checklist screen, "needs info" flags in the supplier email, "waiting for supplier" on Today). No code changed.
