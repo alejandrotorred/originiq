@@ -1,4 +1,4 @@
-"""Unit tests for rules R001-R010 with small hand-made facts (no database)."""
+"""Unit tests for rules R001-R011 with small hand-made facts (no database)."""
 
 from datetime import date
 from decimal import Decimal
@@ -38,7 +38,7 @@ def run(rule_id, facts):
 
 
 def test_every_rule_has_id_version_and_action():
-    assert [r.rule_id for r in RULES] == [f"R{i:03d}" for i in range(1, 11)]
+    assert [r.rule_id for r in RULES] == [f"R{i:03d}" for i in range(1, 12)]
     for r in RULES:
         assert r.version and r.suggested_action and r.description
         assert r.severity in ("info", "low", "medium", "high")
@@ -325,3 +325,61 @@ def test_r010_spanish_text():
     facts = CaseFacts(CHECK, claims=(recorded("CN"), claim("declared_origin", "DE")))
     (finding,) = run("R010", facts)
     assert finding.title.render("es") == "Sus datos dicen origen CN; los documentos dicen DE"
+
+
+# R011 (D-049)
+
+
+def site(value, by="Supplier X"):
+    return claim("manufacturing_country", value, by=by)
+
+
+def test_r011_made_in_one_country_declared_as_another():
+    facts = CaseFacts(CHECK, claims=(site("CN"), claim("declared_origin", "DE")))
+    (finding,) = run("R011", facts)
+    assert finding.key == "case"
+    assert finding.inputs == {"manufacturing_countries": ["CN"], "declared_origin": "DE"}
+    assert [str(e.note) for e in finding.evidence] == [
+        "Supplier X names a manufacturing site in CN",
+        "Supplier X declares origin DE",
+    ]
+    assert str(finding.title) == "Made in CN, but the declared origin is DE"
+    assert "can be correct" in str(finding.explanation)
+    assert "does not decide" in str(finding.explanation)
+    assert RULES_BY_ID["R011"].severity == "medium"
+
+
+def test_r011_silent_when_a_site_is_in_the_declared_country():
+    facts = CaseFacts(CHECK, claims=(site("CN"), site("DE"), claim("declared_origin", "DE")))
+    assert run("R011", facts) == []
+    same = CaseFacts(CHECK, claims=(site("DE"), claim("declared_origin", "DE")))
+    assert run("R011", same) == []
+
+
+def test_r011_silent_without_a_site_or_a_single_declared_origin():
+    assert run("R011", CaseFacts(CHECK, claims=(claim("declared_origin", "DE"),))) == []
+    assert run("R011", CaseFacts(CHECK, claims=(site("CN"),))) == []  # R001's job
+    conflicting = (site("CN"), claim("declared_origin", "DE"), claim("declared_origin", "TR"))
+    assert run("R011", CaseFacts(CHECK, claims=conflicting)) == []  # R002's job
+
+
+def test_r011_reads_only_the_documents_and_plain_statements():
+    # Your product data is R010's job; preferential "EU" is not a country (D-048).
+    facts = CaseFacts(CHECK, claims=(site("CN"), recorded("DE")))
+    assert run("R011", facts) == []
+    pref = ClaimFact(
+        "declared_origin", "EU", "document", "Supplier X", DOC_PLACE, origin_kind="preferential"
+    )
+    assert run("R011", CaseFacts(CHECK, claims=(site("CN"), pref))) == []
+    both = CaseFacts(CHECK, claims=(site("CN"), pref, claim("declared_origin", "DE")))
+    assert run("R011", both)[0].inputs["declared_origin"] == "DE"
+
+
+def test_r011_spanish_text():
+    facts = CaseFacts(CHECK, claims=(site("CN"), claim("declared_origin", "DE")))
+    (finding,) = run("R011", facts)
+    assert finding.title.render("es") == "Fabricado en CN, pero el origen declarado es DE"
+    assert "OriginIQ no decide" in finding.explanation.render("es")
+    assert finding.evidence[0].note.render("es") == (
+        "Supplier X indica una planta de fabricación en CN"
+    )

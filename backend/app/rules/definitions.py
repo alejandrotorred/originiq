@@ -1,4 +1,4 @@
-"""Rules R001-R010 (docs/03-prd.md §7, decisions D-025..D-027, D-045).
+"""Rules R001-R011 (docs/03-prd.md §7, decisions D-025..D-027, D-045, D-049).
 
 Each rule reads CaseFacts and returns findings. A finding never says what the origin
 *is*: it says what looks wrong or missing, shows the evidence, and suggests an action.
@@ -491,6 +491,41 @@ def r010_records_unsupported(facts: CaseFacts, params: dict[str, Any]) -> list[F
     ]
 
 
+# ---------------------------------------------------------------- R011
+
+
+def r011_made_elsewhere(facts: CaseFacts, params: dict[str, Any]) -> list[Finding]:
+    """A document names a manufacturing site, but the documents declare another origin.
+
+    Often correct (the last substantial processing happens elsewhere, or the site only
+    makes a part), so it never says which is right: it asks for an explanation (D-049).
+    Uses only non-preferential / not-stated declarations (D-048). Stays quiet when the
+    documents disagree among themselves (R002's job) or when any site is in the
+    declared country (that site backs the declaration).
+    """
+    declared = _plain_origins(facts, "document")
+    values = _values(declared)
+    sites = facts.claims_of("manufacturing_country")
+    if len(values) != 1 or not sites:
+        return []
+    origin = values[0]
+    if origin in {c.value for c in sites}:
+        return []
+    site_values = _values(sites)
+    return [
+        Finding(
+            key="case",
+            title=Msg("r011.title", sites=site_values, origin=origin),
+            explanation=Msg("r011.explanation", sites=site_values, origin=origin),
+            evidence=[
+                *[_claim_ref(c, "names_site") for c in sites],
+                *[_claim_ref(c, "declares_origin") for c in declared],
+            ],
+            inputs={"manufacturing_countries": site_values, "declared_origin": origin},
+        )
+    ]
+
+
 # ---------------------------------------------------------------- registry
 
 RULES: tuple[Rule, ...] = (
@@ -600,6 +635,18 @@ RULES: tuple[Rule, ...] = (
         "Check which is right: correct your product data, or ask the supplier why its "
         "documents say otherwise.",
         r010_records_unsupported,
+    ),
+    Rule(
+        "R011",
+        "1",
+        "Made in one country, declared as another",
+        "medium",
+        "origin_conflict",
+        "A document names a manufacturing site in one country, while the documents "
+        "declare origin in another, and no site is known in the declared country.",
+        "Ask the supplier where the last substantial processing happens and keep the "
+        "answer with the case; it can be correct, but it must be explained.",
+        r011_made_elsewhere,
     ),
 )
 

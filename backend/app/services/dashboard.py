@@ -140,7 +140,7 @@ def origin_conflict(facts: CaseFacts, flags: list[RiskFlag]) -> dict[str, Any]:
     # Only statements of the same kind can disagree (D-048).
     disagree = any(len({c.value for c in g}) > 1 for g in origin_groups(statements).values())
     recorded = facts.claims_of("declared_origin", "master_data")
-    # R003 / R008 / R010 belong to this dimension; R002 (conflicting declarations)
+    # R003 / R008 / R010 / R011 belong to this dimension; R002 (conflicting declarations)
     # also matters here.
     open_flags = [
         f.rule_id

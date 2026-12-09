@@ -58,6 +58,7 @@ EN: dict[str, str] = {
     "ev.claim.records_origin": "{who} records origin {value}{printed}",
     "ev.claim.records_hq": "{who} records the supplier's head office in {value}{printed}",
     "ev.claim.names_manufacturer": "{who} names manufacturer {value}{printed}",
+    "ev.claim.names_site": "{who} names a manufacturing site in {value}{printed}",
     "ev.claim.ships_from": "{who} ships from {value}{printed}",
     "ev.claim.declares_pref_origin": (
         "{who} declares preferential origin {value}{agreement}{printed}"
@@ -208,6 +209,15 @@ EN: dict[str, str] = {
         "Your product record says origin {origin}, but none of the {statements} origin "
         "statements in the documents says {origin} (they say {values}). Either your data "
         "is out of date or wrong, or the documents are: a person has to find out which."
+    ),
+    # -------------------------------------------------- R011
+    "r011.title": "Made in {sites}, but the declared origin is {origin}",
+    "r011.explanation": (
+        "A document names a manufacturing site in {sites}, while the documents declare origin "
+        "{origin}, and no site in {origin} is known. This can be correct: origin is usually "
+        "where the last substantial processing happens, which may not be the site named, or "
+        "the site may make only a part. But it must be explained. OriginIQ does not decide "
+        "which is right."
     ),
     # -------------------------------------------------- printable report
     "rep.demo": "Demo data — all companies, products and documents are fictional.",
@@ -597,6 +607,7 @@ ES: dict[str, str] = {
     "ev.claim.records_origin": "{who} registra origen {value}{printed}",
     "ev.claim.records_hq": "{who} registra la sede del proveedor en {value}{printed}",
     "ev.claim.names_manufacturer": "{who} indica como fabricante a {value}{printed}",
+    "ev.claim.names_site": "{who} indica una planta de fabricación en {value}{printed}",
     "ev.claim.ships_from": "{who} envía desde {value}{printed}",
     "ev.claim.declares_pref_origin": (
         "{who} declara origen preferencial {value}{agreement}{printed}"
@@ -755,6 +766,15 @@ ES: dict[str, str] = {
         "declaraciones de origen de los documentos dice {origin} (dicen {values}). O sus "
         "datos están desactualizados o mal, o lo están los documentos: una persona tiene "
         "que averiguar cuál."
+    ),
+    # -------------------------------------------------- R011
+    "r011.title": "Fabricado en {sites}, pero el origen declarado es {origin}",
+    "r011.explanation": (
+        "Un documento indica una planta de fabricación en {sites}, mientras que los documentos "
+        "declaran origen {origin}, y no se conoce ninguna planta en {origin}. Puede ser "
+        "correcto: el origen suele estar donde ocurre la última transformación sustancial, que "
+        "puede no ser la planta indicada, o la planta puede fabricar solo una parte. Pero hay "
+        "que explicarlo. OriginIQ no decide cuál es el correcto."
     ),
     # -------------------------------------------------- printable report
     "rep.demo": "Datos de demo: todas las empresas, productos y documentos son ficticios.",
@@ -1162,5 +1182,12 @@ RULE_TEXT_ES: dict[str, tuple[str, str, str]] = {
         "ninguno declara el registrado.",
         "Compruebe cuál es correcto: corrija sus datos de producto o pregunte al proveedor "
         "por qué sus documentos dicen otra cosa.",
+    ),
+    "R011": (
+        "Fabricado en un país, declarado en otro",
+        "Un documento indica una planta de fabricación en un país, los documentos declaran "
+        "origen en otro y no se conoce ninguna planta en el país declarado.",
+        "Pregunte al proveedor dónde ocurre la última transformación sustancial y guarde la "
+        "respuesta en el caso; puede ser correcto, pero hay que explicarlo.",
     ),
 }

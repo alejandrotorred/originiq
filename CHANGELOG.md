@@ -204,3 +204,8 @@
 - "EU" is accepted only as preferential origin: in extraction, in reviewer corrections and in the analyst's conclusion. A conclusion's evidence must be of the same kind.
 - Shown on the case page, dashboard, report and case summary, in EN and ES.
 - Tests: 19 new (one updated); 462 backend tests pass. Browser: a synthetic check case (EU preferential + DE invoice) in EN and ES, document screen, report and summary.
+
+## 2026-12-09 — Review proposal 2: rule R011, made in one country, declared as another
+- New rule R011 (medium): a document names a manufacturing site in one country while the documents declare origin in another, and no site is in the declared country (D-049). The text says it can be correct, must be explained, and that OriginIQ does not decide. EN and ES.
+- Leaves out your product data (R003 / R010), preferential statements (D-048) and conflicting declarations (R002).
+- No demo case changes. Tests: 6 new (one updated); 468 backend tests pass. Browser: synthetic check case "D-049 check" shows R011 next to R003.

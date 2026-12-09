@@ -52,6 +52,7 @@ All rules are versioned Python functions with tests. Each produces zero or more 
 | R008 | Ship-from differs from declared origin, no manufacturing evidence | `ship_from_country` ≠ `declared_origin` and no `manufacturing_country` evidence | Low (info) | Normal for transit; verify manufacturing location |
 | R009 | Unreviewed low-confidence extraction | A field used by any rule has extraction confidence below threshold and no human confirmation | Low | Review the extracted value |
 | R010 | Recorded origin not backed by any document | Product master data records an origin, documents declare origins, and none declares the recorded one; silent when R003 fires (D-045) | High | Check which is right: correct the product data or ask the supplier |
+| R011 | Made in one country, declared as another | Documents declare one origin, a manufacturing site is known, and no site is in the declared country; can be correct, never decides (D-049) | Medium | Ask where the last substantial processing happens; keep the answer with the case |
 
 Rule thresholds live in a config table, not in code constants.
 
