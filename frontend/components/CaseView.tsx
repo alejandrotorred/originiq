@@ -14,6 +14,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import CaseDashboard from "@/components/CaseDashboard";
+import ConclusionPanel from "@/components/ConclusionPanel";
 import NarrativePanel from "@/components/NarrativePanel";
 import {
   analyzeCase,
@@ -295,6 +296,8 @@ export default function CaseView({ caseId }: { caseId: string }) {
         <p className="note compact">{t.pictureIntro}</p>
         <OriginPicture claims={detail.claims} />
       </section>
+
+      <ConclusionPanel workspaceId={ws} detail={detail} onSaved={setDetail} />
 
       <MentionList
         title={t.needsReviewTitle}

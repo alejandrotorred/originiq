@@ -11,6 +11,7 @@ pytestmark = requires_db
 
 SECTIONS = (
     "Summary",
+    "Analyst&#x27;s conclusion",  # the apostrophe is HTML-escaped
     "Case facts",
     "Case dashboard",
     "Flags",

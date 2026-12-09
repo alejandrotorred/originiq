@@ -157,7 +157,7 @@ Common columns on every table: `id` (UUID), `created_at`, `updated_at`. Workspac
 ### review_decision / case_event / narrative / audit_log
 | Column | Type | Notes |
 |---|---|---|
-| review_decision.target_type / target_id | | flag, claim, extraction, match |
+| review_decision.target_type / target_id | | flag, claim, extraction, match, case (analyst's conclusion, D-047) |
 | review_decision.decision | enum | `accept`, `dismiss`, `needs_info`, `correct`, `establish_origin` |
 | review_decision.note, decided_by, decided_at | | |
 | review_decision.payload | JSONB | e.g. `{country, jurisdiction, framework, effective_date}` for `establish_origin`; for a flag: `{rule_version, inputs, evidence}` as the person saw it (D-046) |

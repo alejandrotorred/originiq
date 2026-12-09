@@ -168,6 +168,51 @@ class RuleOut(BaseModel):
     params: dict[str, Any]
 
 
+class ConclusionEvidenceOut(BaseModel):
+    """A statement the analyst based the conclusion on, as it was then (a copy)."""
+
+    claim_type: str
+    value: str
+    value_as_printed: str | None
+    asserted_by: str
+    label: str
+    excerpt: str | None
+    document_id: uuid.UUID | None
+    still_in_case: bool  # False: a later analysis no longer finds this statement
+
+
+class ConclusionFlagOut(BaseModel):
+    rule_id: str
+    title: str
+    review_status: str
+
+
+class ConclusionOut(BaseModel):
+    """The analyst's conclusion (D-047): recorded by a person, never by the system."""
+
+    id: uuid.UUID
+    country: str
+    origin_kind: str  # non_preferential | preferential
+    framework: str | None
+    jurisdiction: str | None
+    valid_until: date | None
+    expired: bool  # valid_until is before the case's check date (or today)
+    note: str | None
+    decided_by: str
+    decided_at: datetime
+    evidence: list[ConclusionEvidenceOut]
+    open_high_flags: list[ConclusionFlagOut]  # high flags still open when it was recorded
+
+
+class ConclusionIn(BaseModel):
+    country: str = Field(min_length=2, max_length=60)
+    origin_kind: Literal["non_preferential", "preferential"]
+    framework: str | None = Field(default=None, max_length=200)
+    claim_ids: list[uuid.UUID] = Field(min_length=1, max_length=50)
+    valid_until: date | None = None
+    note: str | None = Field(default=None, max_length=2000)
+
+
 class CaseDetail(BaseModel):
     id: uuid.UUID
     title: str
@@ -184,6 +229,8 @@ class CaseDetail(BaseModel):
     flags: list[FlagOut]
     dimensions: list[DimensionOut]
     analyzed_at: datetime | None
+    # The analyst's conclusions, newest first; the first one is the current one (D-047).
+    conclusions: list[ConclusionOut] = []
 
 
 class AnalyzeOut(BaseModel):

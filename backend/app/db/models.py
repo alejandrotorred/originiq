@@ -77,7 +77,8 @@ DIMENSIONS = (
     "document_freshness",
     "origin_conflict",
 )
-REVIEW_TARGETS = ("flag", "claim", "extraction", "match")
+# "case": the analyst's conclusion on the whole case (establish_origin, D-047).
+REVIEW_TARGETS = ("flag", "claim", "extraction", "match", "case")
 REVIEW_DECISIONS = ("accept", "dismiss", "needs_info", "correct", "establish_origin")
 
 

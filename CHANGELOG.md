@@ -191,3 +191,9 @@
 - On re-analysis, a decided flag whose values or rule version changed goes back to "Not reviewed", with a "Reopened by the system" line (and the old values) in its history and in the report. Values that change only with time (R006 check date and age) do not reopen it.
 - Resolved flags say why: data changed, document removed, rule switched off, or rule changed. New column `risk_flag.resolved_reason` (migration `c4e8a1f6b237`). Shown on the flag card and in the report. Texts in EN and ES.
 - Tests: 6 new (one updated); 431 backend tests pass.
+
+## 2026-12-09 — Review proposal 8: analyst's conclusion
+- New "Analyst's conclusion" block on the case screen and in the report: country, kind of origin (non-preferential / preferential + agreement), evidence chosen from the case's statements, valid until, note, who and when (D-047). Always shown as the person's conclusion, never the system's.
+- Saved as an append-only `establish_origin` review decision on the case (new target "case", migration `d9b2f47a0c15`); the evidence is copied, and later analyses mark any piece that is no longer in the case. A note is required when high flags are open or no chosen evidence states the country.
+- Report: conclusion section, earlier conclusions, and gaps for a missing, expired or weakened conclusion. History shows "Analyst's conclusion recorded" and (from #7) "Flag reopened". Texts in EN and ES.
+- Tests: 12 new (one updated); 443 backend tests pass. Browser: panel and its client-side checks seen on Case 2 (nothing saved).

@@ -361,6 +361,40 @@ const en = {
     `Reopened by the system, ${when}: the values changed since the last decision. Review it again.`,
   flagValuesThen: "Values then",
 
+  // Analyst's conclusion (D-047)
+  conclusionTitle: "Analyst's conclusion",
+  conclusionIntro:
+    "Your conclusion on this product's origin, with the evidence it rests on. You decide; OriginIQ only records it. A new conclusion replaces the shown one; earlier ones stay in the history.",
+  conclusionNone: "No conclusion recorded yet.",
+  conclusionNotRun: "Analyse the case first: the evidence to choose from comes from the analysis.",
+  conclusionByPerson: (who: string, when: string) =>
+    `Recorded by ${who}, ${when}. This is a person's conclusion; OriginIQ did not determine it.`,
+  conclusionCountry: "Country of origin",
+  conclusionCountryHint: "ISO code or country name, e.g. DE or Germany",
+  conclusionKind: "Kind of origin",
+  originKinds: { non_preferential: "Non-preferential", preferential: "Preferential" } as Record<string, string>,
+  conclusionFramework: "Agreement (required for preferential)",
+  conclusionFrameworkHint: "e.g. EU-Japan EPA",
+  conclusionJurisdiction: "Jurisdiction",
+  conclusionValidUntil: "Valid until (optional)",
+  conclusionNoEnd: "no end date",
+  conclusionExpired: "Expired: review it again.",
+  conclusionNote: "Note",
+  conclusionEvidence: "Evidence it rests on (choose at least one)",
+  conclusionEvidenceTitle: "Evidence it rests on",
+  conclusionGone: "no longer in the case after a later analysis",
+  conclusionOpenHigh: (flags: string) => `High-severity flags open when it was recorded: ${flags}`,
+  conclusionNoteNeededHigh: "A note is required: high-severity flags are still open.",
+  conclusionNoteNeededCountry: (country: string) =>
+    `A note is required: none of the chosen evidence states ${country}.`,
+  conclusionRecord: "Record conclusion",
+  conclusionRecordNew: "Record a new conclusion",
+  conclusionSaving: "Saving…",
+  conclusionSaved: "Conclusion recorded.",
+  conclusionEarlier: (n: number) => `Earlier conclusions (${n})`,
+  conclusionEarlierLine: (country: string, kind: string, who: string, when: string) =>
+    `${country} (${kind}) by ${who}, ${when}`,
+
   // Narrative (Stage 6)
   narrativeTitle: "Case summary",
   narrativeIntro:
@@ -920,6 +954,40 @@ const es: Copy = {
   flagReopenedLine: (when: string) =>
     `Reabierta por el sistema, ${when}: los valores cambiaron desde la última decisión. Revísala de nuevo.`,
   flagValuesThen: "Valores entonces",
+
+  // Conclusión del analista (D-047)
+  conclusionTitle: "Conclusión del analista",
+  conclusionIntro:
+    "Tu conclusión sobre el origen de este producto, con las pruebas en que se basa. Decides tú; OriginIQ solo la registra. Una conclusión nueva sustituye a la mostrada; las anteriores quedan en el historial.",
+  conclusionNone: "Aún no hay conclusión.",
+  conclusionNotRun: "Analiza el caso primero: las pruebas para elegir salen del análisis.",
+  conclusionByPerson: (who: string, when: string) =>
+    `Registrada por ${who}, ${when}. Es la conclusión de una persona; OriginIQ no la ha determinado.`,
+  conclusionCountry: "País de origen",
+  conclusionCountryHint: "Código ISO o nombre del país, p. ej. DE o Alemania",
+  conclusionKind: "Tipo de origen",
+  originKinds: { non_preferential: "No preferencial", preferential: "Preferencial" } as Record<string, string>,
+  conclusionFramework: "Acuerdo (obligatorio si es preferencial)",
+  conclusionFrameworkHint: "p. ej. AAE UE-Japón",
+  conclusionJurisdiction: "Jurisdicción",
+  conclusionValidUntil: "Válida hasta (opcional)",
+  conclusionNoEnd: "sin fecha de fin",
+  conclusionExpired: "Caducada: revísala de nuevo.",
+  conclusionNote: "Nota",
+  conclusionEvidence: "Pruebas en que se basa (elige al menos una)",
+  conclusionEvidenceTitle: "Pruebas en que se basa",
+  conclusionGone: "ya no está en el caso tras un análisis posterior",
+  conclusionOpenHigh: (flags: string) => `Alertas altas abiertas al registrarla: ${flags}`,
+  conclusionNoteNeededHigh: "Hace falta una nota: aún hay alertas altas abiertas.",
+  conclusionNoteNeededCountry: (country: string) =>
+    `Hace falta una nota: ninguna prueba elegida dice ${country}.`,
+  conclusionRecord: "Registrar conclusión",
+  conclusionRecordNew: "Registrar una conclusión nueva",
+  conclusionSaving: "Guardando…",
+  conclusionSaved: "Conclusión registrada.",
+  conclusionEarlier: (n: number) => `Conclusiones anteriores (${n})`,
+  conclusionEarlierLine: (country: string, kind: string, who: string, when: string) =>
+    `${country} (${kind}) por ${who}, ${when}`,
 
   // Narrative (Stage 6)
   narrativeTitle: "Resumen del caso",

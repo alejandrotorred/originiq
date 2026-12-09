@@ -156,6 +156,14 @@ def gaps_for(detail: CaseDetail, summary: ReportSummary, loc: str = DEFAULT_LOCA
     unreviewed = [f for f in detail.flags if f.status == "open" and f.review_status == "unreviewed"]
     if unreviewed:
         out.append(t(loc, "rep.gap.unreviewed", n=len(unreviewed)))
+    current = detail.conclusions[0] if detail.conclusions else None
+    if detail.analyzed_at is not None and current is None:
+        out.append(t(loc, "rep.gap.no_conclusion"))
+    elif current is not None:
+        if current.expired:
+            out.append(t(loc, "rep.gap.conclusion_expired", date=str(current.valid_until)))
+        if any(not e.still_in_case for e in current.evidence):
+            out.append(t(loc, "rep.gap.conclusion_evidence_gone"))
     return out
 
 
@@ -322,6 +330,68 @@ def _flags(detail: CaseDetail, loc: str) -> str:
     return body
 
 
+def _conclusion(detail: CaseDetail, loc: str) -> str:
+    """The analyst's conclusion (D-047), clearly a person's decision, with what it rests on."""
+    if not detail.conclusions:
+        return f'<p class="muted">{esc(t(loc, "rep.concl.none"))}</p>'
+    c, earlier = detail.conclusions[0], detail.conclusions[1:]
+    until = str(c.valid_until) if c.valid_until else t(loc, "rep.concl.no_end")
+    if c.expired:
+        until += f" ({t(loc, 'rep.concl.expired')})"
+    rows = [
+        ("rep.concl.country", c.country),
+        ("rep.concl.kind", word(loc, "kind", c.origin_kind)),
+        ("rep.concl.framework", c.framework),
+        ("rep.concl.jurisdiction", c.jurisdiction),
+        ("rep.concl.valid_until", until),
+        ("rep.concl.note", c.note),
+    ]
+    facts = "".join(f"<dt>{esc(t(loc, k))}</dt><dd>{esc(v)}</dd>" for k, v in rows if v)
+    evidence = "".join(
+        "<li>"
+        + esc(f"{word(loc, 'claim', e.claim_type)}: {e.value} · {e.label}")
+        + (f' <span class="muted">“{esc(e.excerpt)}”</span>' if e.excerpt else "")
+        + (
+            ""
+            if e.still_in_case
+            else f' <span class="bad">({esc(t(loc, "rep.concl.gone"))})</span>'
+        )
+        + "</li>"
+        for e in c.evidence
+    )
+    by = t(
+        loc,
+        "rep.concl.by_person",
+        who=c.decided_by,
+        when=f"{c.decided_at:%Y-%m-%d %H:%M}",
+        app=APP_DISPLAY_NAME,
+    )
+    body = (
+        f'<p class="caveat-inline" data-testid="conclusion-by">{esc(by)}</p>'
+        f"<dl>{facts}</dl>"
+        f"<p><strong>{esc(t(loc, 'rep.concl.evidence'))}</strong></p><ul>{evidence}</ul>"
+    )
+    if c.open_high_flags:
+        flags_text = ", ".join(f"{f.rule_id} ({f.title})" for f in c.open_high_flags)
+        body += f'<p class="bad">{esc(t(loc, "rep.concl.open_high", flags=flags_text))}</p>'
+    if earlier:
+        body += f"<h3>{esc(t(loc, 'rep.concl.earlier'))}</h3>" + _list(
+            (
+                t(
+                    loc,
+                    "rep.concl.earlier_line",
+                    country=e.country,
+                    kind=word(loc, "kind", e.origin_kind),
+                    who=e.decided_by,
+                    when=f"{e.decided_at:%Y-%m-%d %H:%M}",
+                )
+                for e in earlier
+            ),
+            "",
+        )
+    return body
+
+
 def _claim(c: ClaimOut, loc: str) -> str:
     printed = (
         f' <span class="muted">{esc(t(loc, "rep.claim.printed", value=c.value_as_printed))}</span>'
@@ -478,6 +548,7 @@ def render_case_report(
     facts = "<dl>" + "".join(f"<dt>{esc(t(loc, k))}</dt><dd>{v}</dd>" for k, v in rows) + "</dl>"
     sections = [
         ("rep.sec.summary", _summary(summary, loc)),
+        ("rep.sec.conclusion", _conclusion(detail, loc)),
         ("rep.sec.facts", facts),
         ("rep.sec.dashboard", _dimensions(detail, loc)),
         ("rep.sec.flags", _flags(detail, loc)),

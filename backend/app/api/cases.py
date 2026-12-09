@@ -6,6 +6,7 @@ shape the response. Every path includes the workspace id (D-014).
 
 import uuid
 from collections import Counter
+from datetime import date
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
@@ -29,6 +30,10 @@ from app.schemas.cases import (
     CaseIn,
     CaseSummary,
     ClaimOut,
+    ConclusionEvidenceOut,
+    ConclusionFlagOut,
+    ConclusionIn,
+    ConclusionOut,
     DimensionOut,
     EvidenceOut,
     FlagDecisionIn,
@@ -44,7 +49,7 @@ from app.schemas.cases import (
 )
 from app.schemas.catalog import ProductSummary, SupplierSummary
 from app.schemas.documents import DocumentSummary
-from app.services import cases, claims, dashboard, flags, matching
+from app.services import cases, claims, conclusion, dashboard, flags, matching
 
 router = APIRouter(tags=["cases"])
 
@@ -235,7 +240,52 @@ def detail_out(
             DimensionOut(**d) for d in dashboard.dimensions(session, case, facts, flag_rows)
         ],
         analyzed_at=cases.last_analyzed(session, case),
+        conclusions=conclusions_out(session, case, locale),
     )
+
+
+def conclusions_out(
+    session: Session, case: InvestigationCase, locale: str = DEFAULT_LOCALE
+) -> list[ConclusionOut]:
+    rows = conclusion.case_conclusions(session, case)
+    if not rows:
+        return []
+    present = conclusion.current_statements(session, case)
+    today = case.check_date or date.today()
+    out = []
+    for d in rows:
+        p = d.payload or {}
+        valid_until = date.fromisoformat(p["valid_until"]) if p.get("valid_until") else None
+        out.append(
+            ConclusionOut(
+                id=d.id,
+                country=p.get("country", ""),
+                origin_kind=p.get("origin_kind", ""),
+                framework=p.get("framework"),
+                jurisdiction=p.get("jurisdiction"),
+                valid_until=valid_until,
+                expired=valid_until is not None and valid_until < today,
+                note=d.note,
+                decided_by=d.decided_by,
+                decided_at=d.created_at,
+                evidence=[
+                    ConclusionEvidenceOut(
+                        claim_type=e["claim_type"],
+                        value=e["value"],
+                        value_as_printed=e.get("value_as_printed"),
+                        asserted_by=e.get("asserted_by", ""),
+                        label=localize_label(e.get("label", ""), locale),
+                        excerpt=e.get("excerpt"),
+                        document_id=e.get("document_id"),
+                        still_in_case=(e["claim_type"], e["value"], e.get("source_record_id"))
+                        in present,
+                    )
+                    for e in p.get("evidence", [])
+                ],
+                open_high_flags=[ConclusionFlagOut(**f) for f in p.get("open_high_flags", [])],
+            )
+        )
+    return out
 
 
 def get_case_or_404(session: Session, workspace: WorkspaceDep, case_id: uuid.UUID):
@@ -299,6 +349,23 @@ def case_detail(
     workspace: WorkspaceDep, case_id: uuid.UUID, session: SessionDep, locale: LocaleDep
 ):
     return detail_out(session, get_case_or_404(session, workspace, case_id), locale)
+
+
+@router.post("/workspaces/{workspace_id}/cases/{case_id}/conclusion", response_model=CaseDetail)
+def record_conclusion(
+    workspace: WorkspaceDep,
+    case_id: uuid.UUID,
+    body: ConclusionIn,
+    session: SessionDep,
+    actor: ActorDep,
+    locale: LocaleDep,
+):
+    """The analyst records the origin. The system checks the record is complete, not right."""
+    case = get_case_or_404(session, workspace, case_id)
+    conclusion.record_conclusion(
+        session, case, conclusion.ConclusionInput(**body.model_dump()), actor
+    )
+    return detail_out(session, case, locale)
 
 
 @router.post("/workspaces/{workspace_id}/cases/{case_id}/documents", response_model=CaseDetail)

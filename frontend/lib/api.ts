@@ -531,6 +531,43 @@ export type CaseDetail = {
   flags: Flag[];
   dimensions: Dimension[];
   analyzed_at: string | null;
+  conclusions: Conclusion[]; // newest first; the first one is the current one (D-047)
+};
+
+export type OriginKind = "non_preferential" | "preferential";
+
+// The analyst's conclusion: recorded by a person, never set by the system (D-047).
+export type Conclusion = {
+  id: string;
+  country: string;
+  origin_kind: OriginKind;
+  framework: string | null;
+  jurisdiction: string | null;
+  valid_until: string | null;
+  expired: boolean;
+  note: string | null;
+  decided_by: string;
+  decided_at: string;
+  evidence: {
+    claim_type: ClaimType;
+    value: string;
+    value_as_printed: string | null;
+    asserted_by: string;
+    label: string;
+    excerpt: string | null;
+    document_id: string | null;
+    still_in_case: boolean;
+  }[];
+  open_high_flags: { rule_id: string; title: string; review_status: string }[];
+};
+
+export type ConclusionInput = {
+  country: string;
+  origin_kind: OriginKind;
+  framework?: string;
+  claim_ids: string[];
+  valid_until?: string;
+  note?: string;
 };
 
 export type AnalyzeResult = {
@@ -591,6 +628,18 @@ export function decideMatch(
     method: "POST",
     headers: JSON_HEADERS,
     body: JSON.stringify({ decision, note }),
+  });
+}
+
+export function recordConclusion(
+  workspaceId: string,
+  caseId: string,
+  body: ConclusionInput,
+): Promise<CaseDetail> {
+  return request(`/workspaces/${workspaceId}/cases/${caseId}/conclusion`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(body),
   });
 }
 
