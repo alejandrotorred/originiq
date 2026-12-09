@@ -209,3 +209,9 @@
 - New rule R011 (medium): a document names a manufacturing site in one country while the documents declare origin in another, and no site is in the declared country (D-049). The text says it can be correct, must be explained, and that OriginIQ does not decide. EN and ES.
 - Leaves out your product data (R003 / R010), preferential statements (D-048) and conflicting declarations (R002).
 - No demo case changes. Tests: 6 new (one updated); 468 backend tests pass. Browser: synthetic check case "D-049 check" shows R011 next to R003.
+
+## 2026-12-09 — Review proposal 6: flags that rest on an unconfirmed reading say so
+- A flag whose evidence includes a document reading that is still unchecked and below the R009 confidence threshold now says so: a yellow box on the flag card with the reading and a "check this reading" link, an "Unconfirmed reading" tag on the title line, and a line in the report (D-050). EN and ES.
+- The flag itself is unchanged (same severity, text and inputs); confirming the reading removes the note and keeps any decision. New column `risk_flag.unconfirmed_readings` (migration `f2b6d8e4a913`).
+- Demo Case 2: R006 "expired on 2025-05-09" now names "09/05/2025" (valid to, confidence 0.70). The golden answer key does not change.
+- Tests: 10 new; 478 backend tests pass; lint, types, production build. Browser: Case 2 flag card in EN and ES, link to the highlighted field, report.

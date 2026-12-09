@@ -21,7 +21,7 @@ from app.db.models import (
     RiskFlag,
     SourceRecord,
 )
-from app.i18n import DEFAULT_LOCALE, localize_label, localized, rule_text
+from app.i18n import DEFAULT_LOCALE, localize_label, localized, rule_text, t
 from app.rules.definitions import RULES, RULES_BY_ID
 from app.schemas.cases import (
     AnalyzeOut,
@@ -46,6 +46,7 @@ from app.schemas.cases import (
     MentionOut,
     RuleOut,
     SourceRef,
+    UnconfirmedReadingOut,
 )
 from app.schemas.catalog import ProductSummary, SupplierSummary
 from app.schemas.documents import DocumentSummary
@@ -164,6 +165,14 @@ def flag_out(flag: RiskFlag, decisions: list, locale: str = DEFAULT_LOCALE) -> F
         document_id=flag.document_id,
         status=flag.status,
         resolved_reason=flag.resolved_reason,
+        unconfirmed_readings=[
+            UnconfirmedReadingOut(
+                **{k: v for k, v in r.items() if k != "label"},
+                field_label=t(locale, f"field.{r['field']}"),
+                label=localize_label(r["label"], locale) or r["label"],
+            )
+            for r in flag.unconfirmed_readings or []
+        ],
         review_status=flag.review_status,
         first_seen_at=flag.first_seen_at,
         last_seen_at=flag.last_seen_at,

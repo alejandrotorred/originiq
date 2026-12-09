@@ -223,6 +223,8 @@ mark.span-active { background: #ffd666; color: inherit; outline: 2px solid #c994
 .flag summary { cursor: pointer; }
 .flag-body { margin-top: 0.6rem; font-size: 0.9rem; }
 .flag-body p { margin: 0 0 0.5rem; }
+.unconfirmed { background: #fbefd9; border-left: 4px solid var(--warn); border-radius: 4px; margin: 0 0 0.6rem; padding: 0.5rem 0.75rem; }
+.unconfirmed ul { margin: 0.3rem 0; }
 .inputs { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 1rem; margin: 0 0 0.5rem; font-size: 0.85rem; }
 .inputs div { display: contents; }
 .inputs dt { color: var(--muted); }

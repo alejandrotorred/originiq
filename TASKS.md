@@ -150,8 +150,10 @@
 - [ ] Review 2026-12-09, next proposal in the owner's order: #2 manufacturing country vs declared origin
 - [x] Review proposal 2: rule R011, made in one country, declared as another (D-049)
 - [ ] Review proposal 2 follow-up: a demo or practice document where R011 fires. Synthetic check case in the demo data: "D-049 check: made in CN, declared DE (Claude test)"; "Reset demo data" removes it.
+- [x] Review proposal 6: flags that rest on an unconfirmed low-confidence reading say so and link to it (D-050)
+- [ ] Review proposal 6 follow-up (optional): say it in the case summary too (template + LLM checks), and on the Today list ("confirm 1 reading first")
 - [ ] Small gap seen in the R011 browser check: "Values the rule used" shows raw input keys ("manufacturing countries", "declared origin"), also in Spanish, for every rule; give them EN/ES labels
-- [ ] Review 2026-12-09: the rest of the table (#4 multi-product declarations, #5 validity vs invoice date, #6 rules on unconfirmed dates, #9 "Accept" wording, #10 printed names, #11 country names in other languages, #12 HS code from the invoice): owner to choose the order
+- [ ] Review 2026-12-09: the rest of the table (#4 multi-product declarations, #5 validity vs invoice date, #9 "Accept" wording, #10 printed names, #11 country names in other languages, #12 HS code from the invoice): owner to choose the order
 - [ ] **After the practice (owner request 2026-12-09): suggested fixes in import notes.** Each import error/warning gets a "likely cause + suggestion" line, in the corrected file's cell notes, the "OriginIQ" sheet and the *Problems and warnings* table (EN + ES). Fixed rules, no LLM; never applied automatically, the person decides. First ideas from the practice file:
   - Duplicate code: compare cleaned names (no punctuation/case) + country + role; if they match, "probably the same supplier written twice; row N has more data; delete this row, or give it a new code if it is another company"
   - Unknown country: closest country name ("Portgal" → Portugal, PT), backed by other country columns in the row (Ships from)

@@ -279,6 +279,7 @@ def _flag(f: FlagOut, loc: str) -> str:
         for d in f.decisions
     )
     inputs = _inputs_text(f.inputs)
+    unconfirmed = _unconfirmed_text(f, loc)
     review = t(
         loc, "rep.flag.review", rule_name=f.rule_name, review=word(loc, "review", f.review_status)
     )
@@ -287,7 +288,8 @@ def _flag(f: FlagOut, loc: str) -> str:
         f"<h3>{esc(f.rule_id)} v{esc(f.rule_version)} · {esc(t(loc, f'sev.{f.severity}'))} · "
         f"{esc(f.title)}</h3>"
         f'<p class="muted">{esc(review)}</p>'
-        f"<p>{esc(f.explanation)}</p>"
+        + (f'<p class="warn-box">{esc(unconfirmed)}</p>' if unconfirmed else "")
+        + f"<p>{esc(f.explanation)}</p>"
         f"<p><strong>{esc(t(loc, 'rep.flag.action'))}</strong> {esc(f.suggested_action)}</p>"
         + (
             f'<p class="muted small">{esc(t(loc, "rep.flag.inputs", inputs=inputs))}</p>'
@@ -302,6 +304,25 @@ def _flag(f: FlagOut, loc: str) -> str:
         )
         + "</div>"
     )
+
+
+def _unconfirmed_text(f: FlagOut, loc: str) -> str:
+    """D-050: the flag rests on readings nobody has confirmed; say which, or ""."""
+    if not f.unconfirmed_readings:
+        return ""
+    items = "; ".join(
+        t(
+            loc,
+            "rep.flag.unconfirmed_item",
+            raw=r.raw_value,
+            field=r.field_label,
+            read_as=r.read_as or t(loc, "ev.not_understood"),
+            confidence=r.confidence,
+            label=r.label,
+        )
+        for r in f.unconfirmed_readings
+    )
+    return t(loc, "rep.flag.unconfirmed", items=items)
 
 
 def _inputs_text(inputs: dict) -> str:
@@ -520,6 +541,7 @@ padding:5px 7px;text-align:left;vertical-align:top}th{background:#f2f4f8}
 .muted{color:#5c6577}.small{font-size:12px}.mono{font-family:Consolas,monospace;font-size:12px}
 .cite{color:#3b5bdb;font-size:12px}.bad{color:#b42318}
 .pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#eef0f4}
+.warn-box{background:#fef0c7;border-left:4px solid #b54708;padding:6px 10px}
 .pill.good{background:#dcfae6}.pill.warn{background:#fef0c7}.pill.bad{background:#fee4e2}
 .flag{border:1px solid #d8dde6;border-left-width:5px;padding:4px 12px;margin:10px 0;
 break-inside:avoid}.sev-high{border-left-color:#b42318}.sev-medium{border-left-color:#dc6803}

@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { Dimension, Flag, FlagDecision, FlagEvidence } from "@/lib/api";
+import type { Dimension, Flag, FlagDecision, FlagEvidence, UnconfirmedReading } from "@/lib/api";
 import type { Copy } from "@/lib/copy";
 import { useT } from "@/lib/i18n";
 
@@ -106,6 +106,31 @@ function EvidenceLine({ ev }: { ev: FlagEvidence }) {
   );
 }
 
+/** D-050: the flag rests on readings nobody has confirmed; name them and link to each. */
+function UnconfirmedBox({ readings }: { readings: UnconfirmedReading[] }) {
+  const t = useT();
+  return (
+    <div className="unconfirmed" role="note" data-testid="unconfirmed-readings">
+      <strong>{t.flagUnconfirmedTitle}</strong>
+      <ul className="plain-list">
+        {readings.map((r) => (
+          <li key={r.extraction_id}>
+            {t.flagUnconfirmedItem(
+              r.raw_value,
+              r.field_label,
+              r.read_as ?? t.flagUnconfirmedNotUnderstood,
+              r.confidence,
+              r.label,
+            )}{" "}
+            <Link href={`/documents/${r.document_id}?field=${r.extraction_id}`}>{t.flagUnconfirmedCheck}</Link>
+          </li>
+        ))}
+      </ul>
+      <div className="small">{t.flagUnconfirmedIntro}</div>
+    </div>
+  );
+}
+
 function FlagCard({
   flag,
   busy,
@@ -123,6 +148,9 @@ function FlagCard({
         <span className={`pill ${SEVERITY_PILL[flag.severity]}`}>{t.severities[flag.severity]}</span>{" "}
         <span className="muted">{flag.rule_id}</span> {flag.title}
         <span className="pill pill-idle spaced">{t.flagReviewStatuses[flag.review_status]}</span>
+        {flag.status === "open" && flag.unconfirmed_readings.length > 0 && (
+          <span className="pill pill-warn spaced">{t.flagUnconfirmedTag}</span>
+        )}
       </summary>
       <div className="flag-body">
         <p className="muted compact">{t.flagRule(flag.rule_id, flag.rule_version, flag.rule_name)}</p>
@@ -130,6 +158,9 @@ function FlagCard({
           <p className="compact" data-testid="resolved-reason">
             <strong>{t.flagResolvedWhy}:</strong> {t.flagResolvedReasons[flag.resolved_reason ?? "unknown"]}
           </p>
+        )}
+        {flag.status === "open" && flag.unconfirmed_readings.length > 0 && (
+          <UnconfirmedBox readings={flag.unconfirmed_readings} />
         )}
         <p className="compact">
           <strong>{t.flagWhenFires}:</strong> {flag.rule_description}

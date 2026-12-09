@@ -561,6 +561,11 @@ class RiskFlag(IdMixin, Base):
     resolved_reason: Mapped[str | None] = mapped_column(
         str_enum("flag_resolved_reason", *FLAG_RESOLVED_REASONS)
     )
+    # Document readings in the evidence that nobody has checked and that were read with
+    # low confidence (D-050): the flag may be wrong until a person confirms them.
+    # A list of {extraction_id, document_id, field, raw_value, read_as, confidence, label};
+    # null on rows saved before D-050.
+    unconfirmed_readings: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     review_status: Mapped[str] = mapped_column(
         str_enum("flag_review_status", *FLAG_REVIEW_STATUSES)
     )

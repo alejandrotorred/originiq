@@ -10,6 +10,8 @@ Steps for one case (called by cases.analyze, after claims are rebuilt):
    - new fingerprint -> new flag,
    - an open flag no rule produced this time -> "resolved", with the reason
      (data changed, document removed, rule disabled, rule changed).
+4. mark each flag that rests on a low-confidence reading nobody has checked yet
+   (D-050), so the person confirms that reading before trusting the flag.
 
 The system never decides an origin here: flags point at problems and evidence.
 """
@@ -241,6 +243,57 @@ def _evidence_rows(finding: Finding) -> list[FlagEvidence]:
     ]
 
 
+# ---------------------------------------------------------------- unconfirmed readings (D-050)
+
+# R009 is the flag that asks for those readings to be checked, so it is not marked; its
+# confidence threshold is the one used here, so both always agree.
+LOW_CONFIDENCE_RULE = "R009"
+
+
+def low_confidence_threshold(settings: dict[str, RuleDefinition]) -> Decimal:
+    rule = RULES_BY_ID[LOW_CONFIDENCE_RULE]
+    row = settings.get(LOW_CONFIDENCE_RULE)
+    params = effective_params(rule, row) if row is not None else dict(rule.default_params)
+    return Decimal(str(params["min_confidence"]))
+
+
+def unconfirmed_readings(
+    rule: Rule, finding: Finding, facts: CaseFacts, threshold: Decimal
+) -> list[dict[str, Any]]:
+    """Readings in a finding's evidence that nobody has checked and that are unsure.
+
+    A reading counts when it is still "pending" review and its confidence is below the
+    threshold. Confirmed, corrected and rejected readings never count. The flag itself
+    is kept (an expired declaration may really be expired); it only says it depends on
+    these readings. Pure: no database.
+    """
+    if rule.rule_id == LOW_CONFIDENCE_RULE:
+        return []
+    fields = {f.extraction_id: (d, f) for d in facts.documents for f in d.fields}
+    out: list[dict[str, Any]] = []
+    seen: set[Any] = set()
+    for ev in finding.evidence:
+        hit = fields.get(ev.place.extraction_id) if ev.place.extraction_id else None
+        if hit is None or ev.place.extraction_id in seen:
+            continue
+        doc, f = hit
+        if f.review_status != "pending" or f.confidence >= threshold:
+            continue
+        seen.add(ev.place.extraction_id)
+        out.append(
+            {
+                "extraction_id": str(f.extraction_id),
+                "document_id": str(doc.id),
+                "field": f.field_name,
+                "raw_value": f.raw_value,
+                "read_as": f.value,
+                "confidence": str(f.confidence),
+                "label": f.place.label,
+            }
+        )
+    return out
+
+
 # ---------------------------------------------------------------- decision snapshots (D-046)
 
 
@@ -348,6 +401,7 @@ def refresh_flags(session: Session, case: InvestigationCase) -> dict[str, int]:
     settings = rule_settings(session, case.workspace_id)
     facts = load_facts(session, case)
     findings = run_rules(facts, settings)
+    threshold = low_confidence_threshold(settings)
     existing = {
         f.fingerprint: f
         for f in session.scalars(
@@ -391,6 +445,7 @@ def refresh_flags(session: Session, case: InvestigationCase) -> dict[str, int]:
         flag.resolved_reason = None
         flag.last_seen_at = now
         flag.evidence = _evidence_rows(finding)
+        flag.unconfirmed_readings = unconfirmed_readings(rule, finding, facts, threshold)
         last = latest.get(flag.id)
         if flag.review_status != "unreviewed" and not decision_still_holds(flag, last):
             _reopen(session, flag, last)

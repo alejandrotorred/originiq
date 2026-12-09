@@ -415,11 +415,24 @@ export type Flag = {
   status: "open" | "resolved";
   // Why a resolved flag went away (D-046); null while open or if resolved before reasons were kept.
   resolved_reason: FlagResolvedReason | null;
+  // Low-confidence readings nobody has checked that this flag rests on (D-050).
+  unconfirmed_readings: UnconfirmedReading[];
   review_status: FlagReviewStatus;
   first_seen_at: string;
   last_seen_at: string;
   evidence: FlagEvidence[];
   decisions: FlagHistoryEntry[];
+};
+
+export type UnconfirmedReading = {
+  extraction_id: string;
+  document_id: string;
+  field: string;
+  field_label: string;
+  raw_value: string;
+  read_as: string | null;
+  confidence: string;
+  label: string;
 };
 
 export type FlagResolvedReason = "data_changed" | "document_removed" | "rule_disabled" | "rule_changed";

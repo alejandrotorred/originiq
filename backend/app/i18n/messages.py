@@ -303,6 +303,13 @@ EN: dict[str, str] = {
     "rep.flag.review": "{rule_name} · Review: {review}",
     "rep.flag.action": "Suggested action:",
     "rep.flag.inputs": "Values the rule used: {inputs}",
+    "rep.flag.unconfirmed": (
+        "Depends on a reading nobody has confirmed yet: {items}. Confirm or correct it "
+        "in the document before relying on this flag."
+    ),
+    "rep.flag.unconfirmed_item": (
+        "“{raw}” ({field}, read as {read_as}, confidence {confidence}, {label})"
+    ),
     "rep.flag.evidence": "Evidence",
     "rep.flag.decisions": "Decisions",
     "rep.flag.decision_by": "{decision} by {who}, {when} UTC",
@@ -862,6 +869,13 @@ ES: dict[str, str] = {
     "rep.flag.review": "{rule_name} · Revisión: {review}",
     "rep.flag.action": "Acción sugerida:",
     "rep.flag.inputs": "Valores que usó la regla: {inputs}",
+    "rep.flag.unconfirmed": (
+        "Depende de una lectura que nadie ha confirmado todavía: {items}. Confírmela o "
+        "corríjala en el documento antes de fiarse de esta alerta."
+    ),
+    "rep.flag.unconfirmed_item": (
+        "«{raw}» ({field}, leído como {read_as}, confianza {confidence}, {label})"
+    ),
     "rep.flag.evidence": "Pruebas",
     "rep.flag.decisions": "Decisiones",
     "rep.flag.decision_by": "{decision} por {who}, {when} UTC",

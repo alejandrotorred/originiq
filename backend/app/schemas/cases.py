@@ -117,6 +117,19 @@ class FlagEvidenceOut(BaseModel):
     excerpt: str | None
 
 
+class UnconfirmedReadingOut(BaseModel):
+    """A low-confidence document reading, not yet reviewed, that a flag rests on (D-050)."""
+
+    extraction_id: uuid.UUID
+    document_id: uuid.UUID
+    field: str
+    field_label: str  # the field in words, in the requested language
+    raw_value: str  # as printed
+    read_as: str | None  # what OriginIQ understood (None = not understood)
+    confidence: str
+    label: str  # "file.pdf · page 1"
+
+
 class FlagDecisionOut(BaseModel):
     decision: str  # accept | dismiss | needs_info | reopened (by the system, D-046)
     note: str | None
@@ -141,6 +154,8 @@ class FlagOut(BaseModel):
     status: str  # open | resolved
     # data_changed | document_removed | rule_disabled | rule_changed; null if open or older
     resolved_reason: str | None = None
+    # Not empty: the flag depends on readings nobody has confirmed yet (D-050).
+    unconfirmed_readings: list[UnconfirmedReadingOut] = []
     review_status: str
     first_seen_at: datetime
     last_seen_at: datetime
