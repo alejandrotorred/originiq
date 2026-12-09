@@ -23,7 +23,7 @@ flowchart LR
     DOC[document service<br/>PDF text + fields]
     MATCH[matching service<br/>entity resolution]
     CLAIM[claims service<br/>claims + evidence]
-    RULES[rules engine<br/>R001..R009]
+    RULES[rules engine<br/>R001..R010]
     SCORE[dimensions service]
     NARR[narrative service]
     REP[report service]

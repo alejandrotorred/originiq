@@ -137,6 +137,9 @@
 - [x] **Practice session 1: the owner played the analyst** (2026-12-09, in Spanish, all 10 steps). Log and format to repeat: `docs/practice/log-2026-12-09.md`; English interview answers: `docs/practice/interview-answers-en.md`. Demo data **not** reset on purpose: the practice case is the test case for the fixes below.
 - [ ] Next practice: a bigger case (owner request). Same format as the log.
 - [ ] Owner will send external AI reviews of the platform; Claude evaluates each point (useful / with caveats / no) before anything is built.
+- [x] Review 2026-12-09 (`docs/revision-2026-12-09.md`), proposal 1: rule R010, recorded origin not backed by any document (D-045)
+- [ ] Review proposal 1 follow-up: a demo or practice case where R010 fires (today only unit tests show it)
+- [ ] Review 2026-12-09, next proposals in the owner's order: #7 decision snapshot + reason for "resolved", #8 analyst conclusion, #3 preferential vs non-preferential, #2 manufacturing country vs declared origin
 - [ ] **After the practice (owner request 2026-12-09): suggested fixes in import notes.** Each import error/warning gets a "likely cause + suggestion" line, in the corrected file's cell notes, the "OriginIQ" sheet and the *Problems and warnings* table (EN + ES). Fixed rules, no LLM; never applied automatically, the person decides. First ideas from the practice file:
   - Duplicate code: compare cleaned names (no punctuation/case) + country + role; if they match, "probably the same supplier written twice; row N has more data; delete this row, or give it a new code if it is another company"
   - Unknown country: closest country name ("Portgal" → Portugal, PT), backed by other country columns in the row (Ships from)

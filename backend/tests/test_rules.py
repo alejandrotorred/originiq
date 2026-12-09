@@ -1,4 +1,4 @@
-"""Unit tests for rules R001-R009 with small hand-made facts (no database)."""
+"""Unit tests for rules R001-R010 with small hand-made facts (no database)."""
 
 from datetime import date
 from decimal import Decimal
@@ -38,7 +38,7 @@ def run(rule_id, facts):
 
 
 def test_every_rule_has_id_version_and_action():
-    assert [r.rule_id for r in RULES] == [f"R00{i}" for i in range(1, 10)]
+    assert [r.rule_id for r in RULES] == [f"R{i:03d}" for i in range(1, 11)]
     for r in RULES:
         assert r.version and r.suggested_action and r.description
         assert r.severity in ("info", "low", "medium", "high")
@@ -265,3 +265,63 @@ def test_findings_always_carry_evidence():
     for rule in RULES:
         for finding in rule.check(facts, dict(rule.default_params)):
             assert finding.evidence, rule.rule_id
+
+
+# R010
+
+
+def recorded(value):
+    return claim("declared_origin", value, "master_data", by="Product master data", place=ROW_PLACE)
+
+
+def test_r010_recorded_origin_backed_by_no_document():
+    # The gap R003 cannot see: recorded CN, documents DE, HQ NL (not equal to the record).
+    facts = CaseFacts(
+        CHECK,
+        claims=(
+            recorded("CN"),
+            claim("hq_country", "NL", "master_data", place=ROW_PLACE),
+            claim("declared_origin", "DE"),
+        ),
+    )
+    (finding,) = run("R010", facts)
+    assert finding.key == "case"
+    assert finding.inputs == {"recorded_origin": "CN", "document_declared_origins": ["DE"]}
+    assert finding.evidence[0].place == ROW_PLACE  # the product record comes first
+    assert finding.evidence[1].place == DOC_PLACE
+    assert "none of the 1 origin statements" in str(finding.explanation)
+
+
+def test_r010_silent_when_one_document_backs_the_record():
+    # Documents disagree among themselves (R002's job) but one says CN: the record has support.
+    facts = CaseFacts(
+        CHECK,
+        claims=(recorded("CN"), claim("declared_origin", "DE"), claim("declared_origin", "CN")),
+    )
+    assert run("R010", facts) == []
+
+
+def test_r010_silent_without_record_or_without_document_statements():
+    assert run("R010", CaseFacts(CHECK, claims=(claim("declared_origin", "DE"),))) == []
+    assert run("R010", CaseFacts(CHECK, claims=(recorded("CN"),))) == []  # R001's job
+
+
+def test_r010_leaves_the_hq_copy_to_r003():
+    # Recorded IE = HQ IE, no factory in IE: R003 fires and already lists the documents.
+    base = (
+        recorded("IE"),
+        claim("hq_country", "IE", "master_data", place=ROW_PLACE),
+        claim("declared_origin", "VN"),
+    )
+    assert len(run("R003", CaseFacts(CHECK, claims=base))) == 1
+    assert run("R010", CaseFacts(CHECK, claims=base)) == []
+    # A factory in IE silences R003, so R010 reports that the documents still say VN.
+    with_site = CaseFacts(CHECK, claims=(*base, claim("manufacturing_country", "IE")))
+    assert run("R003", with_site) == []
+    assert len(run("R010", with_site)) == 1
+
+
+def test_r010_spanish_text():
+    facts = CaseFacts(CHECK, claims=(recorded("CN"), claim("declared_origin", "DE")))
+    (finding,) = run("R010", facts)
+    assert finding.title.render("es") == "Sus datos dicen origen CN; los documentos dicen DE"

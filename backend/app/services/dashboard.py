@@ -136,7 +136,8 @@ def origin_conflict(facts: CaseFacts, flags: list[RiskFlag]) -> dict[str, Any]:
     for c in facts.claims_of("declared_origin", "document"):
         declared.setdefault(c.value, []).append(c.place.label)
     recorded = facts.claims_of("declared_origin", "master_data")
-    # R003 / R008 belong to this dimension; R002 (conflicting declarations) also matters here.
+    # R003 / R008 / R010 belong to this dimension; R002 (conflicting declarations)
+    # also matters here.
     open_flags = [
         f.rule_id
         for f in flags

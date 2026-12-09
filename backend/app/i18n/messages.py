@@ -174,6 +174,13 @@ EN: dict[str, str] = {
         "{threshold}) and nobody has checked it yet. Rules that use it may be wrong until "
         "it is reviewed."
     ),
+    # -------------------------------------------------- R010
+    "r010.title": "Your records say origin {origin}; the documents say {values}",
+    "r010.explanation": (
+        "Your product record says origin {origin}, but none of the {statements} origin "
+        "statements in the documents says {origin} (they say {values}). Either your data "
+        "is out of date or wrong, or the documents are: a person has to find out which."
+    ),
     # -------------------------------------------------- printable report
     "rep.demo": "Demo data — all companies, products and documents are fictional.",
     "rep.caveat": (
@@ -639,6 +646,14 @@ ES: dict[str, str] = {
         "{threshold}) y nadie lo ha revisado todavía. Las reglas que lo usan pueden fallar "
         "hasta que se revise."
     ),
+    # -------------------------------------------------- R010
+    "r010.title": "Sus datos dicen origen {origin}; los documentos dicen {values}",
+    "r010.explanation": (
+        "La ficha del producto indica origen {origin}, pero ninguna de las {statements} "
+        "declaraciones de origen de los documentos dice {origin} (dicen {values}). O sus "
+        "datos están desactualizados o mal, o lo están los documentos: una persona tiene "
+        "que averiguar cuál."
+    ),
     # -------------------------------------------------- printable report
     "rep.demo": "Datos de demo: todas las empresas, productos y documentos son ficticios.",
     "rep.caveat": (
@@ -995,5 +1010,12 @@ RULE_TEXT_ES: dict[str, tuple[str, str, str]] = {
         "Lectura de baja confianza sin revisar",
         "Un campo que usa una regla se leyó con baja confianza y nadie lo ha revisado.",
         "Revise el valor leído en la pantalla del documento.",
+    ),
+    "R010": (
+        "Origen registrado sin respaldo en ningún documento",
+        "Sus datos de producto registran un origen, los documentos declaran orígenes y "
+        "ninguno declara el registrado.",
+        "Compruebe cuál es correcto: corrija sus datos de producto o pregunte al proveedor "
+        "por qué sus documentos dicen otra cosa.",
     ),
 }

@@ -179,3 +179,9 @@
 ## 2026-12-09 — Practice session 1 (owner as analyst)
 - The owner worked the practice case end to end (import → corrected file → documents → case → flags → Excel round trip → decision → report → checklist → interview questions). Log: `docs/practice/log-2026-12-09.md`; English model answers: `docs/practice/interview-answers-en.md`.
 - Nine improvements found and listed in `TASKS.md` (import note suggestions, flag decision feedback, second PDF upload, report v2, checklist screen, "needs info" flags in the supplier email, "waiting for supplier" on Today). No code changed.
+
+## 2026-12-09 — Review proposal 1: rule R010
+- Critical review of UI, trade compliance rules and design saved in `docs/revision-2026-12-09.md` (12 proposals).
+- New rule R010 "Recorded origin not backed by any document" (high): the origin in the product data is declared by none of the case's documents. Quiet when R003 fires, through a helper both rules share (D-045). Texts in EN and ES.
+- Golden flags unchanged (Case 1 none; Case 2 R003, R004, R006, R008, R009; Case 3 R002, R005, R007; practice R003, R005, R009).
+- Tests: 5 new; 425 backend tests pass.

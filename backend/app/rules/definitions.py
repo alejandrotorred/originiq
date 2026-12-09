@@ -1,4 +1,4 @@
-"""Rules R001-R009 (docs/03-prd.md §7, decisions D-025..D-027).
+"""Rules R001-R010 (docs/03-prd.md §7, decisions D-025..D-027, D-045).
 
 Each rule reads CaseFacts and returns findings. A finding never says what the origin
 *is*: it says what looks wrong or missing, shows the evidence, and suggests an action.
@@ -9,7 +9,8 @@ Which statements count as what:
 - "Document declared origins" are declared_origin claims from documents. Rules about
   what parties declared (R001, R002, R008) use only these.
 - The origin recorded in the customer's own product data is a master-data
-  declared_origin claim. R003 checks whether it is just the supplier's HQ country.
+  declared_origin claim. R003 checks whether it is just the supplier's HQ country;
+  R010 checks whether any document backs it up.
 """
 
 from datetime import date
@@ -101,17 +102,26 @@ def r002_conflicting_origins(facts: CaseFacts, params: dict[str, Any]) -> list[F
 # ---------------------------------------------------------------- R003
 
 
-def r003_origin_from_hq(facts: CaseFacts, params: dict[str, Any]) -> list[Finding]:
+def _origin_copied_from_hq(facts: CaseFacts) -> tuple[ClaimFact, ClaimFact] | None:
+    """(recorded origin, HQ claim) when R003 fires, else None. R010 uses it too."""
     recorded = facts.claims_of("declared_origin", "master_data")
     hq = facts.claims_of("hq_country", "master_data")
     if not recorded or not hq:
-        return []
+        return None
     origin, hq_claim = recorded[0], hq[0]
     if origin.value != hq_claim.value:
-        return []
+        return None
     made_there = [c for c in facts.claims_of("manufacturing_country") if c.value == origin.value]
     if made_there:
-        return []  # a manufacturing site in that country supports the recorded origin
+        return None  # a manufacturing site in that country supports the recorded origin
+    return origin, hq_claim
+
+
+def r003_origin_from_hq(facts: CaseFacts, params: dict[str, Any]) -> list[Finding]:
+    copied = _origin_copied_from_hq(facts)
+    if copied is None:
+        return []
+    origin, hq_claim = copied
     others = [c for c in facts.claims_of("declared_origin", "document") if c.value != origin.value]
     evidence = [
         _claim_ref(origin, "records_origin"),
@@ -393,6 +403,44 @@ def r009_low_confidence(facts: CaseFacts, params: dict[str, Any]) -> list[Findin
     return findings
 
 
+# ---------------------------------------------------------------- R010
+
+
+def r010_records_unsupported(facts: CaseFacts, params: dict[str, Any]) -> list[Finding]:
+    """The origin in the customer's product data is backed by no document.
+
+    Fires when the product record has an origin, at least one document declares an
+    origin, and no document declares the recorded one. Stays quiet when R003 fires:
+    R003 already says the recorded origin looks copied from the HQ and lists the
+    documents that disagree, so a second flag would repeat the same problem.
+    """
+    recorded = facts.claims_of("declared_origin", "master_data")
+    declared = facts.claims_of("declared_origin", "document")
+    if not recorded or not declared or _origin_copied_from_hq(facts):
+        return []
+    origin = recorded[0]
+    values = _values(declared)
+    if origin.value in values:
+        return []  # at least one document backs up the recorded origin
+    return [
+        Finding(
+            key="case",
+            title=Msg("r010.title", origin=origin.value, values=values),
+            explanation=Msg(
+                "r010.explanation",
+                origin=origin.value,
+                statements=len(declared),
+                values=values,
+            ),
+            evidence=[
+                _claim_ref(origin, "records_origin"),
+                *[_claim_ref(c, "declares_origin") for c in declared],
+            ],
+            inputs={"recorded_origin": origin.value, "document_declared_origins": values},
+        )
+    ]
+
+
 # ---------------------------------------------------------------- registry
 
 RULES: tuple[Rule, ...] = (
@@ -489,6 +537,18 @@ RULES: tuple[Rule, ...] = (
         "Review the extracted value on the document screen.",
         r009_low_confidence,
         {"min_confidence": "0.80"},
+    ),
+    Rule(
+        "R010",
+        "1",
+        "Recorded origin not backed by any document",
+        "high",
+        "origin_conflict",
+        "Your product data records an origin, the documents declare origins, and none of "
+        "them declares the recorded one.",
+        "Check which is right: correct your product data, or ask the supplier why its "
+        "documents say otherwise.",
+        r010_records_unsupported,
     ),
 )
 
