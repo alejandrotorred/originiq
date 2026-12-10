@@ -270,3 +270,11 @@
 - Documents to check are grouped under their case (two files called `case1_declaration.pdf` are no longer ambiguous); long file names are shortened with the full name on hover.
 - "How the work flows" is now a compact card under the work list instead of a full-width row; "nine rules" removed from the analyse hint (there are eleven).
 - Checked: lint, TypeScript, production build; browser at 375 and 1280 px, EN + ES, no sideways scroll; the row button opened Case 2 on "Names and fields". No backend change, so no new backend tests (the frontend has no test runner).
+
+## 2026-12-10 — Stage 8.5 design step 6, part 4: document review
+- Breadcrumbs name the case ("Cases / Case 2 / file.pdf"); "Back to the case" in the header opens its Names and fields tab. Backend: the document detail now returns `case_title` (new test).
+- Progress bar "3 of 6 fields checked" with "Next field to check"; when all are done, a short message (in a case: go back and analyse again).
+- Fields open one at a time: only the open field shows the text found, page, confidence and Confirm / Correct / Reject, so the list is no longer a wall of buttons. After a decision the next unchecked field opens and its text is highlighted on the page.
+- Confidence as a word ("High", "Low: check closely") with the score and the reason next to it; unchecked low-confidence fields carry a "Low confidence" badge in the list.
+- Fields open with a real button (keyboard and screen readers), not a clickable table row.
+- Checked: 501 backend tests pass (1 skipped), ruff, lint, TypeScript, production build; browser at 375 and 1280 px, EN + ES, no sideways scroll; one field confirmed on the "D-048 check (Claude test)" invoice (next field opened, 1 of 6), Correct opened and cancelled. Demo cases 1–3 and the practice case were not changed.

@@ -125,7 +125,8 @@ Goal: an elegant, modern interface that is easy to understand, with good transit
   - [x] Documents (2026-12-10): upload box at the top, badges for fields to check, "Upload another document" on the review page; second upload no longer stuck on "Uploading…"
   - [x] Checklist (2026-12-10): "Add a document you need" in the header, form opens at the top, message "Added: … Status now: Missing" + highlighted row, supplier filter on the table
   - [x] Today (2026-12-10): counters link to their screen (flag mix by severity), work list split into "To do" / "Ready for the file", each row says how much is left and its button opens the right case tab, documents to check grouped by case, compact "How the work flows" under the work list
-  - [ ] Still to do: document review layout, Import data, How it works; link case → checklist filtered by supplier; owner's period idea + archive/delete (need a DECISIONS entry first)
+  - [x] Document review (2026-12-10): breadcrumbs with the case, "Back to the case", progress bar + "Next field to check", fields open one at a time (buttons only on the open field), next unchecked field opens after a decision, confidence as a word; backend returns `case_title`
+  - [ ] Still to do: Import data, How it works; link case → checklist filtered by supplier; owner's period idea + archive/delete (need a DECISIONS entry first)
 - [ ] 7. Check: accessible contrast and keyboard use, EN + ES text fits, desktop + phone, production build; new screenshots in `docs/screenshots/` and the demo script updated
 - The printable case report keeps its own plan (Case report v2 below) but should use the same colours and type
 

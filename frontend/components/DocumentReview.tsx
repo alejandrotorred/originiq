@@ -1,13 +1,15 @@
 "use client";
 
 // Review the fields read from one document.
-// Left: every extracted field with its confidence and review buttons.
+// Left: a progress bar, then every extracted field as a row that opens. Only the
+// open field shows its details and the Confirm / Correct / Reject buttons, so the
+// list is not a wall of buttons. After a decision the next unchecked field opens.
 // Right: the page text, with the exact text each field came from highlighted.
 // Page text is untrusted: React renders it as plain text (never as HTML).
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { Breadcrumbs } from "@/components/ui";
+import { useEffect, useRef, useState } from "react";
+import { Badge, Breadcrumbs } from "@/components/ui";
 import {
   downloadDocumentFile,
   getDocument,
@@ -22,13 +24,23 @@ import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
 const STATUS_PILL: Record<Extraction["review_status"], string> = {
   pending: "pill-idle",
-  confirmed: "pill-good",
-  corrected: "pill-good",
-  rejected: "pill-bad",
+  confirmed: "pill-ok",
+  corrected: "pill-ok",
+  rejected: "pill-high",
 };
 
 function fieldLabel(t: Copy, name: string): string {
   return t.fieldLabels[name] ?? name;
+}
+
+/** The first unchecked field after `fromId` in list order, wrapping round; null when none is left. */
+function nextPending(fields: Extraction[], fromId: string | null): Extraction | null {
+  const start = fields.findIndex((f) => f.id === fromId);
+  for (let step = 1; step <= fields.length; step++) {
+    const f = fields[(start + step) % fields.length];
+    if (f.review_status === "pending") return f;
+  }
+  return null;
 }
 
 /** Split a page's text into plain and highlighted pieces, one piece per field span. */
@@ -81,6 +93,11 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
   const [editing, setEditing] = useState<{ id: string; value: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The open field, read by the loader below without making it reload on every click.
+  const selectedRef = useRef<string | null>(null);
+  useEffect(() => {
+    selectedRef.current = selectedId;
+  }, [selectedId]);
 
   // Reload when the language changes: the reading notes come from the backend (D-041).
   const locale = useLocale();
@@ -98,6 +115,15 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
           requestAnimationFrame(() =>
             document.getElementById(`span-${focused.id}`)?.scrollIntoView({ block: "center" }),
           );
+        } else {
+          // Open the first unchecked field (no scrolling), unless one is open already
+          // (a reload after the language changed keeps it).
+          const current = selectedRef.current;
+          if (!current || !loaded.extractions.some((e) => e.id === current)) {
+            const first = loaded.extractions.find((e) => e.review_status === "pending");
+            setSelectedId(first?.id ?? null);
+            if (first) setPage(first.page_number);
+          }
         }
       })
       .catch((err) => !stale && setError(errorText(err)));
@@ -106,13 +132,16 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
     };
   }, [workspace, documentId, focusField, locale]);
 
-  function select(field: Extraction) {
+  function select(field: Extraction, scroll = true) {
     setSelectedId(field.id);
     setPage(field.page_number);
-    // Wait for the page to render, then bring the highlighted text into view.
-    requestAnimationFrame(() =>
-      document.getElementById(`span-${field.id}`)?.scrollIntoView({ block: "nearest" }),
-    );
+    setEditing(null);
+    if (!scroll) return;
+    // Wait for the page to render, then bring the field and its highlighted text into view.
+    requestAnimationFrame(() => {
+      document.getElementById(`field-${field.id}`)?.scrollIntoView({ block: "nearest" });
+      document.getElementById(`span-${field.id}`)?.scrollIntoView({ block: "nearest" });
+    });
   }
 
   async function decide(field: Extraction, action: ReviewAction, value?: string) {
@@ -121,8 +150,12 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
     setError(null);
     try {
       const updated = await reviewExtraction(workspace.id, field.id, action, value);
-      setDoc({ ...doc, extractions: doc.extractions.map((e) => (e.id === updated.id ? updated : e)) });
+      const extractions = doc.extractions.map((e) => (e.id === updated.id ? updated : e));
+      setDoc({ ...doc, extractions });
       setEditing(null);
+      // Move on to the next unchecked field, so a person can work down the list.
+      const next = nextPending(extractions, field.id);
+      if (next) select(next);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -136,8 +169,20 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
     if (fileName) document.title = `${fileName} · ${t.appName}`;
   }, [fileName, t.appName]);
 
+  // In a case: "Cases / Case 2 / file.pdf"; otherwise "Documents / file.pdf".
   const crumbs = (current?: string) => (
-    <Breadcrumbs label={t.breadcrumbLabel} items={[{ href: "/documents", label: t.navDocuments }]} current={current} />
+    <Breadcrumbs
+      label={t.breadcrumbLabel}
+      items={
+        doc?.case_id && doc.case_title
+          ? [
+              { href: "/cases", label: t.navCases },
+              { href: `/cases/${doc.case_id}`, label: doc.case_title },
+            ]
+          : [{ href: "/documents", label: t.navDocuments }]
+      }
+      current={current}
+    />
   );
 
   if (workspace === undefined || (!doc && !error && !workspaceError)) {
@@ -160,8 +205,10 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
     );
   }
 
-  const pending = doc.extractions.filter((e) => e.review_status === "pending");
-  const lowCount = pending.filter((e) => e.low_confidence).length;
+  const total = doc.extractions.length;
+  const done = doc.extractions.filter((e) => e.review_status !== "pending").length;
+  const selected = doc.extractions.find((e) => e.id === selectedId) ?? null;
+  const upNext = nextPending(doc.extractions, selectedId);
   const currentPage = doc.pages.find((p) => p.page_number === page) ?? doc.pages[0];
 
   return (
@@ -169,38 +216,35 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
       <header>
         {crumbs(doc.file_name)}
         <div className="page-header doc-header">
-          <h1 className="doc-title">{doc.file_name}</h1>
+          <div>
+            <h1 className="doc-title">{doc.file_name}</h1>
+            <p className="tagline compact">
+              {t.docTypes[doc.doc_type]} ({doc.doc_type_source === "user" ? t.docTypeChosen : t.docTypeDetected})
+              {" · "}
+              {t.pageCount(doc.page_count)}
+              {" · "}
+              <button
+                type="button"
+                className="linklike"
+                onClick={() =>
+                  downloadDocumentFile(workspace.id, doc.id, doc.file_name).catch((err) => setError(errorText(err)))
+                }
+              >
+                {t.reviewDownload}
+              </button>
+            </p>
+          </div>
           <div className="page-header-actions">
+            {doc.case_id && (
+              <Link href={`/cases/${doc.case_id}#names`} className="button-link secondary">
+                {t.reviewBackToCase}
+              </Link>
+            )}
             <Link href="/documents" className="button-link secondary">
               {t.docUploadAnother}
             </Link>
           </div>
         </div>
-        {doc.case_id && (
-          <p className="compact">
-            <Link href={`/cases/${doc.case_id}`}>{t.docOpenCase}</Link>
-          </p>
-        )}
-        <p className="tagline compact">
-          {t.docTypes[doc.doc_type]} ({doc.doc_type_source === "user" ? t.docTypeChosen : t.docTypeDetected})
-          {" · "}
-          {t.pageCount(doc.page_count)}
-          {" · "}
-          <span data-testid="review-summary">
-            {t.reviewSummary(doc.extractions.length, pending.length, lowCount)}
-          </span>
-          {" · "}
-          <button
-            type="button"
-            className="linklike"
-            onClick={() =>
-              downloadDocumentFile(workspace.id, doc.id, doc.file_name).catch((err) => setError(errorText(err)))
-            }
-          >
-            {t.reviewDownload}
-          </button>
-        </p>
-        <p className="note compact">{t.reviewIntro}</p>
         {doc.status === "no_text" && <p className="alert">{t.docNoText}</p>}
       </header>
 
@@ -213,108 +257,146 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
       <div className="review-layout">
         <section className="card" aria-labelledby="fields-heading">
           <h2 id="fields-heading">{t.reviewFieldsTitle}</h2>
-          {doc.extractions.length === 0 ? (
+          {total === 0 ? (
             <p>{t.reviewNoFields}</p>
           ) : (
-            <table className="grid small" data-testid="fields">
-              <thead>
-                <tr>
-                  <th>{t.reviewColField}</th>
-                  <th>{t.reviewColValue}</th>
-                  <th>{t.reviewColConfidence}</th>
-                  <th>{t.reviewColStatus}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {doc.extractions.map((f) => (
-                  <tr
-                    key={f.id}
-                    className={`field-row${f.id === selectedId ? " selected" : ""}`}
-                    onClick={() => select(f)}
-                    data-field={f.field_name}
-                  >
-                    <td>
-                      <strong>{fieldLabel(t, f.field_name)}</strong>
-                      <div className="muted">
-                        {t.reviewPage(f.page_number)} · “{f.raw_value}”
-                      </div>
-                    </td>
-                    <td>
-                      {f.value ?? <em className="bad-text">{t.reviewNotUnderstood}</em>}
-                      {f.review_status === "corrected" && (
-                        <div className="muted">{t.reviewWas(f.normalized_value ?? f.raw_value)}</div>
-                      )}
-                    </td>
-                    <td>
-                      <span
-                        className={`pill ${f.low_confidence ? "pill-warn" : "pill-good"}`}
-                        title={f.confidence_reason}
+            <>
+              <div className="review-progress" data-testid="review-progress">
+                <div className="review-progress-text">
+                  <strong>{t.reviewProgress(done, total)}</strong>
+                  {upNext ? (
+                    upNext.id !== selectedId && (
+                      <button type="button" className="secondary small-btn" onClick={() => select(upNext)}>
+                        {t.reviewNextField}
+                      </button>
+                    )
+                  ) : (
+                    <span className="ok-text">
+                      {doc.case_id ? t.reviewAllDoneCase : t.reviewAllDone}
+                    </span>
+                  )}
+                </div>
+                <div
+                  className="progress"
+                  role="progressbar"
+                  aria-label={t.reviewProgress(done, total)}
+                  aria-valuemin={0}
+                  aria-valuemax={total}
+                  aria-valuenow={done}
+                >
+                  <span style={{ width: `${(done / total) * 100}%` }} />
+                </div>
+              </div>
+              <p className="muted compact">{t.reviewIntro}</p>
+
+              <ul className="field-list" data-testid="fields">
+                {doc.extractions.map((f) => {
+                  const open = f.id === selected?.id;
+                  const label = fieldLabel(t, f.field_name);
+                  return (
+                    <li
+                      key={f.id}
+                      id={`field-${f.id}`}
+                      className={`field-item${open ? " open" : ""}`}
+                      data-field={f.field_name}
+                    >
+                      <button
+                        type="button"
+                        className="field-head"
+                        aria-expanded={open}
+                        aria-controls={`field-body-${f.id}`}
+                        onClick={() => (open ? setSelectedId(null) : select(f))}
                       >
-                        {Number(f.confidence).toFixed(2)}
-                      </span>
-                      <div className="muted reason">{f.confidence_reason}</div>
-                    </td>
-                    <td onClick={(e) => e.stopPropagation()}>
-                      <span className={`pill ${STATUS_PILL[f.review_status]}`}>
-                        {t.reviewStatuses[f.review_status]}
-                      </span>
-                      {editing?.id === f.id ? (
-                        <form
-                          className="inline-form"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            decide(f, "correct", editing.value);
-                          }}
-                        >
-                          <input
-                            aria-label={t.reviewCorrectLabel(fieldLabel(t, f.field_name))}
-                            value={editing.value}
-                            autoFocus
-                            onChange={(e) => setEditing({ id: f.id, value: e.target.value })}
-                          />
-                          <button type="submit" disabled={busyId === f.id || !editing.value.trim()}>
-                            {t.reviewSave}
-                          </button>
-                          <button type="button" className="secondary" onClick={() => setEditing(null)}>
-                            {t.reviewCancel}
-                          </button>
-                        </form>
-                      ) : (
-                        <div className="row-actions">
-                          <button
-                            type="button"
-                            className="small-btn"
-                            disabled={busyId === f.id || f.value === null || f.review_status === "confirmed"}
-                            onClick={() => decide(f, "confirm")}
-                          >
-                            {t.reviewConfirm}
-                          </button>
-                          <button
-                            type="button"
-                            className="small-btn secondary"
-                            disabled={busyId === f.id}
-                            onClick={() => {
-                              select(f);
-                              setEditing({ id: f.id, value: f.value ?? f.raw_value });
-                            }}
-                          >
-                            {t.reviewCorrect}
-                          </button>
-                          <button
-                            type="button"
-                            className="small-btn secondary"
-                            disabled={busyId === f.id || f.review_status === "rejected"}
-                            onClick={() => decide(f, "reject")}
-                          >
-                            {t.reviewReject}
-                          </button>
+                        <span className="field-name">{label}</span>
+                        <span className="field-value">
+                          {f.value ?? <em className="bad-text">{t.reviewNotUnderstood}</em>}
+                        </span>
+                        <span className="field-tags">
+                          {f.low_confidence && f.review_status === "pending" && (
+                            <Badge tone="medium">{t.reviewLowBadge}</Badge>
+                          )}
+                          <span className={`pill ${STATUS_PILL[f.review_status]}`}>
+                            {t.reviewStatuses[f.review_status]}
+                          </span>
+                        </span>
+                      </button>
+
+                      {open && (
+                        <div className="field-body" id={`field-body-${f.id}`}>
+                          <dl className="field-facts">
+                            <dt>{t.reviewFoundAs}</dt>
+                            <dd>
+                              “{f.raw_value}” · {t.reviewPage(f.page_number)}
+                              {f.review_status === "corrected" && (
+                                <div className="muted">{t.reviewWas(f.normalized_value ?? f.raw_value)}</div>
+                              )}
+                            </dd>
+                            <dt>{t.reviewConfidence}</dt>
+                            <dd>
+                              <span className={f.low_confidence ? "warn-text" : undefined}>
+                                {f.low_confidence ? t.reviewConfidenceLow : t.reviewConfidenceHigh}
+                              </span>{" "}
+                              <span className="muted">
+                                ({Number(f.confidence).toFixed(2)}) {f.confidence_reason}
+                              </span>
+                            </dd>
+                          </dl>
+
+                          {editing?.id === f.id ? (
+                            <form
+                              className="inline-form"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                decide(f, "correct", editing.value);
+                              }}
+                            >
+                              <input
+                                aria-label={t.reviewCorrectLabel(label)}
+                                value={editing.value}
+                                autoFocus
+                                onChange={(e) => setEditing({ id: f.id, value: e.target.value })}
+                              />
+                              <button type="submit" disabled={busyId === f.id || !editing.value.trim()}>
+                                {t.reviewSave}
+                              </button>
+                              <button type="button" className="secondary" onClick={() => setEditing(null)}>
+                                {t.reviewCancel}
+                              </button>
+                            </form>
+                          ) : (
+                            <div className="row-actions">
+                              <button
+                                type="button"
+                                disabled={busyId === f.id || f.value === null || f.review_status === "confirmed"}
+                                onClick={() => decide(f, "confirm")}
+                              >
+                                {t.reviewConfirm}
+                              </button>
+                              <button
+                                type="button"
+                                className="secondary"
+                                disabled={busyId === f.id}
+                                onClick={() => setEditing({ id: f.id, value: f.value ?? f.raw_value })}
+                              >
+                                {t.reviewCorrect}
+                              </button>
+                              <button
+                                type="button"
+                                className="secondary"
+                                disabled={busyId === f.id || f.review_status === "rejected"}
+                                onClick={() => decide(f, "reject")}
+                              >
+                                {t.reviewReject}
+                              </button>
+                            </div>
+                          )}
                         </div>
                       )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
         </section>
 

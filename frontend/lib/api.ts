@@ -306,6 +306,8 @@ export type Extraction = {
 };
 
 export type DocumentDetail = DocumentSummary & {
+  /** Title of the case it belongs to, for the breadcrumbs; null when not in a case. */
+  case_title: string | null;
   extractor_version: string;
   uploaded_by: string;
   pages: { page_number: number; text: string }[];

@@ -217,3 +217,17 @@ def test_extraction_notes_and_errors_in_spanish(client, workspace, upload_dir, g
         headers=es,
     )
     assert bad.json()["error"]["message"] == "El archivo no es un PDF."
+
+
+def test_detail_names_the_case_the_document_belongs_to(client, workspace, upload_dir, golden_pdf):
+    data = golden_pdf("case1_declaration.pdf")
+    doc = upload(client, workspace, "case1_declaration.pdf", data).json()
+    base = f"/api/v1/workspaces/{workspace.id}"
+    assert client.get(f"{base}/documents/{doc['id']}").json()["case_title"] is None
+
+    case = client.post(f"{base}/cases", json={"title": "Breadcrumb case"}).json()
+    res = client.post(f"{base}/cases/{case['id']}/documents", json={"document_id": doc["id"]})
+    assert res.status_code == 200, res.text
+    body = client.get(f"{base}/documents/{doc['id']}").json()
+    assert body["case_id"] == case["id"]
+    assert body["case_title"] == "Breadcrumb case"

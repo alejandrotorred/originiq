@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 
 from app.api.deps import ActorDep, LocaleDep, SessionDep, WorkspaceDep
 from app.config import get_settings
-from app.db.models import Document, DocumentExtraction
+from app.db.models import Document, DocumentExtraction, InvestigationCase
 from app.i18n import DEFAULT_LOCALE, localized
 from app.schemas.documents import (
     DocType,
@@ -75,9 +75,12 @@ def summary_fields(d: Document) -> dict:
     }
 
 
-def detail_out(d: Document, locale: str = DEFAULT_LOCALE) -> DocumentDetail:
+def detail_out(
+    d: Document, locale: str = DEFAULT_LOCALE, case_title: str | None = None
+) -> DocumentDetail:
     return DocumentDetail(
         **summary_fields(d),
+        case_title=case_title,
         extractor_version=d.extractor_version,
         uploaded_by=d.uploaded_by,
         pages=[PageOut.model_validate(p) for p in d.pages],
@@ -137,7 +140,10 @@ def list_documents(workspace: WorkspaceDep, session: SessionDep):
 def document_detail(
     workspace: WorkspaceDep, document_id: uuid.UUID, session: SessionDep, locale: LocaleDep
 ):
-    return detail_out(get_doc(workspace, document_id, session), locale)
+    document = get_doc(workspace, document_id, session)
+    # The review screen names the case in its breadcrumbs ("Cases / Case 2 / file.pdf").
+    case = session.get(InvestigationCase, document.case_id) if document.case_id else None
+    return detail_out(document, locale, case.title if case else None)
 
 
 @router.get("/workspaces/{workspace_id}/documents/{document_id}/file")

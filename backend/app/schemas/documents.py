@@ -64,6 +64,7 @@ class ExtractionOut(ORM):
 
 
 class DocumentDetail(DocumentSummary):
+    case_title: str | None = None  # title of the case it belongs to (detail screen only)
     extractor_version: str
     uploaded_by: str
     pages: list[PageOut]
