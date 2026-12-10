@@ -208,6 +208,33 @@ const en = {
   // Case detail
   caseSubject: (supplier: string, product: string) => `Supplier: ${supplier} · Product: ${product}`,
   caseNoSubject: "not set",
+  // Case page layout (Stage 8.5 step 6)
+  caseTabsLabel: "Case sections",
+  caseTabFlags: (n: number) => (n ? `Flags (${n})` : "Flags"),
+  caseTabWho: "Who says what",
+  caseTabSummary: "Summary",
+  caseTabNames: (n: number) => (n ? `Names and fields (${n})` : "Names and fields"),
+  caseTabConclusion: "Conclusion",
+  caseNextStepTitle: "Next step",
+  nextStepActions: {
+    add_documents: "Attach a document",
+    review_fields: "Check names and fields",
+    analyse: "Analyse case",
+    review_flags: "Review the flags",
+    report: "Open report",
+  } as Record<string, string>,
+  caseGlanceTitle: "Case at a glance",
+  caseAnalyzeAgain: "Analyse again",
+  whoQuestion: "Question",
+  whoResult: "Result",
+  whoYourRecords: "Your records",
+  whoNotStated: "not stated",
+  whoConflict: "Conflict",
+  whoResults: { conflict: "Conflict", agree: "Agree", one: "One source", none: "No source" },
+  flagSaved: (word: string) => `Saved: ${word}.`,
+  flagCurrent: (word: string, who: string, when: string) => `Current decision: ${word} (${who}, ${when}).`,
+  flagReplaceConfirm: (now: string, next: string) =>
+    `This flag is already marked "${now}". Replace it with "${next}"? Both stay in the audit log.`,
   caseAnalyze: "Analyse case",
   caseAnalyzing: "Analysing…",
   caseAnalyzedAt: (when: string) => `Last analysed ${when}.`,
@@ -252,16 +279,10 @@ const en = {
     "These documents list several part numbers. Only the lines under this case's product are used; the lines below are about other part numbers, so they are left out. If one of them is really this product, confirm its part number in the matches below and analyse again.",
   setAsideFor: (part: string) => `under part number ${part}`,
 
-  pictureTitle: "Origin picture",
   pictureIntro:
     "Who says what, side by side. These are statements from documents and your records, not facts: nothing here decides the legal origin.",
   pictureEmpty: "No statements yet. Analyse the case.",
-  pictureMissing: "no statement",
-  pictureConflict: "conflict",
-  pictureSource: "Source",
   pictureBy: (who: string, when: string | null) => (when ? `${who}, ${when}` : who),
-  pictureContradicts: (where: string) => `contradicted by ${where}`,
-  pictureSupports: (where: string) => `also stated in ${where}`,
   claimLabels: {
     hq_country: "Head office",
     operating_country: "Operating site",
@@ -270,10 +291,8 @@ const en = {
     declared_origin: "Declared origin",
     manufacturer: "Manufacturer",
   } as Record<string, string>,
-  masterData: "your records",
 
   // Dashboard: dimensions
-  dashboardTitle: "Case dashboard",
   dashboardIntro:
     "Five separate views of the evidence. There is deliberately no single score: each view shows what it is based on.",
   dimensionStatus: { good: "OK", warn: "Check", bad: "Problem", unknown: "No data" } as Record<string, string>,
@@ -845,6 +864,33 @@ const es: Copy = {
   // Case detail
   caseSubject: (supplier: string, product: string) => `Proveedor: ${supplier} · Producto: ${product}`,
   caseNoSubject: "sin definir",
+  // Diseño de la página del caso (Stage 8.5 step 6)
+  caseTabsLabel: "Secciones del caso",
+  caseTabFlags: (n: number) => (n ? `Alertas (${n})` : "Alertas"),
+  caseTabWho: "Quién dice qué",
+  caseTabSummary: "Resumen",
+  caseTabNames: (n: number) => (n ? `Nombres y campos (${n})` : "Nombres y campos"),
+  caseTabConclusion: "Conclusión",
+  caseNextStepTitle: "Siguiente paso",
+  nextStepActions: {
+    add_documents: "Adjuntar un documento",
+    review_fields: "Revisar nombres y campos",
+    analyse: "Analizar caso",
+    review_flags: "Revisar las alertas",
+    report: "Abrir informe",
+  } as Record<string, string>,
+  caseGlanceTitle: "El caso de un vistazo",
+  caseAnalyzeAgain: "Analizar de nuevo",
+  whoQuestion: "Pregunta",
+  whoResult: "Resultado",
+  whoYourRecords: "Tus registros",
+  whoNotStated: "no lo indica",
+  whoConflict: "Contradicción",
+  whoResults: { conflict: "Contradicción", agree: "Coinciden", one: "Una fuente", none: "Sin fuente" },
+  flagSaved: (word: string) => `Guardado: ${word}.`,
+  flagCurrent: (word: string, who: string, when: string) => `Decisión actual: ${word} (${who}, ${when}).`,
+  flagReplaceConfirm: (now: string, next: string) =>
+    `Esta alerta ya está marcada como "${now}". ¿Cambiarla a "${next}"? Las dos quedan en el registro de auditoría.`,
   caseAnalyze: "Analizar caso",
   caseAnalyzing: "Analizando…",
   caseAnalyzedAt: (when: string) => `Último análisis: ${when}.`,
@@ -889,16 +935,10 @@ const es: Copy = {
     "Estos documentos listan varios números de pieza. Solo se usan las líneas bajo el producto de este caso; las de abajo son de otros números de pieza, así que se dejan fuera. Si alguna es en realidad este producto, confirma su número de pieza en las coincidencias de abajo y vuelve a analizar.",
   setAsideFor: (part: string) => `bajo el número de pieza ${part}`,
 
-  pictureTitle: "Mapa de origen",
   pictureIntro:
     "Quién dice qué, lado a lado. Son declaraciones de documentos y de tus registros, no hechos: nada de esto decide el origen legal.",
   pictureEmpty: "Todavía no hay declaraciones. Analiza el caso.",
-  pictureMissing: "sin declaración",
-  pictureConflict: "conflicto",
-  pictureSource: "Fuente",
   pictureBy: (who: string, when: string | null) => (when ? `${who}, ${when}` : who),
-  pictureContradicts: (where: string) => `contradicho por ${where}`,
-  pictureSupports: (where: string) => `también lo dice ${where}`,
   claimLabels: {
     hq_country: "Sede",
     operating_country: "Centro de operaciones",
@@ -907,10 +947,8 @@ const es: Copy = {
     declared_origin: "Origen declarado",
     manufacturer: "Fabricante",
   } as Record<string, string>,
-  masterData: "tus registros",
 
   // Dashboard: dimensions
-  dashboardTitle: "Panel del caso",
   dashboardIntro:
     "Cinco vistas separadas de las pruebas. A propósito no hay una nota única: cada vista muestra en qué se basa.",
   dimensionStatus: { good: "OK", warn: "Revisar", bad: "Problema", unknown: "Sin datos" } as Record<string, string>,

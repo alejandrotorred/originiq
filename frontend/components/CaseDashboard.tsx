@@ -1,6 +1,6 @@
 "use client";
 
-// Case dashboard: the five dimensions, then the flags.
+// Case dashboard parts: the five dimensions ("Case at a glance") and the flag list.
 // Each flag opens to show the rule (id + version), why it fired, the values it used,
 // every piece of evidence (linked to the document page, field highlighted) and the
 // reviewer's decision buttons. All wording comes from lib/copy.ts; flag explanations
@@ -18,6 +18,13 @@ const STATUS_PILL: Record<Dimension["status"], string> = {
   warn: "pill-warn",
   bad: "pill-bad",
   unknown: "pill-idle",
+};
+
+// A decision and the review status it leads to.
+const DECISION_STATUS: Record<FlagDecision, string> = {
+  accept: "accepted",
+  dismiss: "dismissed",
+  needs_info: "needs_info",
 };
 
 const list = (t: Copy, items: string[]) => (items.length ? items.join(", ") : t.dimNothing);
@@ -133,10 +140,36 @@ function FlagCard({
 }: {
   flag: Flag;
   busy: boolean;
-  onDecide: (flag: Flag, decision: FlagDecision, note: string) => void;
+  onDecide: (flag: Flag, decision: FlagDecision, note: string) => Promise<boolean>;
 }) {
   const t = useT();
   const [note, setNote] = useState("");
+  const [saved, setSaved] = useState<string | null>(null);
+  const current = flag.review_status;
+  // The latest real decision (the system's "reopened" lines are not decisions).
+  const last = flag.decisions
+    .filter((d) => d.decision !== "reopened")
+    .reduce<(typeof flag.decisions)[number] | null>((a, d) => (!a || d.decided_at > a.decided_at ? d : a), null);
+
+  // Practice session 2026-12-09: clicks gave no feedback, so the same flag got
+  // seven decisions in five seconds. Now: the same decision again needs a new
+  // note, a different one asks first, and a saved decision says so and clears the note.
+  const sameAsNow = (decision: FlagDecision) => DECISION_STATUS[decision] === current;
+  async function decide(decision: FlagDecision) {
+    if (
+      current !== "unreviewed" &&
+      !sameAsNow(decision) &&
+      !window.confirm(t.flagReplaceConfirm(t.flagReviewStatuses[current], t.flagDecisionWords[decision]))
+    ) {
+      return;
+    }
+    setSaved(null);
+    if (await onDecide(flag, decision, note)) {
+      setNote("");
+      setSaved(t.flagDecisionWords[decision]);
+    }
+  }
+
   return (
     <details id={`flag-${flag.id}`} className={`flag flag-${flag.severity}`} data-testid="flag" data-rule={flag.rule_id}>
       <summary>
@@ -188,6 +221,16 @@ function FlagCard({
         {flag.status === "open" && (
           <>
             <h3>{t.flagDecisionTitle}</h3>
+            {last && current !== "unreviewed" && (
+              <p className="compact" data-testid="current-decision">
+                {t.flagCurrent(t.flagReviewStatuses[current], last.decided_by, new Date(last.decided_at).toLocaleString())}
+              </p>
+            )}
+            {saved && (
+              <p className="notice" role="status">
+                {t.flagSaved(saved)}
+              </p>
+            )}
             <div className="inline-form">
               <label className="sr-only" htmlFor={`note-${flag.id}`}>
                 {t.flagNoteLabel}
@@ -199,17 +242,26 @@ function FlagCard({
                 maxLength={2000}
                 onChange={(e) => setNote(e.target.value)}
               />
-              <button type="button" disabled={busy} onClick={() => onDecide(flag, "accept", note)}>
+              <button
+                type="button"
+                disabled={busy || (sameAsNow("accept") && !note.trim())}
+                onClick={() => decide("accept")}
+              >
                 {t.flagAccept}
               </button>
-              <button type="button" className="secondary" disabled={busy} onClick={() => onDecide(flag, "needs_info", note)}>
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy || (sameAsNow("needs_info") && !note.trim())}
+                onClick={() => decide("needs_info")}
+              >
                 {t.flagNeedsInfo}
               </button>
               <button
                 type="button"
                 className="secondary"
                 disabled={busy || !note.trim()}
-                onClick={() => onDecide(flag, "dismiss", note)}
+                onClick={() => decide("dismiss")}
               >
                 {t.flagDismiss}
               </button>
@@ -249,53 +301,56 @@ function FlagCard({
   );
 }
 
-export default function CaseDashboard({
-  dimensions,
+/** "Case at a glance": the five dimensions, one under the other (side column). */
+export function DimensionList({ dimensions }: { dimensions: Dimension[] }) {
+  const t = useT();
+  return (
+    <section className="card" aria-labelledby="dashboard-heading">
+      <h2 id="dashboard-heading">{t.caseGlanceTitle}</h2>
+      <p className="note compact">{t.dashboardIntro}</p>
+      <div className="dimensions dimensions-stack">
+        {dimensions.map((d) => (
+          <DimensionCard key={d.key} d={d} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Open flags first; resolved ones folded underneath. */
+export function FlagList({
   flags,
   analyzed,
   busy,
   onDecide,
 }: {
-  dimensions: Dimension[];
   flags: Flag[];
   analyzed: boolean;
   busy: boolean;
-  onDecide: (flag: Flag, decision: FlagDecision, note: string) => void;
+  onDecide: (flag: Flag, decision: FlagDecision, note: string) => Promise<boolean>;
 }) {
   const t = useT();
   const open = flags.filter((f) => f.status === "open");
   const resolved = flags.filter((f) => f.status === "resolved");
   return (
-    <>
-      <section className="card" aria-labelledby="dashboard-heading">
-        <h2 id="dashboard-heading">{t.dashboardTitle}</h2>
-        <p className="note compact">{t.dashboardIntro}</p>
-        <div className="dimensions">
-          {dimensions.map((d) => (
-            <DimensionCard key={d.key} d={d} />
+    <section aria-labelledby="flags-heading" data-testid="flags">
+      <h2 id="flags-heading">{t.flagsTitle}</h2>
+      <p className="note compact">{t.flagsIntro}</p>
+      {!analyzed ? (
+        <p>{t.flagsNotRun}</p>
+      ) : open.length === 0 ? (
+        <p>{t.flagsNone}</p>
+      ) : (
+        open.map((f) => <FlagCard key={f.id} flag={f} busy={busy} onDecide={onDecide} />)
+      )}
+      {resolved.length > 0 && (
+        <details className="resolved">
+          <summary className="muted">{t.flagsResolvedTitle(resolved.length)}</summary>
+          {resolved.map((f) => (
+            <FlagCard key={f.id} flag={f} busy={busy} onDecide={onDecide} />
           ))}
-        </div>
-      </section>
-
-      <section className="card" aria-labelledby="flags-heading" data-testid="flags">
-        <h2 id="flags-heading">{t.flagsTitle}</h2>
-        <p className="note compact">{t.flagsIntro}</p>
-        {!analyzed ? (
-          <p>{t.flagsNotRun}</p>
-        ) : open.length === 0 ? (
-          <p>{t.flagsNone}</p>
-        ) : (
-          open.map((f) => <FlagCard key={f.id} flag={f} busy={busy} onDecide={onDecide} />)
-        )}
-        {resolved.length > 0 && (
-          <details className="resolved">
-            <summary className="muted">{t.flagsResolvedTitle(resolved.length)}</summary>
-            {resolved.map((f) => (
-              <FlagCard key={f.id} flag={f} busy={busy} onDecide={onDecide} />
-            ))}
-          </details>
-        )}
-      </section>
-    </>
+        </details>
+      )}
+    </section>
   );
 }

@@ -52,7 +52,7 @@ from app.schemas.cases import (
 )
 from app.schemas.catalog import ProductSummary, SupplierSummary
 from app.schemas.documents import DocumentSummary
-from app.services import cases, claims, conclusion, dashboard, flags, matching
+from app.services import cases, claims, conclusion, dashboard, flags, matching, overview
 
 router = APIRouter(tags=["cases"])
 
@@ -243,6 +243,18 @@ def detail_out(
     facts = flags.load_facts(session, case)
     order = {e.id: i for i, e in enumerate(mentions)}
     candidates = sorted(candidates, key=lambda c: (order.get(c.extraction_id, 0), -c.score))
+    case_docs = cases.case_documents(session, case)
+    doc_summaries = [DocumentSummary(**summary_fields(d)) for d in case_docs]
+    analyzed_at = cases.last_analyzed(session, case)
+    step = overview.next_step(
+        documents=len(doc_summaries),
+        pending_fields=sum(d.pending_count for d in doc_summaries),
+        pending_matches=sum(c.status == "pending" for c in candidates),
+        analysed=analyzed_at is not None,
+        unreviewed_flags=sum(
+            f.status == "open" and f.review_status == "unreviewed" for f in flag_rows
+        ),
+    )
     return CaseDetail(
         id=case.id,
         title=case.title,
@@ -251,9 +263,7 @@ def detail_out(
         jurisdiction=case.jurisdiction,
         supplier=SupplierSummary.model_validate(case.supplier) if case.supplier else None,
         product=ProductSummary.model_validate(case.product) if case.product else None,
-        documents=[
-            DocumentSummary(**summary_fields(d)) for d in cases.case_documents(session, case)
-        ],
+        documents=doc_summaries,
         matches=[match_out(c) for c in candidates],
         unmatched=[mention_out(e) for e in mentions if e.id not in resolved],
         needs_review=[mention_out(e) for e in claims.needs_review(session, case)],
@@ -270,8 +280,9 @@ def detail_out(
         dimensions=[
             DimensionOut(**d) for d in dashboard.dimensions(session, case, facts, flag_rows)
         ],
-        analyzed_at=cases.last_analyzed(session, case),
+        analyzed_at=analyzed_at,
         conclusions=conclusions_out(session, case, locale),
+        next_step=step,
     )
 
 

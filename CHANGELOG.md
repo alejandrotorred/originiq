@@ -248,3 +248,10 @@
 - Breadcrumbs on the case and document pages ("Cases / Case 2", "Documents / file.pdf") replace the "← Cases" / "← Documents" links; a document that belongs to a case links to it; the browser tab names the case or the file.
 - Titles no longer break in the middle of a word.
 - Checked: lint, TypeScript, production build; browser at 375, 920 and 1280 px, EN + ES, phone menu open/close.
+
+## 2026-12-10 — Stage 8.5 design step 6, part 1: case page
+- Case header with Analyse again / Open report / Download report; a "Next step" box driven by the new `next_step` field on the case detail (same rule as Today; new test checks they agree).
+- Sections in tabs: Flags · Who says what · Summary · Names and fields · Conclusion; side column with the documents and "Case at a glance". Phone page height about 2,900 px (was 8,200).
+- "Who says what" grid replaces the origin picture: one row per question, one column per source, conflicts in red with the word "Conflict".
+- Practice fixes: a flag decision now says "Saved", clears the note and shows the current decision; the same decision again needs a new note, a different one asks first. Report buttons also under the summary.
+- Checked: 500 backend tests, ruff, lint, TypeScript, production build; browser at 375 and 1280 px, EN + ES; flag feedback, the confirm step and "Go to flag" tried on a "(Claude test)" case.

@@ -61,3 +61,16 @@ def test_demo_overview_counts_and_next_steps(client, demo):
     expected = "review_fields" if todo["pending_matches"] else "review_flags"
     assert todo["next_step"] == expected and todo["open_flags"] > 0
     assert after[case2["id"]]["top_severity"] in {"high", "medium", "low", "info"}
+
+
+@requires_db
+def test_case_page_next_step_matches_today(client, demo):
+    """The case page's "Next step" box and the Today list use the same rule."""
+    base = f"/api/v1/workspaces/{demo.id}"
+    cases = client.get(f"{base}/cases").json()
+    case2 = next(c for c in cases if c["title"].startswith("Case 2 "))
+    client.post(f"{base}/cases/{case2['id']}/analyze")
+    today = {c["id"]: c["next_step"] for c in client.get(f"{base}/overview").json()["cases_todo"]}
+    assert len(today) == 3
+    for case_id, step in today.items():
+        assert client.get(f"{base}/cases/{case_id}").json()["next_step"] == step

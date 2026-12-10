@@ -1,22 +1,19 @@
 "use client";
 
-// One investigation case:
-//  1. its documents (attach / detach),
-//  2. the Analyse button (match mentions + rebuild the origin statements),
-//  3. match candidates with Confirm / Reject,
-//  4. mentions with no match, and fields that must be reviewed first,
-//  5. the "origin picture": every statement side by side, grouped by kind, with its source,
-//  6. the dashboard (dimensions + flags, see CaseDashboard),
-//  7. the case summary that cites its evidence (see NarrativePanel),
-//  8. links to the printable case report (served as HTML by the backend).
+// One investigation case (layout: Stage 8.5 step 6, D-053):
+//  - header: title, supplier + product, Analyse and the report buttons,
+//  - "Next step" box (the same rule as the Today screen, worked out by the backend),
+//  - tabs: Flags · Who says what · Summary · Names and fields · Conclusion,
+//  - side column: "Case at a glance" (the five dimensions) and the documents.
 // The backend does all the work; this screen only shows results and sends decisions.
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import CaseDashboard from "@/components/CaseDashboard";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { DimensionList, FlagList } from "@/components/CaseDashboard";
 import ConclusionPanel from "@/components/ConclusionPanel";
 import NarrativePanel from "@/components/NarrativePanel";
 import { Breadcrumbs } from "@/components/ui";
+import WhoSaysWhat from "@/components/WhoSaysWhat";
 import {
   analyzeCase,
   attachDocument,
@@ -28,29 +25,16 @@ import {
   getCase,
   listDocuments,
   type CaseDetail,
-  type Claim,
-  type ClaimType,
-  type DocumentSummary,
+      type DocumentSummary,
   type Flag,
   type FlagDecision,
   type Match,
   type Mention,
   type SetAside,
-  type SourceRef,
 } from "@/lib/api";
 import type { Copy } from "@/lib/copy";
 import { useLocale, useT } from "@/lib/i18n";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
-
-// Columns of the origin picture, in reading order.
-const PICTURE_COLUMNS: ClaimType[] = [
-  "hq_country",
-  "operating_country",
-  "ship_from_country",
-  "manufacturing_country",
-  "declared_origin",
-  "manufacturer",
-];
 
 const MATCH_PILL: Record<Match["status"], string> = {
   pending: "pill-warn",
@@ -60,18 +44,6 @@ const MATCH_PILL: Record<Match["status"], string> = {
 
 function fieldLabel(t: Copy, name: string): string {
   return t.fieldLabels[name] ?? name;
-}
-
-function SourceLink({ source }: { source: SourceRef }) {
-  const t = useT();
-  if (source.document_id) {
-    return <Link href={`/documents/${source.document_id}`}>{source.label}</Link>;
-  }
-  return (
-    <span>
-      {source.label} <span className="muted">({t.masterData})</span>
-    </span>
-  );
 }
 
 function MentionList({ title, intro, items, testId }: { title: string; intro: string; items: Mention[]; testId: string }) {
@@ -113,75 +85,15 @@ function SetAsideList({ items }: { items: SetAside[] }) {
   );
 }
 
-// Preferential and non-preferential origin are different questions (D-048).
-function OriginKind({ claim }: { claim: Claim }) {
-  const t = useT();
-  if (claim.claim_type !== "declared_origin" || !claim.origin_kind) return null;
-  const label = t.originKinds[claim.origin_kind] ?? claim.origin_kind;
-  if (claim.origin_kind === "not_stated") return <span className="muted small spaced">{label}</span>;
-  const agreement = claim.origin_kind === "preferential" && claim.preference_agreement;
-  return (
-    <span className="pill spaced" data-testid="origin-kind">
-      {agreement ? `${label} · ${claim.preference_agreement}` : label}
-    </span>
-  );
-}
+const TABS = ["flags", "who", "summary", "names", "conclusion"] as const;
+type Tab = (typeof TABS)[number];
 
-function ClaimCard({ claim }: { claim: Claim }) {
-  const t = useT();
-  // evidence[0] is the claim's own source; the rest compare it with other statements.
-  const others = claim.evidence.slice(1);
-  return (
-    <div className="claim" data-testid="claim">
-      <div className="claim-value">
-        {claim.value}
-        <OriginKind claim={claim} />
-      </div>
-      {claim.value_as_printed && claim.value_as_printed !== claim.value && (
-        <div className="muted">“{claim.value_as_printed}”</div>
-      )}
-      <div className="muted">{t.pictureBy(claim.asserted_by, claim.asserted_on)}</div>
-      <div className="claim-source">
-        <SourceLink source={claim.source} />
-      </div>
-      {others.map((ev, i) => (
-        <div key={i} className={ev.relation === "contradicts" ? "bad-text small" : "muted"}>
-          {ev.relation === "contradicts"
-            ? t.pictureContradicts(ev.source.label)
-            : t.pictureSupports(ev.source.label)}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function OriginPicture({ claims }: { claims: Claim[] }) {
-  const t = useT();
-  if (claims.length === 0) return <p>{t.pictureEmpty}</p>;
-  return (
-    <div className="picture" data-testid="origin-picture">
-      {PICTURE_COLUMNS.map((type) => {
-        const column = claims.filter((c) => c.claim_type === type);
-        // Only statements of the same kind are linked as contradicting (D-048).
-        const conflict = column.some((c) => c.evidence.some((ev) => ev.relation === "contradicts"));
-        const kinds = column.some((c) => c.origin_kind === "preferential");
-        return (
-          <div key={type} className="picture-col" data-claim-type={type}>
-            <h3>
-              {t.claimLabels[type]}
-              {conflict && <span className="pill pill-bad spaced">{t.pictureConflict}</span>}
-            </h3>
-            {kinds && <p className="note compact">{t.pictureKindsNote}</p>}
-            {column.length === 0 ? (
-              <p className="muted">{t.pictureMissing}</p>
-            ) : (
-              column.map((c) => <ClaimCard key={c.id} claim={c} />)
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
+/** The tab named in the address (#who), or the one holding a flag (#flag-…). */
+function tabFromHash(): Tab | null {
+  if (typeof window === "undefined") return null;
+  const hash = window.location.hash.slice(1);
+  if (hash.startsWith("flag-")) return "flags";
+  return (TABS as readonly string[]).includes(hash) ? (hash as Tab) : null;
 }
 
 export default function CaseView({ caseId }: { caseId: string }) {
@@ -193,6 +105,8 @@ export default function CaseView({ caseId }: { caseId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>(() => tabFromHash() ?? "flags");
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   // Reload when the language changes: flag texts come from the backend (D-041).
   const locale = useLocale();
@@ -211,15 +125,50 @@ export default function CaseView({ caseId }: { caseId: string }) {
     };
   }, [workspace, caseId, locale]);
 
-  /** Run one action; show its error, keep the screen in sync with the server. */
-  async function run(key: string, action: () => Promise<void>) {
+  // A link such as "Go to flag" (#flag-…) opens the Flags tab and that flag.
+  useEffect(() => {
+    const onHash = () => {
+      const next = tabFromHash();
+      if (next) setTab(next);
+      const id = window.location.hash.slice(1);
+      if (id.startsWith("flag-")) {
+        // Wait one frame so the Flags tab is visible before scrolling to the flag.
+        requestAnimationFrame(() => {
+          const el = document.getElementById(id);
+          if (el instanceof HTMLDetailsElement) el.open = true;
+          el?.scrollIntoView({ block: "start" });
+        });
+      }
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  function chooseTab(next: Tab) {
+    setTab(next);
+    history.replaceState(null, "", `#${next}`);
+  }
+
+  // Left/right arrows move between tabs (the usual keyboard pattern for tabs).
+  function onTabKey(e: KeyboardEvent<HTMLButtonElement>) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const i = TABS.indexOf(tab);
+    const next = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+    chooseTab(next);
+    tabRefs.current[next]?.focus();
+  }
+
+  /** Run one action; show its error, keep the screen in sync with the server. True when it worked. */
+  async function run(key: string, action: () => Promise<void>): Promise<boolean> {
     setBusy(key);
     setError(null);
     setMessage(null);
     try {
       await action();
+      return true;
     } catch (err) {
       setError(errorText(err));
+      return false;
     } finally {
       setBusy(null);
     }
@@ -293,12 +242,66 @@ export default function CaseView({ caseId }: { caseId: string }) {
     : t.caseNoSubject;
   const product = detail.product ? `${detail.product.sku} · ${detail.product.name}` : t.caseNoSubject;
 
+  const analysed = detail.analyzed_at !== null;
+  const openFlags = detail.flags.filter((f) => f.status === "open").length;
+  const pendingMatches = detail.matches.filter((m) => m.status === "pending").length;
+  const namesToCheck = pendingMatches + detail.needs_review.length;
+  const tabLabels: Record<Tab, string> = {
+    flags: t.caseTabFlags(openFlags),
+    who: t.caseTabWho,
+    summary: t.caseTabSummary,
+    names: t.caseTabNames(namesToCheck),
+    conclusion: t.caseTabConclusion,
+  };
+  const openReport = () => openCaseReport(ws, caseId).catch((err) => setError(errorText(err)));
+  const downloadReport = () => downloadCaseReport(ws, caseId).catch((err) => setError(errorText(err)));
+  const reportButtons = (
+    <>
+      <button type="button" className="secondary" data-testid="report-link" onClick={openReport}>
+        {t.reportOpen}
+      </button>
+      <button type="button" className="secondary" onClick={downloadReport}>
+        {t.reportDownload}
+      </button>
+    </>
+  );
+
+  // What the "Next step" button does for each step.
+  const nextAction: Record<string, () => void> = {
+    add_documents: () => document.getElementById("attach-select")?.focus(),
+    review_fields: () => chooseTab("names"),
+    analyse: onAnalyze,
+    review_flags: () => chooseTab("flags"),
+    report: openReport,
+  };
+  const panel = (id: Tab) => ({
+    id: `panel-${id}`,
+    role: "tabpanel",
+    "aria-labelledby": `tab-${id}`,
+    hidden: tab !== id,
+    className: "stack",
+  });
+
   return (
     <div className="stack">
-      <header>
+      <header className="case-header">
         {crumbs(detail.title)}
-        <h1 className="doc-title">{detail.title}</h1>
-        <p className="note compact">{t.caseSubject(supplier, product)}</p>
+        <div className="case-header-row">
+          <div className="case-header-text">
+            <h1 className="doc-title">{detail.title}</h1>
+            <p className="case-subject">{t.caseSubject(supplier, product)}</p>
+            <p className="muted compact" role="status">
+              {message ??
+                (analysed ? t.caseAnalyzedAt(new Date(detail.analyzed_at!).toLocaleString()) : t.caseNeverAnalyzed)}
+            </p>
+          </div>
+          <div className="case-header-actions">
+            <button type="button" onClick={onAnalyze} disabled={busy !== null || detail.documents.length === 0}>
+              {busy === "analyze" ? t.caseAnalyzing : analysed ? t.caseAnalyzeAgain : t.caseAnalyze}
+            </button>
+            {reportButtons}
+          </div>
+        </div>
       </header>
 
       {shownError && (
@@ -307,195 +310,210 @@ export default function CaseView({ caseId }: { caseId: string }) {
         </p>
       )}
 
-      <section className="card">
-        <div className="actions top">
-          <button type="button" onClick={onAnalyze} disabled={busy !== null || detail.documents.length === 0}>
-            {busy === "analyze" ? t.caseAnalyzing : t.caseAnalyze}
-          </button>
-          <span className="note compact" role="status">
-            {message ??
-              (detail.analyzed_at
-                ? t.caseAnalyzedAt(new Date(detail.analyzed_at).toLocaleString())
-                : t.caseNeverAnalyzed)}
-          </span>
+      <section className={`next-step next-step-${detail.next_step}`} aria-labelledby="next-step-heading" data-testid="next-step">
+        <div>
+          <h2 id="next-step-heading">{t.caseNextStepTitle}: {t.nextStepLabels[detail.next_step]}</h2>
+          <p className="compact">{t.nextStepHints[detail.next_step]}</p>
         </div>
-        <div className="actions">
-          <button
-            type="button"
-            className="secondary"
-            data-testid="report-link"
-            onClick={() => openCaseReport(ws, caseId).catch((err) => setError(errorText(err)))}
-          >
-            {t.reportOpen}
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => downloadCaseReport(ws, caseId).catch((err) => setError(errorText(err)))}
-          >
-            {t.reportDownload}
-          </button>
-        </div>
-        <p className="note compact">{t.reportHint}</p>
+        <button
+          type="button"
+          className={detail.next_step === "analyse" ? undefined : "secondary"}
+          disabled={busy !== null}
+          onClick={nextAction[detail.next_step]}
+        >
+          {t.nextStepActions[detail.next_step]}
+        </button>
       </section>
 
-      <CaseDashboard
-        dimensions={detail.dimensions}
-        flags={detail.flags}
-        analyzed={detail.analyzed_at !== null}
-        busy={busy !== null}
-        onDecide={onFlagDecision}
-      />
-
-      <NarrativePanel
-        workspaceId={ws}
-        caseId={caseId}
-        analyzed={detail.analyzed_at !== null}
-        analyzedAt={detail.analyzed_at}
-      />
-
-      <section className="card" aria-labelledby="picture-heading">
-        <h2 id="picture-heading">{t.pictureTitle}</h2>
-        <p className="note compact">{t.pictureIntro}</p>
-        <OriginPicture claims={detail.claims} />
-      </section>
-
-      <ConclusionPanel workspaceId={ws} detail={detail} onSaved={setDetail} />
-
-      <MentionList
-        title={t.needsReviewTitle}
-        intro={t.needsReviewIntro}
-        items={detail.needs_review}
-        testId="needs-review"
-      />
-
-      <SetAsideList items={detail.set_aside} />
-
-      <section className="card" aria-labelledby="matches-heading">
-        <h2 id="matches-heading">{t.matchesTitle}</h2>
-        <p className="note compact">{t.matchesIntro}</p>
-        {detail.matches.length === 0 ? (
-          <p>{t.matchesEmpty}</p>
-        ) : (
-          <div className="scroll">
-            <table className="grid small" data-testid="matches">
-              <thead>
-                <tr>
-                  <th>{t.matchColMention}</th>
-                  <th>{t.matchColRecord}</th>
-                  <th>{t.matchColHow}</th>
-                  <th>{t.matchColScore}</th>
-                  <th>{t.matchColStatus}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {detail.matches.map((m) => (
-                  <tr key={m.id}>
-                    <td>
-                      <div>“{m.mention_text}”</div>
-                      <div className="muted">
-                        {fieldLabel(t, m.mention_field)} · {m.document_name} · {t.reviewPage(m.page_number)}
-                      </div>
-                    </td>
-                    <td>
-                      <div>{m.entity.code}</div>
-                      <div className="muted">{m.entity.label}</div>
-                    </td>
-                    <td>
-                      {t.matchMethods[m.method] ?? m.method}
-                      {typeof m.features.difference === "string" && (
-                        <div className="note-inline">{m.features.difference}</div>
-                      )}
-                    </td>
-                    <td>{m.score}</td>
-                    <td>
-                      <span className={`pill ${MATCH_PILL[m.status]}`}>{t.matchStatuses[m.status]}</span>
-                      {m.decided_by && (
-                        <div className="muted">
-                          {m.decided_by === "system" ? t.matchBySystem : t.matchBy(m.decided_by)}
-                        </div>
-                      )}
-                      {m.status === "pending" && (
-                        <div className="row-actions">
-                          <button
-                            type="button"
-                            className="small-btn"
-                            disabled={busy !== null}
-                            onClick={() => onDecide(m, "confirm")}
-                          >
-                            {t.matchConfirm}
-                          </button>
-                          <button
-                            type="button"
-                            className="small-btn secondary"
-                            disabled={busy !== null}
-                            onClick={() => onDecide(m, "reject")}
-                          >
-                            {t.matchReject}
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <MentionList title={t.unmatchedTitle} intro={t.unmatchedIntro} items={detail.unmatched} testId="unmatched" />
-
-      <section className="card" aria-labelledby="case-docs-heading">
-        <h2 id="case-docs-heading">{t.caseDocsTitle}</h2>
-        {detail.documents.length === 0 ? (
-          <p>{t.caseNoDocs}</p>
-        ) : (
-          <ul className="plain-list">
-            {detail.documents.map((d) => (
-              <li key={d.id}>
-                <Link href={`/documents/${d.id}`}>{d.file_name}</Link>{" "}
-                <span className="muted">
-                  {t.docTypes[d.doc_type]} · {t.pageCount(d.page_count)}
-                </span>
-                {d.pending_count > 0 && (
-                  <span className="pill pill-idle spaced">
-                    {d.pending_count} {t.reviewStatuses.pending.toLowerCase()}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className="small-btn secondary spaced"
-                  disabled={busy !== null}
-                  onClick={() => onDetach(d.id)}
-                >
-                  {t.caseDetach}
-                </button>
-              </li>
+      <div className="case-layout">
+        <div className="case-main">
+          <div className="tabs case-tabs" role="tablist" aria-label={t.caseTabsLabel}>
+            {TABS.map((id) => (
+              <button
+                key={id}
+                ref={(el) => {
+                  tabRefs.current[id] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`tab-${id}`}
+                aria-selected={tab === id}
+                aria-controls={`panel-${id}`}
+                tabIndex={tab === id ? 0 : -1}
+                className={tab === id ? "tab active" : "tab"}
+                onClick={() => chooseTab(id)}
+                onKeyDown={onTabKey}
+              >
+                {tabLabels[id]}
+              </button>
             ))}
-          </ul>
-        )}
-        {free.length === 0 ? (
-          <p className="note compact">{t.caseNoFreeDocs}</p>
-        ) : (
-          <div className="inline-form">
-            <label className="sr-only" htmlFor="attach-select">
-              {t.caseAttachLabel}
-            </label>
-            <select id="attach-select" value={attachId} onChange={(e) => setAttachId(e.target.value)}>
-              <option value="">{t.caseAttachPick}</option>
-              {free.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.file_name}
-                </option>
-              ))}
-            </select>
-            <button type="button" disabled={!attachId || busy !== null} onClick={onAttach}>
-              {t.caseAttach}
-            </button>
           </div>
-        )}
-      </section>
+
+          <div {...panel("flags")}>
+            <div className="card">
+              <FlagList flags={detail.flags} analyzed={analysed} busy={busy !== null} onDecide={onFlagDecision} />
+            </div>
+          </div>
+
+          <div {...panel("who")}>
+            <section className="card" aria-labelledby="picture-heading">
+              <h2 id="picture-heading">{t.caseTabWho}</h2>
+              <p className="note compact">{t.pictureIntro}</p>
+              <WhoSaysWhat claims={detail.claims} documents={detail.documents} />
+            </section>
+          </div>
+
+          <div {...panel("summary")}>
+            <NarrativePanel workspaceId={ws} caseId={caseId} analyzed={analysed} analyzedAt={detail.analyzed_at} />
+            {/* Practice session: people look for the report after reading the summary. */}
+            <section className="card">
+              <div className="actions top">{reportButtons}</div>
+              <p className="note compact">{t.reportHint}</p>
+            </section>
+          </div>
+
+          <div {...panel("names")}>
+            <MentionList
+              title={t.needsReviewTitle}
+              intro={t.needsReviewIntro}
+              items={detail.needs_review}
+              testId="needs-review"
+            />
+            <section className="card" aria-labelledby="matches-heading">
+              <h2 id="matches-heading">{t.matchesTitle}</h2>
+              <p className="note compact">{t.matchesIntro}</p>
+              {detail.matches.length === 0 ? (
+                <p>{t.matchesEmpty}</p>
+              ) : (
+                <div className="scroll">
+                  <table className="grid small" data-testid="matches">
+                    <thead>
+                      <tr>
+                        <th>{t.matchColMention}</th>
+                        <th>{t.matchColRecord}</th>
+                        <th>{t.matchColHow}</th>
+                        <th>{t.matchColScore}</th>
+                        <th>{t.matchColStatus}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {detail.matches.map((m) => (
+                        <tr key={m.id}>
+                          <td>
+                            <div>“{m.mention_text}”</div>
+                            <div className="muted">
+                              {fieldLabel(t, m.mention_field)} · {m.document_name} · {t.reviewPage(m.page_number)}
+                            </div>
+                          </td>
+                          <td>
+                            <div>{m.entity.code}</div>
+                            <div className="muted">{m.entity.label}</div>
+                          </td>
+                          <td>
+                            {t.matchMethods[m.method] ?? m.method}
+                            {typeof m.features.difference === "string" && (
+                              <div className="note-inline">{m.features.difference}</div>
+                            )}
+                          </td>
+                          <td>{m.score}</td>
+                          <td>
+                            <span className={`pill ${MATCH_PILL[m.status]}`}>{t.matchStatuses[m.status]}</span>
+                            {m.decided_by && (
+                              <div className="muted">
+                                {m.decided_by === "system" ? t.matchBySystem : t.matchBy(m.decided_by)}
+                              </div>
+                            )}
+                            {m.status === "pending" && (
+                              <div className="row-actions">
+                                <button
+                                  type="button"
+                                  className="small-btn"
+                                  disabled={busy !== null}
+                                  onClick={() => onDecide(m, "confirm")}
+                                >
+                                  {t.matchConfirm}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="small-btn secondary"
+                                  disabled={busy !== null}
+                                  onClick={() => onDecide(m, "reject")}
+                                >
+                                  {t.matchReject}
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+            <MentionList title={t.unmatchedTitle} intro={t.unmatchedIntro} items={detail.unmatched} testId="unmatched" />
+            <SetAsideList items={detail.set_aside} />
+          </div>
+
+          <div {...panel("conclusion")}>
+            <ConclusionPanel workspaceId={ws} detail={detail} onSaved={setDetail} />
+          </div>
+        </div>
+
+        <aside className="case-side stack">
+          <DimensionList dimensions={detail.dimensions} />
+          <section className="card" aria-labelledby="case-docs-heading">
+            <h2 id="case-docs-heading">{t.caseDocsTitle}</h2>
+            {detail.documents.length === 0 ? (
+              <p>{t.caseNoDocs}</p>
+            ) : (
+              <ul className="plain-list case-docs">
+                {detail.documents.map((d) => (
+                  <li key={d.id}>
+                    <Link href={`/documents/${d.id}`}>{d.file_name}</Link>
+                    <div className="muted">
+                      {t.docTypes[d.doc_type]} · {t.pageCount(d.page_count)}
+                      {d.pending_count > 0 && (
+                        <span className="pill pill-warn spaced">
+                          {d.pending_count} {t.reviewStatuses.pending.toLowerCase()}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      className="linklike small"
+                      disabled={busy !== null}
+                      onClick={() => onDetach(d.id)}
+                    >
+                      {t.caseDetach}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {free.length === 0 ? (
+              <p className="note compact">{t.caseNoFreeDocs}</p>
+            ) : (
+              <div className="inline-form">
+                <label className="sr-only" htmlFor="attach-select">
+                  {t.caseAttachLabel}
+                </label>
+                <select id="attach-select" value={attachId} onChange={(e) => setAttachId(e.target.value)}>
+                  <option value="">{t.caseAttachPick}</option>
+                  {free.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.file_name}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" disabled={!attachId || busy !== null} onClick={onAttach}>
+                  {t.caseAttach}
+                </button>
+              </div>
+            )}
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }

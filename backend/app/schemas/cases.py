@@ -260,6 +260,8 @@ class CaseDetail(BaseModel):
     analyzed_at: datetime | None
     # The analyst's conclusions, newest first; the first one is the current one (D-047).
     conclusions: list[ConclusionOut] = []
+    # The one thing to do next, same rule as the Today screen (services/overview.py).
+    next_step: str = "add_documents"
 
 
 class AnalyzeOut(BaseModel):

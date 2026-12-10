@@ -552,6 +552,8 @@ export type CaseDetail = {
   dimensions: Dimension[];
   analyzed_at: string | null;
   conclusions: Conclusion[]; // newest first; the first one is the current one (D-047)
+  /** The one thing to do next; same rule as the Today screen. */
+  next_step: NextStep;
 };
 
 export type OriginKind = "non_preferential" | "preferential";

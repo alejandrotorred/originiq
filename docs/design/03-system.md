@@ -35,3 +35,11 @@ Button (primary by default, `.secondary`, `.linklike`, `.small-btn`; `.button-li
 - `Card`, `PageHeader` and `EmptyState` exist but are not used on screens yet (step 6). `Badge` is used on Today, the case flags and the status card; `PageHeader` on Today; `Breadcrumbs` on case and document pages.
 - Contrast was picked to pass 4.5:1 but is measured in step 7.
 - Menu (step 5): three groups split by thin lines; below 900 px a "Menu" button opens them as a list with the group names shown.
+
+## Case page (step 6)
+
+- Header: breadcrumbs, title, supplier + product, last analysis, then **Analyse again**, **Open report**, **Download report**.
+- **Next step** box: the backend's `next_step` for the case (same rule as Today, tested); its button goes to the right tab or runs the action.
+- Tabs: Flags (open count) · Who says what · Summary · Names and fields (count to check) · Conclusion. The address keeps the tab (`#who`), arrow keys move between tabs, and a "Go to flag" link (`#flag-…`) opens the Flags tab and that flag. Inactive tabs are hidden, not removed, so the summary does not reload.
+- Side column: documents in the case, then "Case at a glance" (the five dimensions). Differs from D-053 item 6, which put the summary in the side column: the summary is long and cites evidence, so it got its own tab.
+- **Who says what** (`components/WhoSaysWhat.tsx`): rows = questions, columns = each document then "Your records"; a conflicting cell is red **and** says "≠ Conflict"; a Result column says Conflict / Agree / One source / No source.
