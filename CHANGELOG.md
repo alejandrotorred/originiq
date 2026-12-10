@@ -293,3 +293,9 @@
 - "A normal day" steps each link to their screen (Today, Checklist, Import data, Documents, Cases); the two source cards link to Import data and Documents.
 - Fixed the rule count in "Investigate the case": eleven rules, not nine (EN + ES).
 - Checked: lint, TypeScript, production build; browser at 375 and 1280 px, EN + ES, no sideways scroll. No backend change.
+
+## 2026-12-10 — Stage 8.5 design step 6, part 7: case → checklist link
+- Case page side column: a "Supplier paperwork" card with "Open the checklist for this supplier" (only when the case has a supplier).
+- Checklist reads `?supplier=<id>` from the address: the counters, the email drafts and the table show that supplier only, a line says so with "Show all suppliers", and the "Add a document you need" form starts on that supplier. Changing the table's supplier filter updates the address, so Back and shared links keep the view.
+- A supplier with nothing on the list yet gets "No documents are required from … yet" and still shows as chosen in the filter.
+- Checked: lint, TypeScript, production build; browser at 1280 and 375 px, EN + ES, no sideways scroll; Case 2 → Tessaline only (2 of 10 documents, its draft, counters 1 expired + 1 no end date); "Show all suppliers" back to all 10; Brask & Ode (no requirements) message and pre-filled form, nothing added. No backend change.

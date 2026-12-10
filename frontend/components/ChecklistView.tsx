@@ -6,6 +6,7 @@
 // that they sent it. Nothing is ever emailed from here.
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
   addRequirement,
@@ -55,8 +56,11 @@ function day(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
-export default function ChecklistView() {
+// initialSupplier: a supplier id from the address (/checklist?supplier=<id>), set by
+// the case page's "Open the checklist for this supplier" link.
+export default function ChecklistView({ initialSupplier = "" }: { initialSupplier?: string }) {
   const t = useT();
+  const router = useRouter();
   const locale = useLocale();
   const { workspace, error: wsError } = useWorkspace();
   const [list, setList] = useState<Checklist | null>(null);
@@ -66,12 +70,24 @@ export default function ChecklistView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ supplier: "", product: "", docType: "origin_declaration", note: "" });
+  const [form, setForm] = useState({
+    supplier: initialSupplier,
+    product: "",
+    docType: "origin_declaration",
+    note: "",
+  });
   // Practice session: the add form sat at the very bottom. It now opens from the header,
   // the new row is highlighted, and the table can be filtered by supplier.
   const [adding, setAdding] = useState(false);
   const [addedId, setAddedId] = useState<string | null>(null);
-  const [supplierFilter, setSupplierFilter] = useState("");
+  // One supplier filter for the whole page: the email drafts and the table.
+  const [supplierFilter, setSupplierFilter] = useState(initialSupplier);
+
+  function filterBySupplier(id: string) {
+    setSupplierFilter(id);
+    // Keep the address in step, so Back and a shared link show the same view.
+    router.replace(id ? `/checklist?supplier=${encodeURIComponent(id)}` : "/checklist", { scroll: false });
+  }
 
   const fetchBoth = useCallback(
     () =>
@@ -195,17 +211,43 @@ export default function ChecklistView() {
 
   const listSuppliersShown = [...new Map(list.items.map((i) => [i.supplier_id, i])).values()];
   const rows = supplierFilter ? list.items.filter((i) => i.supplier_id === supplierFilter) : list.items;
+  // The counters follow the filter: with one supplier chosen, they count its documents only.
+  const counts = supplierFilter
+    ? Object.fromEntries(STATUSES.map((st) => [st, rows.filter((i) => i.status === st).length]))
+    : list.counts;
+  const chaseShown = supplierFilter ? chase.filter((c) => c.supplier_id === supplierFilter) : chase;
+  // Name of the filtered supplier: from the checklist rows, else from the supplier list.
+  const filterItem = list.items.find((i) => i.supplier_id === supplierFilter);
+  const filterSupplier = suppliers.find((x) => x.id === supplierFilter);
+  const filterName = filterItem
+    ? `${filterItem.supplier_code} · ${filterItem.supplier_name}`
+    : filterSupplier
+      ? `${filterSupplier.supplier_code} · ${filterSupplier.legal_name}`
+      : null;
 
   return page(
     <>
       <section className="stats stats-5" aria-label={t.checklistTitle}>
         {STATUSES.map((s) => (
-          <div key={s} className={`stat stat-${list.counts[s] ? STATUS_TONE[s] : "idle"}`}>
-            <div className="stat-value">{list.counts[s]}</div>
+          <div key={s} className={`stat stat-${counts[s] ? STATUS_TONE[s] : "idle"}`}>
+            <div className="stat-value">{counts[s]}</div>
             <div className="stat-label">{t.checklistStatus[s]}</div>
           </div>
         ))}
       </section>
+
+      {supplierFilter && (
+        <div className="filter-banner" role="status">
+          <span>
+            {rows.length === 0 && filterName
+              ? t.checklistNoneForSupplier(filterName)
+              : t.checklistOnlySupplier(filterName ?? supplierFilter)}
+          </span>
+          <button type="button" className="secondary small-btn" onClick={() => filterBySupplier("")}>
+            {t.checklistShowAll}
+          </button>
+        </div>
+      )}
 
       {error && <p className="alert" role="alert">{t.importErrorPrefix} {error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
@@ -255,11 +297,11 @@ export default function ChecklistView() {
       <section className="card" aria-labelledby="chase-heading">
         <h2 id="chase-heading">{t.chaseTitle}</h2>
         <p className="muted compact">{t.chaseIntro}</p>
-        {chase.length === 0 ? (
+        {chaseShown.length === 0 ? (
           <p>{t.chaseEmpty}</p>
         ) : (
           <ul className="chase-list">
-            {chase.map((s) => (
+            {chaseShown.map((s) => (
               <li key={s.supplier_id} className={`chase ${s.asked_at ? "chase-asked" : ""}`}>
                 <div className="chase-head">
                   <strong>{s.supplier_code} · {s.supplier_name}</strong>
@@ -301,8 +343,10 @@ export default function ChecklistView() {
           <div className="list-tools">
             <label className="inline-label">
               <span>{t.checklistColSupplier}</span>
-              <select value={supplierFilter} onChange={(e) => setSupplierFilter(e.target.value)}>
+              <select value={supplierFilter} onChange={(e) => filterBySupplier(e.target.value)}>
                 <option value="">{t.checklistFilterAll}</option>
+                {/* A supplier from the address with nothing on the list yet still shows as chosen. */}
+                {supplierFilter && !filterItem && filterName && <option value={supplierFilter}>{filterName}</option>}
                 {listSuppliersShown.map((i) => (
                   <option key={i.supplier_id} value={i.supplier_id}>
                     {i.supplier_code} · {i.supplier_name}

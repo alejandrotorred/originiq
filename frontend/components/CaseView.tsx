@@ -512,6 +512,13 @@ export default function CaseView({ caseId }: { caseId: string }) {
               </div>
             )}
           </section>
+          {detail.supplier && (
+            <section className="card" aria-labelledby="case-checklist-heading">
+              <h2 id="case-checklist-heading">{t.caseChecklistTitle}</h2>
+              <p className="muted compact">{t.caseChecklistBody(detail.supplier.legal_name)}</p>
+              <Link href={`/checklist?supplier=${encodeURIComponent(detail.supplier.id)}`}>{t.caseChecklistLink}</Link>
+            </section>
+          )}
         </aside>
       </div>
     </div>

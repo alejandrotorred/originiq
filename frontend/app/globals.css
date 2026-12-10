@@ -694,3 +694,5 @@ mark.span-active { background: var(--highlight); border-radius: 2px; color: inhe
   .guide-picture > li + li::before { content: "↓" / ""; left: 50%; top: calc(-1 * var(--space-5) + 0.1rem); transform: translateX(-50%); }
 }
 .day-link { display: inline-block; font-size: var(--text-sm); margin-top: calc(-1 * var(--space-1)); }
+/* Checklist filtered to one supplier (link from a case) */
+.filter-banner { align-items: center; background: var(--info-bg); border: 1px solid var(--info-line); border-radius: var(--radius-sm); display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); justify-content: space-between; padding: var(--space-2) var(--space-3); }
