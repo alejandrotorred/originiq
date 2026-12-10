@@ -377,6 +377,11 @@ export type CaseSummary = {
   title: string;
   status: string;
   check_date: string | null;
+  /** Optional period the case covers, both or neither (D-054). */
+  period_start: string | null;
+  period_end: string | null;
+  /** Set when the case is archived (D-055). */
+  archived_at: string | null;
   supplier: SupplierSummary | null;
   product: ProductSummary | null;
   document_count: number;
@@ -542,6 +547,15 @@ export type CaseDetail = {
   status: string;
   check_date: string | null;
   jurisdiction: string | null;
+  period_start: string | null;
+  period_end: string | null;
+  /** Earliest and latest invoice date in the case: offered, never applied (D-054). */
+  suggested_period_start: string | null;
+  suggested_period_end: string | null;
+  archived_at: string | null;
+  archived_by: string | null;
+  /** False once anyone has decided something on the case: archive only (D-055). */
+  can_delete: boolean;
   supplier: SupplierSummary | null;
   product: ProductSummary | null;
   documents: DocumentSummary[];
@@ -609,13 +623,19 @@ export type AnalyzeResult = {
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-export function listCases(workspaceId: string): Promise<CaseSummary[]> {
-  return request(`/workspaces/${workspaceId}/cases`);
+export function listCases(workspaceId: string, withArchived = false): Promise<CaseSummary[]> {
+  return request(`/workspaces/${workspaceId}/cases${withArchived ? "?archived=true" : ""}`);
 }
 
 export function createCase(
   workspaceId: string,
-  body: { title: string; supplier_id?: string; product_id?: string },
+  body: {
+    title: string;
+    supplier_id?: string;
+    product_id?: string;
+    period_start?: string;
+    period_end?: string;
+  },
 ): Promise<CaseDetail> {
   return request(`/workspaces/${workspaceId}/cases`, {
     method: "POST",
@@ -626,6 +646,38 @@ export function createCase(
 
 export function getCase(workspaceId: string, caseId: string): Promise<CaseDetail> {
   return request(`/workspaces/${workspaceId}/cases/${caseId}`);
+}
+
+/** Set, change (both dates) or clear (both null) the case period (D-054). */
+export function setCasePeriod(
+  workspaceId: string,
+  caseId: string,
+  period_start: string | null,
+  period_end: string | null,
+): Promise<CaseDetail> {
+  return request(`/workspaces/${workspaceId}/cases/${caseId}/period`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ period_start, period_end }),
+  });
+}
+
+export function archiveCase(workspaceId: string, caseId: string): Promise<CaseDetail> {
+  return request(`/workspaces/${workspaceId}/cases/${caseId}/archive`, { method: "POST" });
+}
+
+export function restoreCase(workspaceId: string, caseId: string): Promise<CaseDetail> {
+  return request(`/workspaces/${workspaceId}/cases/${caseId}/restore`, { method: "POST" });
+}
+
+/** Delete a case nobody has decided anything on; the typed title confirms it (D-055). */
+export async function deleteCase(workspaceId: string, caseId: string, confirmTitle: string): Promise<void> {
+  const res = await send(`/workspaces/${workspaceId}/cases/${caseId}/delete`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ confirm_title: confirmTitle }),
+  });
+  if (!res.ok) throw await failure(res);
 }
 
 export function attachDocument(workspaceId: string, caseId: string, documentId: string): Promise<CaseDetail> {
@@ -764,6 +816,8 @@ export type CaseTodo = {
   pending_fields: number;
   pending_matches: number;
   top_severity: Severity | null;
+  period_start: string | null;
+  period_end: string | null;
 };
 
 export type DocumentTodo = { id: string; file_name: string; pending_fields: number; case_id: string | null };

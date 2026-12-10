@@ -292,6 +292,12 @@ class InvestigationCase(IdMixin, Base):
     check_date: Mapped[date | None] = mapped_column(Date)
     jurisdiction: Mapped[str | None] = mapped_column(String(32))
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("app_user.id"))
+    # Optional period the case covers (both or neither), set by a person (D-054).
+    period_start: Mapped[date | None] = mapped_column(Date)
+    period_end: Mapped[date | None] = mapped_column(Date)
+    # Archived cases are hidden from Today and the Cases list, never deleted (D-055).
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    archived_by: Mapped[str | None] = mapped_column(String(320))
 
     supplier: Mapped[Supplier | None] = relationship()
     product: Mapped[Product | None] = relationship()

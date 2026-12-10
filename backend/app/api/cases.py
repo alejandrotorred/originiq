@@ -8,7 +8,7 @@ import uuid
 from collections import Counter
 from datetime import date
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -23,7 +23,7 @@ from app.db.models import (
 )
 from app.i18n import DEFAULT_LOCALE, localize_label, localized, rule_text, t
 from app.i18n.messages import MESSAGES
-from app.rules.definitions import RULES, RULES_BY_ID
+from app.rules.definitions import RULES, RULES_BY_ID, invoice_dates
 from app.schemas.cases import (
     AnalyzeOut,
     AttachIn,
@@ -35,6 +35,7 @@ from app.schemas.cases import (
     ConclusionFlagOut,
     ConclusionIn,
     ConclusionOut,
+    DeleteCaseIn,
     DimensionOut,
     EvidenceOut,
     FlagDecisionIn,
@@ -45,6 +46,7 @@ from app.schemas.cases import (
     MatchEntity,
     MatchOut,
     MentionOut,
+    PeriodIn,
     RuleOut,
     SetAsideOut,
     SourceRef,
@@ -255,12 +257,20 @@ def detail_out(
             f.status == "open" and f.review_status == "unreviewed" for f in flag_rows
         ),
     )
+    invoices = [day for day, _, _ in invoice_dates(facts)]
     return CaseDetail(
         id=case.id,
         title=case.title,
         status=case.status,
         check_date=case.check_date,
         jurisdiction=case.jurisdiction,
+        period_start=case.period_start,
+        period_end=case.period_end,
+        suggested_period_start=min(invoices, default=None),
+        suggested_period_end=max(invoices, default=None),
+        archived_at=case.archived_at,
+        archived_by=case.archived_by,
+        can_delete=cases.decision_count(session, case) == 0,
         supplier=SupplierSummary.model_validate(case.supplier) if case.supplier else None,
         product=ProductSummary.model_validate(case.product) if case.product else None,
         documents=doc_summaries,
@@ -343,9 +353,10 @@ def get_case_or_404(session: Session, workspace: WorkspaceDep, case_id: uuid.UUI
 
 
 @router.get("/workspaces/{workspace_id}/cases", response_model=list[CaseSummary])
-def list_cases(workspace: WorkspaceDep, session: SessionDep):
+def list_cases(workspace: WorkspaceDep, session: SessionDep, archived: bool = False):
+    """Active cases; `?archived=true` adds the archived ones (D-055)."""
     out = []
-    for case in cases.list_cases(session, workspace.id):
+    for case in cases.list_cases(session, workspace.id, include_archived=archived):
         candidates = session.scalars(
             select(EntityMatchCandidate.status).where(EntityMatchCandidate.case_id == case.id)
         ).all()
@@ -361,6 +372,9 @@ def list_cases(workspace: WorkspaceDep, session: SessionDep):
                 title=case.title,
                 status=case.status,
                 check_date=case.check_date,
+                period_start=case.period_start,
+                period_end=case.period_end,
+                archived_at=case.archived_at,
                 supplier=SupplierSummary.model_validate(case.supplier) if case.supplier else None,
                 product=ProductSummary.model_validate(case.product) if case.product else None,
                 document_count=len(cases.case_documents(session, case)),
@@ -384,8 +398,70 @@ def create_case(workspace: WorkspaceDep, body: CaseIn, session: SessionDep, acto
         product_id=body.product_id,
         check_date=body.check_date,
         jurisdiction=body.jurisdiction,
+        period_start=body.period_start,
+        period_end=body.period_end,
     )
     return detail_out(session, case)
+
+
+@router.post("/workspaces/{workspace_id}/cases/{case_id}/period", response_model=CaseDetail)
+def set_period(
+    workspace: WorkspaceDep,
+    case_id: uuid.UUID,
+    body: PeriodIn,
+    session: SessionDep,
+    actor: ActorDep,
+    locale: LocaleDep,
+):
+    """Set, change or clear the period the case covers (D-054)."""
+    case = get_case_or_404(session, workspace, case_id)
+    cases.set_period(session, case, body.period_start, body.period_end, actor)
+    return detail_out(session, case, locale)
+
+
+@router.post("/workspaces/{workspace_id}/cases/{case_id}/archive", response_model=CaseDetail)
+def archive_case(
+    workspace: WorkspaceDep,
+    case_id: uuid.UUID,
+    session: SessionDep,
+    actor: ActorDep,
+    locale: LocaleDep,
+):
+    case = get_case_or_404(session, workspace, case_id)
+    cases.archive_case(session, case, actor)
+    return detail_out(session, case, locale)
+
+
+@router.post("/workspaces/{workspace_id}/cases/{case_id}/restore", response_model=CaseDetail)
+def restore_case(
+    workspace: WorkspaceDep,
+    case_id: uuid.UUID,
+    session: SessionDep,
+    actor: ActorDep,
+    locale: LocaleDep,
+):
+    case = get_case_or_404(session, workspace, case_id)
+    cases.restore_case(session, case, actor)
+    return detail_out(session, case, locale)
+
+
+@router.post("/workspaces/{workspace_id}/cases/{case_id}/delete", status_code=204)
+def delete_case(
+    workspace: WorkspaceDep,
+    case_id: uuid.UUID,
+    body: DeleteCaseIn,
+    session: SessionDep,
+    actor: ActorDep,
+):
+    """Delete a case with no review decisions; the title must be typed to confirm (D-055).
+
+    A POST with a body, not DELETE: the confirmation travels with the request.
+    """
+    case = get_case_or_404(session, workspace, case_id)
+    if body.confirm_title.strip() != case.title:
+        raise cases.CaseProblem("case_title_mismatch", "Type the case title exactly to delete it.")
+    cases.delete_case(session, case, actor)
+    return Response(status_code=204)
 
 
 @router.get("/workspaces/{workspace_id}/cases/{case_id}", response_model=CaseDetail)

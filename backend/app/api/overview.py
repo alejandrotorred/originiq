@@ -1,6 +1,7 @@
 """Route for the "Today" home screen. Thin: the work is in services/overview.py."""
 
 import uuid
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter
@@ -23,6 +24,8 @@ class CaseTodoOut(ORM):
     pending_fields: int
     pending_matches: int
     top_severity: str | None
+    period_start: date | None = None
+    period_end: date | None = None
 
 
 class DocumentTodoOut(ORM):

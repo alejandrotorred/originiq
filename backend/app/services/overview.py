@@ -47,6 +47,8 @@ class CaseTodo:
     pending_fields: int
     pending_matches: int
     top_severity: str | None
+    period_start: date | None = None
+    period_end: date | None = None
 
 
 @dataclass
@@ -122,14 +124,30 @@ def build_overview(session: Session, workspace_id: uuid.UUID, on: date | None = 
         ),
     )
 
-    documents = list(
+    # Archived cases and their documents stay off Today (D-055).
+    cases = list(
+        session.scalars(
+            select(InvestigationCase)
+            .where(InvestigationCase.workspace_id == ws, InvestigationCase.archived_at.is_(None))
+            .order_by(InvestigationCase.title)
+        )
+    )
+    archived_ids = set(
+        session.scalars(
+            select(InvestigationCase.id).where(
+                InvestigationCase.workspace_id == ws, InvestigationCase.archived_at.is_not(None)
+            )
+        )
+    )
+    all_documents = list(
         session.scalars(
             select(Document).where(Document.workspace_id == ws).order_by(Document.file_name)
         )
     )
+    documents = [d for d in all_documents if d.case_id not in archived_ids]
     pending_by_doc = _pending_fields_by_document(session, ws)
-    out.documents = len(documents)
-    out.fields_to_review = sum(pending_by_doc.values())
+    out.documents = len(all_documents)  # the Documents screen still lists them all
+    out.fields_to_review = sum(pending_by_doc.get(d.id, 0) for d in documents)
     out.documents_todo = [
         DocumentTodo(d.id, d.file_name, pending_by_doc[d.id], d.case_id)
         for d in documents
@@ -137,13 +155,6 @@ def build_overview(session: Session, workspace_id: uuid.UUID, on: date | None = 
     ]
 
     all_severities: Counter[str] = Counter()
-    cases = list(
-        session.scalars(
-            select(InvestigationCase)
-            .where(InvestigationCase.workspace_id == ws)
-            .order_by(InvestigationCase.title)
-        )
-    )
     out.cases = len(cases)
     for case in cases:
         case_docs = [d for d in documents if d.case_id == case.id]
@@ -189,6 +200,8 @@ def build_overview(session: Session, workspace_id: uuid.UUID, on: date | None = 
                 pending_fields=pending_fields,
                 pending_matches=pending_matches,
                 top_severity=min(severities, key=SEVERITY_ORDER.__getitem__, default=None),
+                period_start=case.period_start,
+                period_end=case.period_end,
             )
         )
 

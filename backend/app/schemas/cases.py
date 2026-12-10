@@ -17,6 +17,21 @@ class CaseIn(BaseModel):
     product_id: uuid.UUID | None = None
     check_date: date | None = None
     jurisdiction: str | None = Field(default=None, max_length=32)
+    period_start: date | None = None
+    period_end: date | None = None
+
+
+class PeriodIn(BaseModel):
+    """Both dates set the period; both null clear it (D-054)."""
+
+    period_start: date | None = None
+    period_end: date | None = None
+
+
+class DeleteCaseIn(BaseModel):
+    """The person types the case title to confirm a delete (D-055)."""
+
+    confirm_title: str = Field(max_length=300)
 
 
 class CaseSummary(ORM):
@@ -24,6 +39,9 @@ class CaseSummary(ORM):
     title: str
     status: str
     check_date: date | None
+    period_start: date | None = None
+    period_end: date | None = None
+    archived_at: datetime | None = None
     supplier: SupplierSummary | None
     product: ProductSummary | None
     document_count: int
@@ -246,6 +264,15 @@ class CaseDetail(BaseModel):
     status: str
     check_date: date | None
     jurisdiction: str | None
+    period_start: date | None = None
+    period_end: date | None = None
+    # Earliest and latest invoice date in the case: offered, never applied (D-054).
+    suggested_period_start: date | None = None
+    suggested_period_end: date | None = None
+    archived_at: datetime | None = None
+    archived_by: str | None = None
+    # Delete is allowed only while nobody has decided anything on the case (D-055).
+    can_delete: bool = True
     supplier: SupplierSummary | None
     product: ProductSummary | None
     documents: list[DocumentSummary]

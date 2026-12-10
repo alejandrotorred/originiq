@@ -1,12 +1,13 @@
 "use client";
 
 // The Cases screen (Stage 8.5 step 6): page header with "New case", a search
-// box, the case list with what each case still needs, and the new-case form
-// (opened from the header so the list comes first).
+// box, a period filter by year (D-054), "Show archived" (D-055), the case list
+// with what each case still needs, and the new-case form (opened from the header
+// so the list comes first).
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   createCase,
   listCases,
@@ -16,12 +17,14 @@ import {
   type ProductSummary,
   type SupplierSummary,
 } from "@/lib/api";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
+import { periodLabel, periodYears } from "@/lib/period";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 import { Badge, EmptyState, PageHeader, SEVERITY_TONE } from "@/components/ui";
 
 export default function CasesPanel() {
   const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const { workspace, error: workspaceError } = useWorkspace();
   const [cases, setCases] = useState<CaseSummary[] | null>(null);
@@ -33,22 +36,37 @@ export default function CasesPanel() {
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
+  const [periodStart, setPeriodStart] = useState("");
+  const [periodEnd, setPeriodEnd] = useState("");
+  // "" = all periods, "none" = cases without one, otherwise a year such as "2026".
+  const [year, setYear] = useState("");
+  const [withArchived, setWithArchived] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!workspace) return;
-    Promise.all([listCases(workspace.id), listSuppliers(workspace.id), listProducts(workspace.id)])
+    Promise.all([listCases(workspace.id, withArchived), listSuppliers(workspace.id), listProducts(workspace.id)])
       .then(([c, s, p]) => {
         setCases(c);
         setSuppliers(s.items);
         setProducts(p.items);
       })
       .catch((err) => setError(errorText(err)));
-  }, [workspace]);
+  }, [workspace, withArchived]);
+
+  const years = useMemo(
+    () =>
+      [...new Set((cases ?? []).flatMap((c) => periodYears(c.period_start, c.period_end)))].sort((a, b) => b - a),
+    [cases],
+  );
 
   async function onCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!workspace || !title.trim()) return;
+    if (!periodStart !== !periodEnd) {
+      setError(t.periodNeedsBoth);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -56,6 +74,8 @@ export default function CasesPanel() {
         title: title.trim(),
         supplier_id: supplierId || undefined,
         product_id: productId || undefined,
+        period_start: periodStart || undefined,
+        period_end: periodEnd || undefined,
       });
       router.push(`/cases/${created.id}`);
     } catch (err) {
@@ -87,14 +107,17 @@ export default function CasesPanel() {
   }
   const shownError = error ?? workspaceError;
 
-  // Search on what a person remembers: the title, the supplier or the product.
+  // Search on what a person remembers: the title, the supplier, the product or the period.
   const q = query.trim().toLowerCase();
+  const label = (c: CaseSummary) => periodLabel(c.period_start, c.period_end, t, locale);
   const shown = (cases ?? []).filter(
     (c) =>
-      !q ||
-      [c.title, c.supplier?.supplier_code, c.supplier?.legal_name, c.product?.sku, c.product?.name]
-        .filter(Boolean)
-        .some((v) => v!.toLowerCase().includes(q)),
+      (!year ||
+        (year === "none" ? !c.period_start : periodYears(c.period_start, c.period_end).includes(Number(year)))) &&
+      (!q ||
+        [c.title, c.supplier?.supplier_code, c.supplier?.legal_name, c.product?.sku, c.product?.name, label(c)]
+          .filter(Boolean)
+          .some((v) => v!.toLowerCase().includes(q))),
   );
 
   return (
@@ -138,6 +161,22 @@ export default function CasesPanel() {
               </select>
             </label>
           </div>
+          <p className="muted compact">{t.periodOptional}</p>
+          <div className="form-row">
+            <label className="field">
+              <span>{t.periodStart}</span>
+              <input type="date" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>{t.periodEnd}</span>
+              <input
+                type="date"
+                value={periodEnd}
+                min={periodStart || undefined}
+                onChange={(e) => setPeriodEnd(e.target.value)}
+              />
+            </label>
+          </div>
           <div className="actions top">
             <button type="submit" disabled={!title.trim() || busy}>
               {busy ? t.caseCreating : t.caseCreate}
@@ -151,7 +190,7 @@ export default function CasesPanel() {
 
       {workspace && cases && (
         <section className="card" aria-label={t.casesTitle}>
-          {cases.length === 0 ? (
+          {cases.length === 0 && !withArchived ? (
             <EmptyState
               title={t.casesEmpty}
               action={
@@ -175,6 +214,22 @@ export default function CasesPanel() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
+                <label className="sr-only" htmlFor="case-period-filter">
+                  {t.periodFilter}
+                </label>
+                <select id="case-period-filter" value={year} onChange={(e) => setYear(e.target.value)}>
+                  <option value="">{t.periodFilterAll}</option>
+                  {years.map((y) => (
+                    <option key={y} value={String(y)}>
+                      {y}
+                    </option>
+                  ))}
+                  <option value="none">{t.periodFilterNone}</option>
+                </select>
+                <label className="check-inline">
+                  <input type="checkbox" checked={withArchived} onChange={(e) => setWithArchived(e.target.checked)} />
+                  {t.casesShowArchived}
+                </label>
                 <span className="muted" role="status">
                   {t.casesCount(shown.length, cases.length)}
                 </span>
@@ -196,13 +251,17 @@ export default function CasesPanel() {
                       {shown.map((c) => (
                         <tr key={c.id}>
                           <td>
-                            <Link href={`/cases/${c.id}`} className="case-list-title">
-                              {c.title}
-                            </Link>
+                            <span className="case-list-meta">
+                              <Link href={`/cases/${c.id}`} className="case-list-title">
+                                {c.title}
+                              </Link>
+                              {c.archived_at && <Badge tone="low">{t.caseArchivedBadge}</Badge>}
+                            </span>
                             <div className="muted">
                               {c.supplier ? `${c.supplier.supplier_code} · ${c.supplier.legal_name}` : t.caseNoSubject}
                               {" · "}
                               {c.product ? `${c.product.sku} · ${c.product.name}` : t.caseNoSubject}
+                              {label(c) && ` · ${t.periodLabel}: ${label(c)}`}
                             </div>
                           </td>
                           <td className="num">{c.document_count}</td>

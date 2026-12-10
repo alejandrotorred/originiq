@@ -8,7 +8,7 @@ import uuid
 from dataclasses import asdict
 from datetime import UTC, date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -17,6 +17,7 @@ from app.db.models import (
     Document,
     InvestigationCase,
     Product,
+    ReviewDecision,
     Supplier,
 )
 from app.services import claims, flags, matching
@@ -28,12 +29,16 @@ class CaseProblem(ValueError):
         self.code, self.status = code, status
 
 
-def list_cases(session: Session, workspace_id: uuid.UUID) -> list[InvestigationCase]:
+def list_cases(
+    session: Session, workspace_id: uuid.UUID, include_archived: bool = False
+) -> list[InvestigationCase]:
     query = (
         select(InvestigationCase)
         .where(InvestigationCase.workspace_id == workspace_id)
         .order_by(InvestigationCase.title)
     )
+    if not include_archived:
+        query = query.where(InvestigationCase.archived_at.is_(None))
     return list(session.scalars(query))
 
 
@@ -63,7 +68,14 @@ def _event(session: Session, case: InvestigationCase, type_: str, **payload) -> 
     )
 
 
-def _audit(session: Session, case: InvestigationCase, actor: str, action: str, after: dict):
+def _audit(
+    session: Session,
+    case: InvestigationCase,
+    actor: str,
+    action: str,
+    after: dict | None,
+    before: dict | None = None,
+):
     session.add(
         AuditLog(
             workspace_id=case.workspace_id,
@@ -71,9 +83,25 @@ def _audit(session: Session, case: InvestigationCase, actor: str, action: str, a
             action=action,
             entity_type="investigation_case",
             entity_id=case.id,
+            before=before,
             after=after,
         )
     )
+
+
+def check_period(start: date | None, end: date | None) -> None:
+    """A period is both dates or neither, and it may not end before it starts (D-054)."""
+    if (start is None) != (end is None):
+        raise CaseProblem("period_incomplete", "A period needs both a start and an end date.")
+    if start and end and end < start:
+        raise CaseProblem("period_order", "The period cannot end before it starts.")
+
+
+def _period(case: InvestigationCase) -> dict:
+    return {
+        "period_start": case.period_start.isoformat() if case.period_start else None,
+        "period_end": case.period_end.isoformat() if case.period_end else None,
+    }
 
 
 def create_case(
@@ -85,7 +113,10 @@ def create_case(
     product_id: uuid.UUID | None = None,
     check_date: date | None = None,
     jurisdiction: str | None = None,
+    period_start: date | None = None,
+    period_end: date | None = None,
 ) -> InvestigationCase:
+    check_period(period_start, period_end)
     _in_workspace(session, Supplier, supplier_id, workspace_id, "Supplier")
     _in_workspace(session, Product, product_id, workspace_id, "Product")
     case = InvestigationCase(
@@ -96,13 +127,89 @@ def create_case(
         product_id=product_id,
         check_date=check_date,
         jurisdiction=jurisdiction,
+        period_start=period_start,
+        period_end=period_end,
     )
     session.add(case)
     session.flush()
     _event(session, case, "case.created", actor=actor)
-    _audit(session, case, actor, "case.create", {"title": case.title})
+    _audit(session, case, actor, "case.create", {"title": case.title, **_period(case)})
     session.commit()
     return case
+
+
+def set_period(
+    session: Session,
+    case: InvestigationCase,
+    start: date | None,
+    end: date | None,
+    actor: str,
+) -> InvestigationCase:
+    """Set, change or clear the case period. Audited with before and after (D-054)."""
+    check_period(start, end)
+    if (case.period_start, case.period_end) == (start, end):
+        return case
+    before = _period(case)
+    case.period_start, case.period_end = start, end
+    _event(session, case, "case.period_set", actor=actor, **_period(case))
+    _audit(session, case, actor, "case.set_period", _period(case), before=before)
+    session.commit()
+    return case
+
+
+def archive_case(session: Session, case: InvestigationCase, actor: str) -> InvestigationCase:
+    """Hide a case from Today and the Cases list. Nothing inside it changes (D-055)."""
+    if case.archived_at is not None:
+        return case
+    case.archived_at, case.archived_by = datetime.now(UTC), actor
+    _event(session, case, "case.archived", actor=actor)
+    _audit(session, case, actor, "case.archive", {"archived": True}, before={"archived": False})
+    session.commit()
+    return case
+
+
+def restore_case(session: Session, case: InvestigationCase, actor: str) -> InvestigationCase:
+    if case.archived_at is None:
+        return case
+    case.archived_at, case.archived_by = None, None
+    _event(session, case, "case.restored", actor=actor)
+    _audit(session, case, actor, "case.restore", {"archived": False}, before={"archived": True})
+    session.commit()
+    return case
+
+
+def decision_count(session: Session, case: InvestigationCase) -> int:
+    """Review decisions of any kind on the case: flags and the analyst's conclusion."""
+    return session.scalar(
+        select(func.count(ReviewDecision.id)).where(ReviewDecision.case_id == case.id)
+    )
+
+
+def delete_case(session: Session, case: InvestigationCase, actor: str) -> None:
+    """Delete a case nobody has decided anything on (D-055).
+
+    A case with decisions is a record: it can only be archived. Documents are
+    detached and stay in Documents; events, matches, claims, flags and summaries go
+    with the case (ON DELETE CASCADE). The audit entry keeps what the case was.
+    """
+    if decision_count(session, case):
+        raise CaseProblem(
+            "case_has_decisions",
+            "This case has review decisions, so it cannot be deleted. Archive it instead.",
+            409,
+        )
+    documents = case_documents(session, case)
+    snapshot = {
+        "title": case.title,
+        "supplier_code": case.supplier.supplier_code if case.supplier else None,
+        "product_sku": case.product.sku if case.product else None,
+        **_period(case),
+        "documents_detached": [str(d.id) for d in documents],
+    }
+    session.execute(update(Document).where(Document.case_id == case.id).values(case_id=None))
+    _audit(session, case, actor, "case.delete", None, before=snapshot)
+    session.delete(case)
+    session.commit()
 
 
 def case_documents(session: Session, case: InvestigationCase) -> list[Document]:

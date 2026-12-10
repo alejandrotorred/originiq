@@ -16,7 +16,8 @@ import { Badge, Card, EmptyState, PageHeader, SEVERITY_TONE } from "@/components
 import Welcome, { setWelcomeHidden, useWelcomeHidden } from "@/components/Welcome";
 import WorkFlow from "@/components/WorkFlow";
 import { getOverview, type CaseTodo, type ChecklistStatus, type DocumentTodo, type NextStep, type Overview } from "@/lib/api";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
+import { periodLabel } from "@/lib/period";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
 // What the Today card shows from the checklist: the states that need action first.
@@ -41,6 +42,13 @@ function groupDocuments(docs: DocumentTodo[], cases: CaseTodo[]) {
   const loose = docs.filter((d) => !d.case_id || !known.has(d.case_id));
   if (loose.length) groups.push({ id: "none", title: null, docs: loose });
   return groups;
+}
+
+/** The case period next to its title on Today (D-054); nothing when there is none. */
+function PeriodTag({ c }: { c: CaseTodo }) {
+  const t = useT();
+  const label = periodLabel(c.period_start, c.period_end, t, useLocale());
+  return label ? <span className="muted todo-period"> · {label}</span> : null;
 }
 
 export default function TodayView() {
@@ -132,6 +140,7 @@ export default function TodayView() {
                       <li key={c.id} className={`todo todo-${c.next_step}`}>
                         <div className="todo-main">
                           <Link href={`/cases/${c.id}`} className="todo-title">{c.title}</Link>
+                          <PeriodTag c={c} />
                           {/* The button names the step; the line says how much is left. */}
                           <div className="todo-step">{t.todayStepDetail(c.next_step, c)}</div>
                         </div>
@@ -155,6 +164,7 @@ export default function TodayView() {
                         <li key={c.id} className="todo todo-report">
                           <div className="todo-main">
                             <Link href={`/cases/${c.id}`} className="todo-title">{c.title}</Link>
+                          <PeriodTag c={c} />
                             <div className="todo-step">{t.todayStepDetail(c.next_step, c)}</div>
                           </div>
                           <div className="todo-side">

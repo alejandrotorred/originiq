@@ -496,6 +496,24 @@ mark.span-active { background: var(--highlight); border-radius: 2px; color: inhe
 .dimensions.dimensions-stack { grid-template-columns: 1fr; }
 .case-docs li { display: grid; gap: 2px; justify-items: start; }
 
+/* Case period and archive / delete (D-054, D-055) */
+.case-period { color: var(--ink); font-size: var(--text-sm); margin: 0 0 var(--space-1); }
+.period-form { background: var(--page); border-radius: var(--radius-sm); display: grid; gap: var(--space-2); justify-items: start; margin: var(--space-2) 0; max-width: 34rem; padding: var(--space-3) var(--space-4); }
+.period-form .form-row { width: 100%; }
+.archived-notice { align-items: center; background: var(--low-bg); border: 1px solid var(--line-strong); border-radius: var(--radius); display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); justify-content: space-between; padding: var(--space-3) var(--space-5); }
+.archived-notice p { color: var(--ink); font-size: var(--text-sm); flex: 1 1 20rem; }
+.manage-gap { margin-top: var(--space-4); }
+button.danger { background: var(--high-fg); border-color: var(--high-fg); color: #fff; }
+button.danger:hover:not(:disabled) { background: #912018; border-color: #912018; color: #fff; }
+button.secondary.danger { background: var(--surface); border-color: var(--high-line); color: var(--high-fg); }
+button.secondary.danger:hover:not(:disabled) { background: var(--high-bg); border-color: var(--high-fg); color: var(--high-fg); }
+.stack-sm { display: grid; gap: var(--space-2); justify-items: start; margin-top: var(--space-2); }
+.stack-sm .field, .stack-sm input { width: 100%; }
+.case-list-meta { align-items: center; display: inline-flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.list-tools select { width: auto; }
+.check-inline { align-items: center; display: inline-flex; font-size: var(--text-sm); gap: var(--space-1); white-space: nowrap; }
+.check-inline input { min-height: 0; width: auto; }
+
 /* Who says what: rows = questions, columns = sources */
 .who-grid th[scope="row"] { color: var(--ink); font-size: var(--text-sm); white-space: nowrap; }
 .who-grid .who-source { max-width: 12rem; overflow-wrap: anywhere; white-space: normal; }

@@ -8,15 +8,21 @@
 // The backend does all the work; this screen only shows results and sends decisions.
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { DimensionList, FlagList } from "@/components/CaseDashboard";
+import { ArchivedNotice, ManageCard, PeriodLine } from "@/components/CaseManage";
 import ConclusionPanel from "@/components/ConclusionPanel";
 import NarrativePanel from "@/components/NarrativePanel";
 import { Breadcrumbs } from "@/components/ui";
 import WhoSaysWhat from "@/components/WhoSaysWhat";
 import {
   analyzeCase,
+  archiveCase,
   attachDocument,
+  deleteCase,
+  restoreCase,
+  setCasePeriod,
   downloadCaseReport,
   openCaseReport,
   decideFlag,
@@ -25,7 +31,7 @@ import {
   getCase,
   listDocuments,
   type CaseDetail,
-      type DocumentSummary,
+  type DocumentSummary,
   type Flag,
   type FlagDecision,
   type Match,
@@ -34,6 +40,7 @@ import {
 } from "@/lib/api";
 import type { Copy } from "@/lib/copy";
 import { useLocale, useT } from "@/lib/i18n";
+import { periodLabel } from "@/lib/period";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
 const MATCH_PILL: Record<Match["status"], string> = {
@@ -99,6 +106,7 @@ function tabFromHash(): Tab | null {
 export default function CaseView({ caseId }: { caseId: string }) {
   const t = useT();
   const { workspace, error: workspaceError } = useWorkspace();
+  const router = useRouter();
   const [detail, setDetail] = useState<CaseDetail | null>(null);
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [attachId, setAttachId] = useState("");
@@ -230,6 +238,27 @@ export default function CaseView({ caseId }: { caseId: string }) {
       const updated = await decideFlag(ws, flag.id, decision, note.trim() || undefined);
       setDetail({ ...detail, flags: detail.flags.map((f) => (f.id === updated.id ? updated : f)) });
     });
+  const onPeriod = async (start: string | null, end: string | null) => {
+    const updated = await setCasePeriod(ws, caseId, start, end);
+    setDetail(updated);
+    const label = periodLabel(updated.period_start, updated.period_end, t, locale);
+    setMessage(label ? t.periodSaved(label) : t.periodCleared);
+  };
+  const onArchive = () =>
+    run("archive", async () => {
+      setDetail(await archiveCase(ws, caseId));
+      setMessage(t.caseArchivedDone);
+    });
+  const onRestore = () =>
+    run("restore", async () => {
+      setDetail(await restoreCase(ws, caseId));
+      setMessage(t.caseRestored);
+    });
+  const onDelete = (typedTitle: string) =>
+    run("delete", async () => {
+      await deleteCase(ws, caseId, typedTitle);
+      router.push("/cases");
+    });
   const onDecide = (m: Match, decision: "confirm" | "reject") =>
     run(`match-${m.id}`, async () => {
       await decideMatch(ws, m.id, decision);
@@ -290,6 +319,7 @@ export default function CaseView({ caseId }: { caseId: string }) {
           <div className="case-header-text">
             <h1 className="doc-title">{detail.title}</h1>
             <p className="case-subject">{t.caseSubject(supplier, product)}</p>
+            <PeriodLine detail={detail} busy={busy} run={run} onSave={onPeriod} />
             <p className="muted compact" role="status">
               {message ??
                 (analysed ? t.caseAnalyzedAt(new Date(detail.analyzed_at!).toLocaleString()) : t.caseNeverAnalyzed)}
@@ -309,6 +339,8 @@ export default function CaseView({ caseId }: { caseId: string }) {
           {t.importErrorPrefix} {shownError}
         </p>
       )}
+
+      <ArchivedNotice detail={detail} busy={busy} onRestore={onRestore} />
 
       <section className={`next-step next-step-${detail.next_step}`} aria-labelledby="next-step-heading" data-testid="next-step">
         <div>
@@ -519,6 +551,7 @@ export default function CaseView({ caseId }: { caseId: string }) {
               <Link href={`/checklist?supplier=${encodeURIComponent(detail.supplier.id)}`}>{t.caseChecklistLink}</Link>
             </section>
           )}
+          <ManageCard detail={detail} busy={busy} onArchive={onArchive} onDelete={onDelete} />
         </aside>
       </div>
     </div>

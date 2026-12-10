@@ -495,6 +495,12 @@ EN: dict[str, str] = {
     "err.document_not_in_workspace": "Document not found in this workspace.",
     "err.already_in_case": "This document belongs to another case. Detach it there first.",
     "err.not_in_case": "This document is not attached to this case.",
+    "err.period_incomplete": "A period needs both a start and an end date.",
+    "err.period_order": "The period cannot end before it starts.",
+    "err.case_has_decisions": (
+        "This case has review decisions, so it cannot be deleted. Archive it instead."
+    ),
+    "err.case_title_mismatch": "Type the case title exactly to delete it.",
     "err.not_demo": "Only a demo workspace can be reset.",
     "err.needs_correction": "This value was not understood. Correct it instead of confirming.",
     "err.value_required": "A correction needs a value.",
@@ -1082,6 +1088,12 @@ ES: dict[str, str] = {
     "err.document_not_in_workspace": "No se encontró el documento en este espacio de trabajo.",
     "err.already_in_case": "Este documento pertenece a otro caso. Quítelo de allí primero.",
     "err.not_in_case": "Este documento no está añadido a este caso.",
+    "err.period_incomplete": "Un periodo necesita fecha de inicio y de fin.",
+    "err.period_order": "El periodo no puede terminar antes de empezar.",
+    "err.case_has_decisions": (
+        "Este caso tiene decisiones de revisión, así que no se puede eliminar. Archívelo."
+    ),
+    "err.case_title_mismatch": "Escriba el título exacto del caso para eliminarlo.",
     "err.not_demo": "Solo se puede restablecer un espacio de trabajo de demo.",
     "err.needs_correction": "Este valor no se entendió. Corríjalo en lugar de confirmarlo.",
     "err.value_required": "Una corrección necesita un valor.",
