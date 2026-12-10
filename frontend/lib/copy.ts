@@ -107,6 +107,8 @@ const en = {
 
   // Documents screen
   documentsTitle: "Documents",
+  docUploadAnother: "Upload another document",
+  docAllChecked: "All checked",
   documentsIntro:
     "Upload a supplier PDF (invoice, declaration or certificate of origin, BOM). The text of each page is read and known fields are picked out, each with its page, the exact text it came from and a confidence score. You then confirm or correct them.",
   docFileLabel: "PDF file (max 10 MB)",
@@ -765,6 +767,8 @@ const es: Copy = {
 
   // Documents screen
   documentsTitle: "Documentos",
+  docUploadAnother: "Subir otro documento",
+  docAllChecked: "Todo revisado",
   documentsIntro:
     "Sube un PDF del proveedor (factura, declaración o certificado de origen, lista de materiales). Se lee el texto de cada página y se extraen los campos conocidos, cada uno con su página, el texto exacto del que sale y una puntuación de confianza. Después tú los confirmas o corriges.",
   docFileLabel: "Archivo PDF (máx. 10 MB)",

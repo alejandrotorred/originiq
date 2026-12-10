@@ -168,7 +168,14 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
     <div className="stack">
       <header>
         {crumbs(doc.file_name)}
-        <h1 className="doc-title">{doc.file_name}</h1>
+        <div className="page-header doc-header">
+          <h1 className="doc-title">{doc.file_name}</h1>
+          <div className="page-header-actions">
+            <Link href="/documents" className="button-link secondary">
+              {t.docUploadAnother}
+            </Link>
+          </div>
+        </div>
         {doc.case_id && (
           <p className="compact">
             <Link href={`/cases/${doc.case_id}`}>{t.docOpenCase}</Link>
