@@ -630,8 +630,10 @@ class ReviewDecision(IdMixin, Base):
     __tablename__ = "review_decision"
 
     workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspace.id"), index=True)
+    # RESTRICT: the database refuses to delete a case that has decisions, even if one
+    # is written between the app's check and the delete (D-055).
     case_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("investigation_case.id", ondelete="CASCADE"), index=True
+        ForeignKey("investigation_case.id", ondelete="RESTRICT"), index=True
     )
     target_type: Mapped[str] = mapped_column(str_enum("review_target", *REVIEW_TARGETS))
     target_id: Mapped[uuid.UUID] = mapped_column(index=True)

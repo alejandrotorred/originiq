@@ -9,6 +9,7 @@ from dataclasses import asdict
 from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -192,12 +193,13 @@ def delete_case(session: Session, case: InvestigationCase, actor: str) -> None:
     detached and stay in Documents; events, matches, claims, flags and summaries go
     with the case (ON DELETE CASCADE). The audit entry keeps what the case was.
     """
+    has_decisions = CaseProblem(
+        "case_has_decisions",
+        "This case has review decisions, so it cannot be deleted. Archive it instead.",
+        409,
+    )
     if decision_count(session, case):
-        raise CaseProblem(
-            "case_has_decisions",
-            "This case has review decisions, so it cannot be deleted. Archive it instead.",
-            409,
-        )
+        raise has_decisions
     documents = case_documents(session, case)
     snapshot = {
         "title": case.title,
@@ -209,7 +211,13 @@ def delete_case(session: Session, case: InvestigationCase, actor: str) -> None:
     session.execute(update(Document).where(Document.case_id == case.id).values(case_id=None))
     _audit(session, case, actor, "case.delete", None, before=snapshot)
     session.delete(case)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # A decision was written after the check above: the database's RESTRICT
+        # foreign key refused the delete, so nothing changed (no detach, no audit row).
+        session.rollback()
+        raise has_decisions from None
 
 
 def case_documents(session: Session, case: InvestigationCase) -> list[Document]:

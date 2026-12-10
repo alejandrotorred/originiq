@@ -187,16 +187,18 @@ def clear_workspace(session: Session, workspace: Workspace) -> None:
     """Delete the workspace's data, keeping the workspace, its users and its audit log.
 
     Order matters because of foreign keys. Deleting a case removes, through ON DELETE
-    CASCADE, its events, match candidates, claims + evidence, flags + flag evidence,
-    review decisions and narratives. Supplier/product children (aliases, identifiers,
-    addresses, links) and document pages/extractions cascade the same way.
+    CASCADE, its events, match candidates, claims + evidence, flags + flag evidence
+    and narratives. Review decisions are deleted just before (RESTRICT, D-055).
+    Supplier/product children (aliases, identifiers, addresses, links) and document
+    pages/extractions cascade the same way.
     Uploaded files stay on disk: they are stored by hash, so re-uploading the same
     PDF reuses the same file name.
     """
     ws = workspace.id
     session.execute(update(Document).where(Document.workspace_id == ws).values(case_id=None))
-    session.execute(delete(InvestigationCase).where(InvestigationCase.workspace_id == ws))
+    # Decisions first: review_decision.case_id is ON DELETE RESTRICT (D-055).
     session.execute(delete(ReviewDecision).where(ReviewDecision.workspace_id == ws))
+    session.execute(delete(InvestigationCase).where(InvestigationCase.workspace_id == ws))
     session.execute(delete(Supplier).where(Supplier.workspace_id == ws))
     session.execute(delete(Product).where(Product.workspace_id == ws))
     session.execute(delete(SourceRecord).where(SourceRecord.workspace_id == ws))
