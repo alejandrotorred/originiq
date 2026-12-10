@@ -34,6 +34,20 @@ const GROUPS: { label: TextKey; links: NavLink[] }[] = [
   { label: "navGroupHelp", links: [{ href: "/guide", label: "navGuide" }] },
 ];
 
+/** Three sources (documents, records) converging on one origin: what OriginIQ does. */
+function BrandMark() {
+  return (
+    <svg className="brand-mark" aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none">
+      <path d="M4 4.5 15 11M4 11h11M4 17.5 15 11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.45" />
+      <circle cx="4" cy="4.5" r="2" fill="currentColor" opacity="0.6" />
+      <circle cx="4" cy="11" r="2" fill="currentColor" opacity="0.6" />
+      <circle cx="4" cy="17.5" r="2" fill="currentColor" opacity="0.6" />
+      <circle cx="16" cy="11" r="4.25" fill="currentColor" />
+      <circle cx="16" cy="11" r="1.6" fill="#fff" />
+    </svg>
+  );
+}
+
 export function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -61,7 +75,10 @@ export default function NavBar() {
   return (
     <header className="navbar">
       <div className="navbar-inner">
-        <Link href="/" className="brand">{t.appName}</Link>
+        <Link href="/" className="brand">
+          <BrandMark />
+          {t.appName}
+        </Link>
         <button
           type="button"
           className="nav-toggle secondary small-btn"
