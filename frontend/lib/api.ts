@@ -776,6 +776,8 @@ export type Overview = {
   cases_todo: CaseTodo[];
   documents_todo: DocumentTodo[];
   checklist: Record<ChecklistStatus, number>;
+  /** The demo case the home page offers to open; null when it is not loaded. */
+  demo_case_id: string | null;
 };
 
 export function getOverview(workspaceId: string): Promise<Overview> {

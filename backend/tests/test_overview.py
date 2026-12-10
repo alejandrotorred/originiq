@@ -30,6 +30,7 @@ def test_empty_workspace_has_nothing_to_do(client, workspace):
     body = res.json()
     assert body["cases"] == body["documents"] == body["open_flags"] == 0
     assert body["cases_todo"] == [] and body["documents_todo"] == []
+    assert body["demo_case_id"] is None  # the home page then links to Cases
 
 
 @requires_db
@@ -50,6 +51,8 @@ def test_demo_overview_counts_and_next_steps(client, demo):
     # After analysing case 2 the rules have run: what waits now is name matches
     # (made by the analysis) or the open flags, never "analyse" again.
     case2 = next(c for c in cases if c["title"].startswith("Case 2 "))
+    # The home page's "Open the demo case" button goes to Case 2.
+    assert body["demo_case_id"] == case2["id"]
     assert (
         client.post(f"/api/v1/workspaces/{demo.id}/cases/{case2['id']}/analyze").status_code == 200
     )

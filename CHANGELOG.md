@@ -235,3 +235,9 @@
 - Inter font self-hosted with `next/font` (no new package; no request to Google from the browser).
 - `frontend/components/ui.tsx`: `Badge`, `Card`, `PageHeader`, `EmptyState`, `SEVERITY_TONE`; two copies of the severity → pill map replaced by `SEVERITY_TONE`.
 - Checked: lint, TypeScript, production build; Today, case and document review screens viewed in the browser. Notes in `docs/design/03-system.md`.
+
+## 2026-12-10 — Stage 8.5 design step 4: home page
+- Welcome block above Today: what OriginIQ is, three points (reads the documents, finds conflicts, you decide), who it is for, "Open the demo case" and "How it works". It can be hidden ("Hide this introduction") and brought back ("What is OriginIQ?"); the choice is kept in the browser. EN + ES.
+- `GET /overview` returns `demo_case_id` (demo Case 2, or null when the demo is not loaded); without it the button opens the case list.
+- Today now starts with the shared `PageHeader`.
+- Checked: 499 backend tests, ruff, lint, TypeScript, production build; browser at 800 px and 1280 px, hide/show after reload, Spanish.

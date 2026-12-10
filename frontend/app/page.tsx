@@ -7,8 +7,7 @@ import WorkFlow from "@/components/WorkFlow";
 export default function Home() {
   return (
     <main className="container wide">
-      <h1><Text k="todayTitle" /></h1>
-      <p className="tagline"><Text k="todayIntro" /></p>
+      {/* TodayView draws the welcome block and the "Today" title too. */}
       <div className="stack">
         <TodayView />
         <WorkFlow />

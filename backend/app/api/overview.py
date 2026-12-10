@@ -44,6 +44,7 @@ class OverviewOut(ORM):
     cases_todo: list[CaseTodoOut]
     documents_todo: list[DocumentTodoOut]
     checklist: dict[str, int]
+    demo_case_id: uuid.UUID | None
 
 
 @router.get("/workspaces/{workspace_id}/overview", response_model=OverviewOut)

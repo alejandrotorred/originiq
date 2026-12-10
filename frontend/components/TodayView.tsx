@@ -5,9 +5,10 @@
 // person never has to guess where to continue.
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { STATUS_PILL } from "@/components/ChecklistView";
-import { Badge, SEVERITY_TONE } from "@/components/ui";
+import { Badge, PageHeader, SEVERITY_TONE } from "@/components/ui";
+import Welcome, { setWelcomeHidden, useWelcomeHidden } from "@/components/Welcome";
 import { getOverview, type ChecklistStatus, type Overview } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
@@ -28,9 +29,36 @@ export default function TodayView() {
       .catch((err) => setError(errorText(err)));
   }, [workspace]);
 
-  if (wsError || error) return <p className="alert">{t.importErrorPrefix} {wsError ?? error}</p>;
-  if (workspace === null) return <p className="alert">{t.importNoWorkspace}</p>;
-  if (!data) return <p className="muted">{t.todayLoading}</p>;
+  const welcomeHidden = useWelcomeHidden();
+
+  // The page head is the same in every state: the welcome block (for a
+  // newcomer), then the "Today" title. Only the work list below changes.
+  const head = (
+    <>
+      <Welcome demoCaseId={data?.demo_case_id ?? null} />
+      <PageHeader
+        title={t.todayTitle}
+        lead={t.todayIntro}
+        actions={
+          welcomeHidden && (
+            <button type="button" className="secondary small-btn" onClick={() => setWelcomeHidden(false)}>
+              {t.welcomeShow}
+            </button>
+          )
+        }
+      />
+    </>
+  );
+  const page = (body: ReactNode) => (
+    <div className="stack">
+      <div>{head}</div>
+      {body}
+    </div>
+  );
+
+  if (wsError || error) return page(<p className="alert">{t.importErrorPrefix} {wsError ?? error}</p>);
+  if (workspace === null) return page(<p className="alert">{t.importNoWorkspace}</p>);
+  if (!data) return page(<p className="muted">{t.todayLoading}</p>);
 
   const checklistTotal = Object.values(data.checklist).reduce((a, b) => a + b, 0);
   const needWork = data.cases_todo.filter((c) => c.next_step !== "report");
@@ -41,8 +69,8 @@ export default function TodayView() {
     { label: t.todayStatMaster, value: `${data.suppliers} / ${data.products}`, tone: "idle" },
   ];
 
-  return (
-    <div className="stack">
+  return page(
+    <>
       <section className="stats" aria-label={t.todayTitle}>
         {stats.map((s) => (
           <div key={s.label} className={`stat stat-${s.tone}`}>
@@ -113,6 +141,6 @@ export default function TodayView() {
           </ul>
         )}
       </section>
-    </div>
+    </>
   );
 }

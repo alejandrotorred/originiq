@@ -60,6 +60,10 @@ GOLDEN_CASES = (
     ),
 )
 
+# The case the home page's "Open the demo case" button opens (Stage 8.5 step 4):
+# Case 2 shows the most in one place (a trader, conflicting origins, dates).
+SHOWCASE_CASE_TITLE = GOLDEN_CASES[1].title
+
 # Demo checklist (Stage 9.1, D-043): (supplier code, SKU or None for all products,
 # document type). Chosen so the list shows every state the demo data allows:
 # OK (case 1 and 3 declarations), expired (case 2 declaration), no end date (case 2

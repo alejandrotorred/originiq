@@ -475,6 +475,22 @@ const en = {
   navGuide: "How it works",
 
   // "Today" home screen
+  // Home welcome block (Stage 8.5 step 4)
+  welcomeTitle: "Check where purchased parts are really made",
+  welcomeLead:
+    "OriginIQ helps a trade-compliance analyst investigate the country of origin of parts bought from suppliers. It puts the supplier's documents next to your own records, so you can see what agrees, what conflicts and what is missing.",
+  welcomePoints: [
+    { title: "Reads the documents.", body: "Certificates, declarations, invoices and parts lists, with the page and line each value came from." },
+    { title: "Finds conflicts.", body: "Fixed rules compare every source and flag what disagrees, always with the rule and the evidence." },
+    { title: "You decide.", body: "You review each flag. Only a person can set the origin; every decision goes into the audit log and the report." },
+  ],
+  welcomeFor: "Made for supply-chain and trade-compliance analysts. It supports a decision; it does not give legal advice.",
+  welcomeOpenDemo: "Open the demo case",
+  welcomeOpenDemoHint: "A part bought through a trader, with conflicting origins.",
+  welcomeNoDemoHint: "The demo cases are not loaded: pick a case from the list.",
+  welcomeGuide: "How it works",
+  welcomeHide: "Hide this introduction",
+  welcomeShow: "What is OriginIQ?",
   todayTitle: "Today",
   todayIntro: "What needs your attention. Work from the top down: each case shows the one thing to do next.",
   todayLoading: "Loading your work list…",
@@ -1097,6 +1113,22 @@ const es: Copy = {
   navGuide: "Cómo funciona",
 
   // "Today" home screen
+  // Bloque de bienvenida de la página de inicio (Stage 8.5 step 4)
+  welcomeTitle: "Comprueba dónde se fabrican de verdad las piezas que compras",
+  welcomeLead:
+    "OriginIQ ayuda a un analista de cumplimiento aduanero a investigar el país de origen de las piezas compradas a proveedores. Pone los documentos del proveedor junto a tus propios datos, para que veas qué coincide, qué se contradice y qué falta.",
+  welcomePoints: [
+    { title: "Lee los documentos.", body: "Certificados, declaraciones, facturas y listas de piezas, con la página y la línea de donde sale cada dato." },
+    { title: "Encuentra contradicciones.", body: "Reglas fijas comparan todas las fuentes y marcan lo que no coincide, siempre con la regla y la prueba." },
+    { title: "Tú decides.", body: "Revisas cada alerta. Solo una persona puede fijar el origen; cada decisión queda en el registro de auditoría y en el informe." },
+  ],
+  welcomeFor: "Pensado para analistas de cadena de suministro y cumplimiento aduanero. Ayuda a decidir; no es asesoramiento legal.",
+  welcomeOpenDemo: "Abrir el caso de demo",
+  welcomeOpenDemoHint: "Una pieza comprada a través de un intermediario, con orígenes que se contradicen.",
+  welcomeNoDemoHint: "Los casos de demo no están cargados: elige un caso de la lista.",
+  welcomeGuide: "Cómo funciona",
+  welcomeHide: "Ocultar esta introducción",
+  welcomeShow: "¿Qué es OriginIQ?",
   todayTitle: "Hoy",
   todayIntro: "Lo que necesita tu atención. Trabaja de arriba abajo: cada caso muestra lo único que toca hacer ahora.",
   todayLoading: "Cargando tu lista de trabajo…",

@@ -31,6 +31,7 @@ from app.db.models import (
     Supplier,
 )
 from app.services import checklist
+from app.services.demo import SHOWCASE_CASE_TITLE
 
 NEXT_STEPS = ("add_documents", "review_fields", "analyse", "review_flags", "report")
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
@@ -70,6 +71,8 @@ class Overview:
     documents_todo: list[DocumentTodo] = field(default_factory=list)
     # Document checklist counts by status (Stage 9.1): expired, missing, due_soon, ...
     checklist: dict[str, int] = field(default_factory=dict)
+    # The demo case the home page offers to open; None when it is not loaded.
+    demo_case_id: uuid.UUID | None = None
 
 
 def _count(session: Session, query) -> int:
@@ -168,6 +171,8 @@ def build_overview(session: Session, workspace_id: uuid.UUID, on: date | None = 
         )
         pending_fields = sum(pending_by_doc.get(d.id, 0) for d in case_docs)
         unreviewed = sum(status == "unreviewed" for _, status in open_flags)
+        if case.title == SHOWCASE_CASE_TITLE:
+            out.demo_case_id = case.id
         out.cases_todo.append(
             CaseTodo(
                 id=case.id,
