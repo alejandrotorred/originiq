@@ -675,13 +675,13 @@ const en = {
   ],
   guideDayTitle: "A normal day, step by step",
   guideDay: [
-    { title: "Open Today", body: "The home screen lists what is waiting: cases that need work, the most serious flags first, and documents with fields to check." },
-    { title: "Check the supplier paperwork", body: "Checklist shows which required documents are missing, expired or expire soon. For each supplier there is a ready-made email: copy it into your own email, send it, and mark it as asked so you do not ask twice." },
-    { title: "New list from the ERP? Import it", body: "Upload the spreadsheet, check that each column is matched to the right field, look at the rows with errors, then save the valid rows." },
-    { title: "Supplier sent documents? Upload and check them", body: "Upload the PDF. For each field it found, click to see where it came from on the page, then confirm, correct or reject it. Nothing a person has not checked is treated as fact." },
-    { title: "Investigate the case", body: "A case is one supplier + one product. Attach its documents and click Analyse. Nine rules compare the ERP data with the documents and raise flags, for example: the certificate says Germany but the factory is in China, or the certificate has expired." },
-    { title: "Decide on each flag", body: "Open each flag to see its evidence. Accept it, dismiss it with a note, or mark that you need more information (then you write to the supplier). Every decision is saved with your name and time." },
-    { title: "Close the file", body: "Read the case summary (every sentence points to its evidence) and download the report. That report is what you keep for customs or an audit." },
+    { href: "/", link: "Open Today", title: "Open Today", body: "The home screen lists what is waiting: cases that need work, the most serious flags first, and documents with fields to check." },
+    { href: "/checklist", link: "Open the Checklist", title: "Check the supplier paperwork", body: "Checklist shows which required documents are missing, expired or expire soon. For each supplier there is a ready-made email: copy it into your own email, send it, and mark it as asked so you do not ask twice." },
+    { href: "/imports", link: "Open Import data", title: "New list from the ERP? Import it", body: "Upload the spreadsheet, check that each column is matched to the right field, look at the rows with errors, then save the valid rows." },
+    { href: "/documents", link: "Open Documents", title: "Supplier sent documents? Upload and check them", body: "Upload the PDF. For each field it found, click to see where it came from on the page, then confirm, correct or reject it. Nothing a person has not checked is treated as fact." },
+    { href: "/cases", link: "Open Cases", title: "Investigate the case", body: "A case is one supplier + one product. Attach its documents and click Analyse. Eleven rules compare the ERP data with the documents and raise flags, for example: the certificate says Germany but the factory is in China, or the certificate has expired." },
+    { href: "/cases", link: "Open Cases", title: "Decide on each flag", body: "Open each flag to see its evidence. Accept it, dismiss it with a note, or mark that you need more information (then you write to the supplier). Every decision is saved with your name and time." },
+    { href: "/cases", link: "Open Cases", title: "Close the file", body: "Read the case summary (every sentence points to its evidence) and download the report. That report is what you keep for customs or an audit." },
   ],
   guideExampleTitle: "Example",
   guideExample:
@@ -703,6 +703,20 @@ const en = {
     { term: "HS code", meaning: "The international customs code for a type of product." },
   ],
   guideStart: "Start with Today →",
+  // How it works layout (Stage 8.5 step 6)
+  guideOnPage: "On this page",
+  guidePictureTitle: "In one picture",
+  guidePicture: {
+    inTitle: "What comes in",
+    lists: "Company lists",
+    listsBody: "Suppliers and products exported from the ERP (Excel or CSV).",
+    docs: "Supplier documents",
+    docsBody: "Certificates, declarations, invoices and parts lists (PDF).",
+    engine: "OriginIQ compares",
+    engineBody: "Reads each value with its page and line. Eleven fixed rules flag what disagrees or is missing.",
+    you: "You decide",
+    youBody: "Accept, dismiss or ask the supplier. Every decision goes into the audit log and the report.",
+  },
 };
 
 export type Copy = typeof en;
@@ -1378,13 +1392,13 @@ const es: Copy = {
   ],
   guideDayTitle: "Un día normal, paso a paso",
   guideDay: [
-    { title: "Abre Hoy", body: "La pantalla de inicio lista lo pendiente: casos con trabajo, primero las alertas más graves, y documentos con campos por revisar." },
-    { title: "Revisa los papeles de los proveedores", body: "Control de documentos muestra qué documentos exigidos faltan, están vencidos o vencen pronto. Para cada proveedor hay un correo listo: cópialo en tu propio correo, envíalo y márcalo como pedido para no pedirlo dos veces." },
-    { title: "¿Lista nueva del ERP? Impórtala", body: "Sube la hoja de cálculo, comprueba que cada columna va al campo correcto, mira las filas con errores y guarda las filas válidas." },
-    { title: "¿El proveedor mandó documentos? Súbelos y revísalos", body: "Sube el PDF. En cada campo encontrado, haz clic para ver de dónde salió en la página y confírmalo, corrígelo o recházalo. Nada que una persona no haya revisado se trata como un hecho." },
-    { title: "Investiga el caso", body: "Un caso es un proveedor + un producto. Adjunta sus documentos y pulsa Analizar. Nueve reglas comparan los datos del ERP con los documentos y levantan alertas, por ejemplo: el certificado dice Alemania pero la fábrica está en China, o el certificado ha caducado." },
-    { title: "Decide sobre cada alerta", body: "Abre cada alerta para ver sus pruebas. Acéptala, descártala con una nota o marca que necesitas más información (y entonces escribes al proveedor). Cada decisión se guarda con tu nombre y la hora." },
-    { title: "Cierra el expediente", body: "Lee el resumen del caso (cada frase señala su prueba) y descarga el informe. Ese informe es lo que guardas para aduanas o una auditoría." },
+    { href: "/", link: "Abrir Hoy", title: "Abre Hoy", body: "La pantalla de inicio lista lo pendiente: casos con trabajo, primero las alertas más graves, y documentos con campos por revisar." },
+    { href: "/checklist", link: "Abrir Control de documentos", title: "Revisa los papeles de los proveedores", body: "Control de documentos muestra qué documentos exigidos faltan, están vencidos o vencen pronto. Para cada proveedor hay un correo listo: cópialo en tu propio correo, envíalo y márcalo como pedido para no pedirlo dos veces." },
+    { href: "/imports", link: "Abrir Importar datos", title: "¿Lista nueva del ERP? Impórtala", body: "Sube la hoja de cálculo, comprueba que cada columna va al campo correcto, mira las filas con errores y guarda las filas válidas." },
+    { href: "/documents", link: "Abrir Documentos", title: "¿El proveedor mandó documentos? Súbelos y revísalos", body: "Sube el PDF. En cada campo encontrado, haz clic para ver de dónde salió en la página y confírmalo, corrígelo o recházalo. Nada que una persona no haya revisado se trata como un hecho." },
+    { href: "/cases", link: "Abrir Casos", title: "Investiga el caso", body: "Un caso es un proveedor + un producto. Adjunta sus documentos y pulsa Analizar. Once reglas comparan los datos del ERP con los documentos y levantan alertas, por ejemplo: el certificado dice Alemania pero la fábrica está en China, o el certificado ha caducado." },
+    { href: "/cases", link: "Abrir Casos", title: "Decide sobre cada alerta", body: "Abre cada alerta para ver sus pruebas. Acéptala, descártala con una nota o marca que necesitas más información (y entonces escribes al proveedor). Cada decisión se guarda con tu nombre y la hora." },
+    { href: "/cases", link: "Abrir Casos", title: "Cierra el expediente", body: "Lee el resumen del caso (cada frase señala su prueba) y descarga el informe. Ese informe es lo que guardas para aduanas o una auditoría." },
   ],
   guideExampleTitle: "Ejemplo",
   guideExample:
@@ -1406,6 +1420,19 @@ const es: Copy = {
     { term: "Código HS", meaning: "El código aduanero internacional para un tipo de producto." },
   ],
   guideStart: "Empieza por Hoy →",
+  guideOnPage: "En esta página",
+  guidePictureTitle: "En una imagen",
+  guidePicture: {
+    inTitle: "Lo que entra",
+    lists: "Listas de la empresa",
+    listsBody: "Proveedores y productos exportados del ERP (Excel o CSV).",
+    docs: "Documentos del proveedor",
+    docsBody: "Certificados, declaraciones, facturas y listas de piezas (PDF).",
+    engine: "OriginIQ compara",
+    engineBody: "Lee cada valor con su página y línea. Once reglas fijas marcan lo que no coincide o falta.",
+    you: "Tú decides",
+    youBody: "Acepta, descarta o pregunta al proveedor. Cada decisión queda en el registro de auditoría y en el informe.",
+  },
 };
 
 export const copy = { en, es } satisfies Record<string, Copy>;

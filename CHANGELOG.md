@@ -286,3 +286,10 @@
 - Check rows: counters instead of a list of numbers (new, changed, unchanged, errors, warnings), errors and warnings with the same badges as flags.
 - Saved: a success card with "Go to Documents" (the next step of the work) and "Import another file".
 - Checked: lint, TypeScript, production build; browser at 375 and 1280 px, EN + ES, no sideways scroll; the demo `suppliers.csv` uploaded and checked (10 unchanged, 3 errors, 8 warnings) but **not saved**, so no supplier data changed. Uploading left one unsaved import record in the database, as every upload does. No backend change.
+
+## 2026-12-10 — Stage 8.5 design step 6, part 6: How it works
+- "In one picture": what comes in (company lists, supplier PDFs) → OriginIQ compares → you decide, as boxes with arrows (arrows point down on a phone and are hidden from screen readers).
+- "On this page" links to each section.
+- "A normal day" steps each link to their screen (Today, Checklist, Import data, Documents, Cases); the two source cards link to Import data and Documents.
+- Fixed the rule count in "Investigate the case": eleven rules, not nine (EN + ES).
+- Checked: lint, TypeScript, production build; browser at 375 and 1280 px, EN + ES, no sideways scroll. No backend change.

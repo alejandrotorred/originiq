@@ -674,3 +674,23 @@ mark.span-active { background: var(--highlight); border-radius: 2px; color: inhe
 .import-done { border-top: 3px solid var(--ok-fg); }
 .import-upload { align-items: stretch; }
 .import-upload .upload-zone { display: flex; flex-direction: column; gap: var(--space-2); justify-content: center; min-height: 8rem; }
+
+/* How it works (Stage 8.5 step 6): contents line, the flow picture, links on each day step */
+.guide-toc { align-items: center; display: flex; flex-wrap: wrap; font-size: var(--text-sm); gap: var(--space-1) var(--space-4); }
+.guide [id] { scroll-margin-top: 80px; }
+.guide-picture { align-items: stretch; display: grid; gap: var(--space-6); grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
+.guide-picture > li { display: grid; gap: var(--space-2); position: relative; }
+.guide-picture > li + li::before { color: var(--ink-2); content: "→" / ""; font-size: var(--text-xl); left: calc(-1 * var(--space-6) + 0.35rem); position: absolute; top: 50%; transform: translateY(-50%); }
+.gp-label { color: var(--ink-2); font-size: var(--text-xs); font-weight: 600; }
+.gp-box { align-content: center; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius-sm); display: grid; gap: 2px; padding: var(--space-3); }
+.gp-box span { color: var(--ink-2); font-size: var(--text-sm); }
+.gp-engine .gp-box { background: var(--accent-soft); border-color: var(--accent); }
+.gp-engine .gp-box strong { color: var(--accent); }
+.gp-you .gp-box { background: var(--ok-bg); border-color: var(--ok-line); }
+.gp-you .gp-box strong { color: var(--ok-fg); }
+.gp-engine, .gp-you { align-content: center; }
+@media (max-width: 800px) {
+  .guide-picture { gap: var(--space-5); grid-template-columns: 1fr; }
+  .guide-picture > li + li::before { content: "↓" / ""; left: 50%; top: calc(-1 * var(--space-5) + 0.1rem); transform: translateX(-50%); }
+}
+.day-link { display: inline-block; font-size: var(--text-sm); margin-top: calc(-1 * var(--space-1)); }
