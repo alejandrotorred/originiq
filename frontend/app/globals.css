@@ -439,6 +439,12 @@ mark.span-active { background: var(--highlight); border-radius: 2px; color: inhe
 .upload-hint { grid-column: 1 / -1; }
 .doc-header { align-items: flex-start; margin-bottom: var(--space-1); }
 
+.inline-label { align-items: center; color: var(--ink-2); display: inline-flex; font-size: var(--text-sm); gap: var(--space-2); max-width: 100%; min-width: 0; }
+.inline-label select { min-width: 0; width: 100%; }
+/* A row that was just added: highlighted, then it fades back. */
+@keyframes row-new { from { background: var(--highlight); } to { background: var(--accent-soft); } }
+.grid tr.row-new td { animation: row-new 1.6s var(--ease); background: var(--accent-soft); }
+
 /* Case page layout (step 6): header, next step, tabs + side column */
 .case-header-row { align-items: flex-start; display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-5); justify-content: space-between; }
 .case-header-text { flex: 1 1 28rem; min-width: 0; }

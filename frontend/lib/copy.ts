@@ -592,6 +592,9 @@ const en = {
   checklistNoteLabel: "Note (optional)",
   checklistChoose: "Choose…",
   checklistAdd: "Add to the list",
+  checklistAdded: (doc: string, supplier: string, status: string) => `Added: ${doc} (${supplier}). Status now: ${status}.`,
+  checklistFilterAll: "All suppliers",
+  checklistShown: (shown: number, total: number) => (shown === total ? `${total} documents` : `${shown} of ${total} documents`),
   checklistHowFound: (days: number) =>
     `A document counts when it is attached to a case for that supplier (and product). The end date is the "Valid until" line read from the PDF, or your correction of it. "Expires soon" means within ${days} days.`,
   chaseTitle: "Ask suppliers",
@@ -1257,6 +1260,9 @@ const es: Copy = {
   checklistNoteLabel: "Nota (opcional)",
   checklistChoose: "Elige…",
   checklistAdd: "Añadir a la lista",
+  checklistAdded: (doc: string, supplier: string, status: string) => `Añadido: ${doc} (${supplier}). Estado ahora: ${status}.`,
+  checklistFilterAll: "Todos los proveedores",
+  checklistShown: (shown: number, total: number) => (shown === total ? `${total} documentos` : `${shown} de ${total} documentos`),
   checklistHowFound: (days: number) =>
     `Un documento cuenta cuando está adjunto a un caso de ese proveedor (y producto). La fecha de fin es la línea "Valid until" leída del PDF, o tu corrección. "Vence pronto" significa en ${days} días o menos.`,
   chaseTitle: "Pedir a proveedores",

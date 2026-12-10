@@ -24,6 +24,7 @@ import {
 } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
+import { PageHeader } from "@/components/ui";
 
 export const STATUS_PILL: Record<ChecklistStatus, string> = {
   expired: "pill-bad",
@@ -66,6 +67,11 @@ export default function ChecklistView() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ supplier: "", product: "", docType: "origin_declaration", note: "" });
+  // Practice session: the add form sat at the very bottom. It now opens from the header,
+  // the new row is highlighted, and the table can be filtered by supplier.
+  const [adding, setAdding] = useState(false);
+  const [addedId, setAddedId] = useState<string | null>(null);
+  const [supplierFilter, setSupplierFilter] = useState("");
 
   const fetchBoth = useCallback(
     () =>
@@ -75,10 +81,11 @@ export default function ChecklistView() {
     [workspace],
   );
 
-  async function reload() {
+  async function reload(): Promise<Checklist> {
     const [c, s] = await fetchBoth();
     setList(c);
     setChase(s.suppliers);
+    return c;
   }
 
   useEffect(() => {
@@ -120,14 +127,24 @@ export default function ChecklistView() {
     e.preventDefault();
     if (!workspace || !form.supplier) return;
     run(async () => {
-      await addRequirement(workspace.id, {
+      const { id } = await addRequirement(workspace.id, {
         supplier_id: form.supplier,
         product_id: form.product || undefined,
         doc_type: form.docType as DocType,
         note: form.note.trim() || undefined,
       });
       setForm((f) => ({ ...f, product: "", note: "" }));
-      return null;
+      // Say what was added and what its status is now, and point at the row.
+      const item = (await reload()).items.find((i) => i.id === id);
+      setAddedId(id);
+      setSupplierFilter("");
+      requestAnimationFrame(() => document.getElementById(`req-${id}`)?.scrollIntoView({ block: "center" }));
+      if (!item) return null;
+      const status =
+        item.days_left !== null
+          ? `${t.checklistStatus[item.status]} (${t.checklistDaysLeft(item.days_left)})`
+          : t.checklistStatus[item.status];
+      return t.checklistAdded(t.docTypes[item.doc_type], `${item.supplier_code} · ${item.supplier_name}`, status);
     });
   }
 
@@ -153,12 +170,34 @@ export default function ChecklistView() {
     }
   }
 
-  if (wsError || (error && !list)) return <p className="alert">{t.importErrorPrefix} {wsError ?? error}</p>;
-  if (workspace === null) return <p className="alert">{t.importNoWorkspace}</p>;
-  if (!list) return <p className="muted">{t.checklistLoading}</p>;
-
-  return (
+  const header = (
+    <PageHeader
+      title={t.checklistTitle}
+      lead={t.checklistIntro}
+      actions={
+        list && !adding ? (
+          <button type="button" onClick={() => setAdding(true)}>
+            {t.checklistAddTitle}
+          </button>
+        ) : undefined
+      }
+    />
+  );
+  const page = (body: React.ReactNode) => (
     <div className="stack">
+      <div>{header}</div>
+      {body}
+    </div>
+  );
+  if (wsError || (error && !list)) return page(<p className="alert">{t.importErrorPrefix} {wsError ?? error}</p>);
+  if (workspace === null) return page(<p className="alert">{t.importNoWorkspace}</p>);
+  if (!list) return page(<p className="muted">{t.checklistLoading}</p>);
+
+  const listSuppliersShown = [...new Map(list.items.map((i) => [i.supplier_id, i])).values()];
+  const rows = supplierFilter ? list.items.filter((i) => i.supplier_id === supplierFilter) : list.items;
+
+  return page(
+    <>
       <section className="stats stats-5" aria-label={t.checklistTitle}>
         {STATUSES.map((s) => (
           <div key={s} className={`stat stat-${list.counts[s] ? STATUS_TONE[s] : "idle"}`}>
@@ -170,6 +209,48 @@ export default function ChecklistView() {
 
       {error && <p className="alert" role="alert">{t.importErrorPrefix} {error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
+      {adding && (
+      <form className="card" onSubmit={onAdd}>
+        <h2>{t.checklistAddTitle}</h2>
+        <p className="muted compact">{t.checklistAddHint}</p>
+        <div className="form-row">
+        <label className="field">
+          <span>{t.checklistSupplierLabel}</span>
+          <select required value={form.supplier} onChange={(e) => setForm({ ...form, supplier: e.target.value })}>
+            <option value="">{t.checklistChoose}</option>
+            {suppliers.map((s) => (
+              <option key={s.id} value={s.id}>{s.supplier_code} · {s.legal_name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t.checklistProductLabel}</span>
+          <select value={form.product} onChange={(e) => setForm({ ...form, product: e.target.value })}>
+            <option value="">{t.checklistAllProducts}</option>
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>{p.sku} · {p.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t.checklistDocTypeLabel}</span>
+          <select value={form.docType} onChange={(e) => setForm({ ...form, docType: e.target.value })}>
+            {DOC_TYPES.map((d) => (
+              <option key={d} value={d}>{t.docTypes[d]}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t.checklistNoteLabel}</span>
+          <input value={form.note} maxLength={500} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+        </label>
+        </div>
+        <div className="actions top">
+          <button type="submit" disabled={busy || !form.supplier}>{t.checklistAdd}</button>
+          <button type="button" className="secondary" onClick={() => setAdding(false)}>{t.casesCancel}</button>
+        </div>
+      </form>
+      )}
 
       <section className="card" aria-labelledby="chase-heading">
         <h2 id="chase-heading">{t.chaseTitle}</h2>
@@ -216,6 +297,22 @@ export default function ChecklistView() {
 
       <section className="card" aria-labelledby="checklist-heading">
         <h2 id="checklist-heading">{t.checklistListTitle}</h2>
+        {list.items.length > 0 && (
+          <div className="list-tools">
+            <label className="inline-label">
+              <span>{t.checklistColSupplier}</span>
+              <select value={supplierFilter} onChange={(e) => setSupplierFilter(e.target.value)}>
+                <option value="">{t.checklistFilterAll}</option>
+                {listSuppliersShown.map((i) => (
+                  <option key={i.supplier_id} value={i.supplier_id}>
+                    {i.supplier_code} · {i.supplier_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="muted" role="status">{t.checklistShown(rows.length, list.items.length)}</span>
+          </div>
+        )}
         {list.items.length === 0 ? (
           <p>{t.checklistEmpty}</p>
         ) : (
@@ -233,8 +330,8 @@ export default function ChecklistView() {
                 </tr>
               </thead>
               <tbody>
-                {list.items.map((i) => (
-                  <tr key={i.id}>
+                {rows.map((i) => (
+                  <tr key={i.id} id={`req-${i.id}`} className={i.id === addedId ? "row-new" : undefined}>
                     <td><span className={`pill ${STATUS_PILL[i.status]}`}>{t.checklistStatus[i.status]}</span></td>
                     <td>{i.supplier_code} · {i.supplier_name}</td>
                     <td>{i.product_sku ? `${i.product_sku} · ${i.product_name ?? ""}` : t.checklistAllProducts}</td>
@@ -268,42 +365,6 @@ export default function ChecklistView() {
         )}
         <p className="note">{t.checklistHowFound(list.due_soon_days)}</p>
       </section>
-
-      <form className="card" onSubmit={onAdd}>
-        <h2>{t.checklistAddTitle}</h2>
-        <p className="muted compact">{t.checklistAddHint}</p>
-        <label className="field">
-          <span>{t.checklistSupplierLabel}</span>
-          <select required value={form.supplier} onChange={(e) => setForm({ ...form, supplier: e.target.value })}>
-            <option value="">{t.checklistChoose}</option>
-            {suppliers.map((s) => (
-              <option key={s.id} value={s.id}>{s.supplier_code} · {s.legal_name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{t.checklistProductLabel}</span>
-          <select value={form.product} onChange={(e) => setForm({ ...form, product: e.target.value })}>
-            <option value="">{t.checklistAllProducts}</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>{p.sku} · {p.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{t.checklistDocTypeLabel}</span>
-          <select value={form.docType} onChange={(e) => setForm({ ...form, docType: e.target.value })}>
-            {DOC_TYPES.map((d) => (
-              <option key={d} value={d}>{t.docTypes[d]}</option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{t.checklistNoteLabel}</span>
-          <input value={form.note} maxLength={500} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-        </label>
-        <button type="submit" disabled={busy || !form.supplier}>{t.checklistAdd}</button>
-      </form>
-    </div>
+    </>,
   );
 }

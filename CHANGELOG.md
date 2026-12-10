@@ -255,3 +255,10 @@
 - "Who says what" grid replaces the origin picture: one row per question, one column per source, conflicts in red with the word "Conflict".
 - Practice fixes: a flag decision now says "Saved", clears the note and shows the current decision; the same decision again needs a new note, a different one asks first. Report buttons also under the summary.
 - Checked: 500 backend tests, ruff, lint, TypeScript, production build; browser at 375 and 1280 px, EN + ES; flag feedback, the confirm step and "Go to flag" tried on a "(Claude test)" case.
+
+## 2026-12-10 — Stage 8.5 design step 6, part 2: modern finish, Cases, Documents, Checklist
+- Modern finish of the design system (owner request): depth instead of borders, radius by level, Inter alternates, 36 px controls with a soft focus ring, a brand mark next to the name, short fades only in answer to an action (turned off with reduced motion).
+- Cases: "New case" in the header, search by case / supplier / product, flags as badges by severity, empty state.
+- Documents: upload box at the top; fixed the second upload stuck on "Uploading…" (form reset before navigating); "Upload another document" on the review page.
+- Checklist: "Add a document you need" at the top; after adding, "Added: … Status now: …" and the new row is highlighted; supplier filter.
+- Checked: lint, TypeScript, production build; browser at 375 and 1280 px (no sideways scroll on Cases, Documents, Checklist); upload + Back tested with an existing demo PDF (no new document); one checklist item added and removed again.
