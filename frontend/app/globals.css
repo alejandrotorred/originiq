@@ -550,14 +550,31 @@ mark.span-active { background: var(--highlight); border-radius: 2px; color: inhe
 .todo-step { color: var(--ink-2); font-size: var(--text-sm); margin-top: 2px; }
 .todo-side { align-items: center; display: flex; flex-shrink: 0; gap: var(--space-2); }
 @media (max-width: 640px) { .todo { align-items: flex-start; flex-direction: column; } }
-.doc-todo { align-items: center; display: flex; gap: var(--space-3); justify-content: space-between; word-break: break-all; }
-.flow { display: grid; gap: var(--space-3); grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
-@media (max-width: 800px) { .flow { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 480px) { .flow { grid-template-columns: 1fr; } }
-.flow-step { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); display: grid; gap: var(--space-1); height: 100%; padding: var(--space-3) var(--space-4); text-decoration: none; transition: border-color 120ms, box-shadow 120ms; }
-.flow-step:hover { border-color: var(--accent); box-shadow: var(--shadow-raised); color: var(--ink); }
-.flow-step strong { color: var(--accent); }
-.flow-step span { color: var(--ink-2); font-size: var(--text-sm); }
+.doc-todo { align-items: center; display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr) auto; }
+.doc-todo a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* full name in the title */
+/* Today: counters link to their screen; work list left, side column right */
+.stat-link { color: var(--ink); display: grid; text-decoration: none; transition: box-shadow 120ms, transform 120ms; }
+.stat-link:hover { box-shadow: var(--shadow-raised); color: var(--ink); }
+.stat-link:focus-visible { box-shadow: var(--focus-ring); outline: 2px solid var(--focus); outline-offset: 1px; }
+.stat-sub { color: var(--ink-2); font-size: var(--text-xs); margin-top: 2px; }
+.today-layout { align-items: start; display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr) 20rem; }
+@media (max-width: 1100px) { .today-layout { grid-template-columns: minmax(0, 1fr); } }
+.today-sub { color: var(--ink-2); font-size: var(--text-sm); font-weight: 600; margin: var(--space-4) 0 var(--space-1); }
+.today-main > h2 + .today-sub { margin-top: 0; }
+.todo-list-quiet .todo { padding-bottom: var(--space-2); padding-top: var(--space-2); }
+.todo-list-quiet .todo-title { font-weight: 500; }
+.today-counts { display: grid; gap: var(--space-2); list-style: none; margin: 0 0 var(--space-3); padding: 0; }
+.today-counts li { align-items: center; display: flex; gap: var(--space-2); }
+.today-counts .pill { font-variant-numeric: tabular-nums; justify-content: center; min-width: 2rem; }
+.doc-group + .doc-group { margin-top: var(--space-3); }
+.doc-group .today-sub { margin-top: var(--space-2); }
+.doc-group .plain-list li { padding: var(--space-1) 0; }
+.flow { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); list-style: none; margin: 0 0 var(--space-3); padding: 0; }
+.flow-step { border-left: 2px solid var(--line); color: var(--ink); display: grid; gap: 2px; padding: var(--space-1) 0 var(--space-1) var(--space-3); text-decoration: none; transition: border-color 120ms; }
+.flow-step:hover { border-left-color: var(--accent); color: var(--ink); }
+.flow-step strong { color: var(--accent); font-size: var(--text-sm); }
+.flow-step span { color: var(--ink-2); font-size: var(--text-xs); }
+@media (prefers-reduced-motion: reduce) { .stat-link, .flow-step { transition: none; } }
 .system summary { color: var(--ink-2); font-size: var(--text-sm); margin-bottom: var(--space-3); }
 
 /* How it works */

@@ -3,18 +3,45 @@
 // The "Today" home screen: a work list built from GET /overview. Each case shows
 // the single next step (worked out by the backend, services/overview.py), so a
 // person never has to guess where to continue.
+//
+// Layout (Stage 8.5 step 6): counters that link to their screen, then two
+// columns. Left: the work list, split into "To do" and "Ready for the file".
+// Under it, how the work flows. Right: supplier documents and documents to
+// check (grouped by case). Nothing here decides anything; it only counts and links.
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { STATUS_PILL } from "@/components/ChecklistView";
-import { Badge, PageHeader, SEVERITY_TONE } from "@/components/ui";
+import { Badge, Card, EmptyState, PageHeader, SEVERITY_TONE } from "@/components/ui";
 import Welcome, { setWelcomeHidden, useWelcomeHidden } from "@/components/Welcome";
-import { getOverview, type ChecklistStatus, type Overview } from "@/lib/api";
+import WorkFlow from "@/components/WorkFlow";
+import { getOverview, type CaseTodo, type ChecklistStatus, type DocumentTodo, type NextStep, type Overview } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
 // What the Today card shows from the checklist: the states that need action first.
 const CHECKLIST_SHOWN: ChecklistStatus[] = ["expired", "missing", "due_soon", "ok"];
+const SEVERITIES = ["high", "medium", "low", "info"] as const;
+
+// Which case tab the row's button opens (the case page reads the tab from the address hash).
+const STEP_TAB: Record<NextStep, string> = {
+  add_documents: "",
+  review_fields: "#names",
+  analyse: "",
+  review_flags: "#flags",
+  report: "#summary",
+};
+
+/** Documents to check, grouped under their case in work-list order; files with no case last. */
+function groupDocuments(docs: DocumentTodo[], cases: CaseTodo[]) {
+  const groups = cases
+    .map((c) => ({ id: c.id, title: c.title as string | null, docs: docs.filter((d) => d.case_id === c.id) }))
+    .filter((g) => g.docs.length > 0);
+  const known = new Set(cases.map((c) => c.id));
+  const loose = docs.filter((d) => !d.case_id || !known.has(d.case_id));
+  if (loose.length) groups.push({ id: "none", title: null, docs: loose });
+  return groups;
+}
 
 export default function TodayView() {
   const t = useT();
@@ -32,7 +59,7 @@ export default function TodayView() {
   const welcomeHidden = useWelcomeHidden();
 
   // The page head is the same in every state: the welcome block (for a
-  // newcomer), then the "Today" title. Only the work list below changes.
+  // newcomer), then the "Today" title. Only the content below changes.
   const head = (
     <>
       <Welcome demoCaseId={data?.demo_case_id ?? null} />
@@ -62,85 +89,137 @@ export default function TodayView() {
 
   const checklistTotal = Object.values(data.checklist).reduce((a, b) => a + b, 0);
   const needWork = data.cases_todo.filter((c) => c.next_step !== "report");
+  const ready = data.cases_todo.filter((c) => c.next_step === "report");
+  const flagMix = SEVERITIES.filter((s) => data.flags_by_severity[s])
+    .map((s) => `${data.flags_by_severity[s]} ${t.severities[s]}`)
+    .join(" · ");
   const stats = [
-    { label: t.todayStatCases, value: needWork.length, tone: needWork.length ? "warn" : "good" },
-    { label: t.todayStatFlags, value: data.open_flags, tone: data.open_flags ? "bad" : "good" },
-    { label: t.todayStatFields, value: data.fields_to_review, tone: data.fields_to_review ? "warn" : "good" },
-    { label: t.todayStatMaster, value: `${data.suppliers} / ${data.products}`, tone: "idle" },
+    { href: "/cases", label: t.todayStatCases, value: needWork.length, tone: needWork.length ? "warn" : "good" },
+    { href: "/cases", label: t.todayStatFlags, value: data.open_flags, tone: data.open_flags ? "bad" : "good", sub: flagMix },
+    { href: "/documents", label: t.todayStatFields, value: data.fields_to_review, tone: data.fields_to_review ? "warn" : "good" },
+    { href: "/imports", label: t.todayStatMaster, value: `${data.suppliers} / ${data.products}`, tone: "idle" },
   ];
+  const docGroups = groupDocuments(data.documents_todo, data.cases_todo);
+
+  const flagBadge = (c: CaseTodo) =>
+    c.open_flags > 0 && <Badge tone={SEVERITY_TONE[c.top_severity ?? "info"]}>{t.todayFlagsShort(c.open_flags)}</Badge>;
 
   return page(
     <>
       <section className="stats" aria-label={t.todayTitle}>
         {stats.map((s) => (
-          <div key={s.label} className={`stat stat-${s.tone}`}>
-            <div className="stat-value">{s.value}</div>
-            <div className="stat-label">{s.label}</div>
-          </div>
+          <Link key={s.label} href={s.href} className={`stat stat-link stat-${s.tone}`}>
+            <span className="stat-value">{s.value}</span>
+            <span className="stat-label">{s.label}</span>
+            {s.sub && <span className="stat-sub">{s.sub}</span>}
+          </Link>
         ))}
       </section>
 
-      <section className="card">
-        <h2>{t.todayChecklistTitle}</h2>
-        {checklistTotal === 0 ? (
-          <Link href="/checklist">{t.todayChecklistEmpty}</Link>
-        ) : (
-          <div className="chase-tags">
-            {CHECKLIST_SHOWN.map((s) => (
-              <span key={s} className={`pill ${data.checklist[s] ? STATUS_PILL[s] : "pill-idle"}`}>
-                {data.checklist[s]} · {t.checklistStatus[s]}
-              </span>
-            ))}
-            <Link href="/checklist" className="spaced">{t.todayChecklistLink}</Link>
-          </div>
-        )}
-      </section>
+      <div className="today-layout">
+        <div className="stack">
+          <Card title={t.todayWorkList} className="today-main">
+            {data.cases_todo.length === 0 ? (
+              <EmptyState title={t.todayWorkListEmpty} action={<Link href="/cases">{t.casesTitle} →</Link>} />
+            ) : (
+              <>
+                <h3 className="today-sub">{t.todayToDo(needWork.length)}</h3>
+                {needWork.length === 0 ? (
+                  <p className="note compact">{t.todayAllDone}</p>
+                ) : (
+                  <ul className="todo-list">
+                    {needWork.map((c) => (
+                      <li key={c.id} className={`todo todo-${c.next_step}`}>
+                        <div className="todo-main">
+                          <Link href={`/cases/${c.id}`} className="todo-title">{c.title}</Link>
+                          {/* The button names the step; the line says how much is left. */}
+                          <div className="todo-step">{t.todayStepDetail(c.next_step, c)}</div>
+                        </div>
+                        <div className="todo-side">
+                          {flagBadge(c)}
+                          <Link href={`/cases/${c.id}${STEP_TAB[c.next_step]}`} className="button-link small-btn">
+                            {t.nextStepActions[c.next_step]}
+                          </Link>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+  
+                {ready.length > 0 && (
+                  <>
+                    <h3 className="today-sub">{t.todayReady(ready.length)}</h3>
+                    <p className="muted compact">{t.todayReadyHint}</p>
+                    <ul className="todo-list todo-list-quiet">
+                      {ready.map((c) => (
+                        <li key={c.id} className="todo todo-report">
+                          <div className="todo-main">
+                            <Link href={`/cases/${c.id}`} className="todo-title">{c.title}</Link>
+                            <div className="todo-step">{t.todayStepDetail(c.next_step, c)}</div>
+                          </div>
+                          <div className="todo-side">
+                            {flagBadge(c)}
+                            <Link href={`/cases/${c.id}${STEP_TAB.report}`} className="button-link secondary small-btn">
+                              {t.nextStepActions.report}
+                            </Link>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </>
+            )}
+          </Card>
+          <WorkFlow />
+        </div>
 
-      <section className="card">
-        <h2>{t.todayWorkList}</h2>
-        {data.cases_todo.length === 0 ? (
-          <p className="muted">{t.todayWorkListEmpty}</p>
-        ) : (
-          <>
-            {needWork.length === 0 && <p className="note compact">{t.todayAllDone}</p>}
-            <ul className="todo-list">
-              {data.cases_todo.map((c) => (
-                <li key={c.id} className={`todo todo-${c.next_step}`}>
-                  <div className="todo-main">
-                    <Link href={`/cases/${c.id}`} className="todo-title">{c.title}</Link>
-                    <div className="todo-step">
-                      <strong>{t.nextStepLabels[c.next_step]}</strong>
-                      <span className="muted"> — {t.nextStepHints[c.next_step]}</span>
-                    </div>
-                  </div>
-                  <div className="todo-side">
-                    {c.open_flags > 0 && (
-                      <Badge tone={SEVERITY_TONE[c.top_severity ?? "info"]}>{t.todayFlagsShort(c.open_flags)}</Badge>
-                    )}
-                    <Link href={`/cases/${c.id}`} className="button-link">{t.todayOpen}</Link>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
+        <aside className="stack today-side">
+          <Card title={t.todayChecklistTitle}>
+            {checklistTotal === 0 ? (
+              <Link href="/checklist">{t.todayChecklistEmpty}</Link>
+            ) : (
+              <>
+                <ul className="today-counts">
+                  {CHECKLIST_SHOWN.map((s) => (
+                    <li key={s}>
+                      <span className={`pill ${data.checklist[s] ? STATUS_PILL[s] : "pill-idle"}`}>{data.checklist[s]}</span>
+                      <span>{t.checklistStatus[s]}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Link href="/checklist">{t.todayChecklistLink}</Link>
+              </>
+            )}
+          </Card>
 
-      <section className="card">
-        <h2>{t.todayDocsTitle}</h2>
-        {data.documents_todo.length === 0 ? (
-          <p className="muted">{t.todayDocsEmpty}</p>
-        ) : (
-          <ul className="plain-list">
-            {data.documents_todo.map((d) => (
-              <li key={d.id} className="doc-todo">
-                <Link href={`/documents/${d.id}`}>{d.file_name}</Link>
-                <span className="pill pill-warn">{t.todayDocFields(d.pending_fields)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          <Card title={t.todayDocsTitle}>
+            {docGroups.length === 0 ? (
+              <p className="muted compact">{t.todayDocsEmpty}</p>
+            ) : (
+              <>
+                <p className="muted compact">{t.todayDocsByCase}</p>
+                {docGroups.map((g) => (
+                  <div key={g.id} className="doc-group">
+                    <h3 className="today-sub">
+                      {g.title ? <Link href={`/cases/${g.id}`}>{g.title}</Link> : t.todayNoCase}
+                    </h3>
+                    <ul className="plain-list">
+                      {g.docs.map((d) => (
+                        <li key={d.id} className="doc-todo">
+                          <Link href={`/documents/${d.id}`} title={d.file_name}>{d.file_name}</Link>
+                          <span className="pill pill-medium" title={t.todayDocFields(d.pending_fields)}>{t.todayDocFieldsShort(d.pending_fields)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </>
+            )}
+          </Card>
+
+        </aside>
+      </div>
     </>
   );
 }

@@ -262,3 +262,11 @@
 - Documents: upload box at the top; fixed the second upload stuck on "Uploading…" (form reset before navigating); "Upload another document" on the review page.
 - Checklist: "Add a document you need" at the top; after adding, "Added: … Status now: …" and the new row is highlighted; supplier filter.
 - Checked: lint, TypeScript, production build; browser at 375 and 1280 px (no sideways scroll on Cases, Documents, Checklist); upload + Back tested with an existing demo PDF (no new document); one checklist item added and removed again.
+
+## 2026-12-10 — Stage 8.5 design step 6, part 3: Today
+- Counters are links (cases, flags, fields, master data); the open-flags counter shows the mix by severity ("1 High · 8 Medium · …").
+- Two columns: the work list on the left, split into "To do" and "Ready for the file"; supplier documents and documents to check on the right.
+- Each row says how much is left ("19 fields and 5 name matches to check", "2 of 5 open flags without a decision") instead of the same sentence on every row; its button names the step and opens the right case tab (`#names`, `#flags`, `#summary`).
+- Documents to check are grouped under their case (two files called `case1_declaration.pdf` are no longer ambiguous); long file names are shortened with the full name on hover.
+- "How the work flows" is now a compact card under the work list instead of a full-width row; "nine rules" removed from the analyse hint (there are eleven).
+- Checked: lint, TypeScript, production build; browser at 375 and 1280 px, EN + ES, no sideways scroll; the row button opened Case 2 on "Names and fields". No backend change, so no new backend tests (the frontend has no test runner).

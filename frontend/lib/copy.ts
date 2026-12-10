@@ -5,6 +5,9 @@
 
 export const APP_NAME = "OriginIQ";
 
+/** What a Today row counts for one case (the same fields as CaseTodo in lib/api.ts). */
+type StepCounts = { pending_fields: number; pending_matches: number; unreviewed_flags: number; open_flags: number };
+
 const en = {
   appName: APP_NAME,
   tagline: "Evidence-first origin investigation for supply-chain and trade-compliance analysts.",
@@ -543,7 +546,7 @@ const en = {
   nextStepHints: {
     add_documents: "Attach the supplier's PDFs to this case.",
     review_fields: "Confirm or correct what was read from the PDFs, and which supplier or product they mean.",
-    analyse: "Click Analyse on the case: nine rules compare all sources.",
+    analyse: "Click Analyse on the case: the rules compare all sources.",
     review_flags: "Accept, dismiss with a note, or ask the supplier for more information.",
     report: "Read the summary and download the report for the audit file.",
   },
@@ -556,6 +559,27 @@ const en = {
   ],
   todayGuideLink: "New here? Read how a normal day works →",
   todaySystem: "System status and demo tools",
+  // Today layout (Stage 8.5 step 6)
+  todayToDo: (n: number) => `To do (${n})`,
+  todayReady: (n: number) => `Ready for the file (${n})`,
+  todayReadyHint: "Nothing waits on these cases: read the summary and download the report.",
+  todayStepDetail: (step: string, c: StepCounts): string => {
+    const s = (n: number) => (n === 1 ? "" : "s");
+    if (step === "add_documents") return "No documents attached yet.";
+    if (step === "review_fields") {
+      const parts = [];
+      if (c.pending_fields) parts.push(`${c.pending_fields} field${s(c.pending_fields)}`);
+      if (c.pending_matches) parts.push(`${c.pending_matches} name match${c.pending_matches === 1 ? "" : "es"}`);
+      return `${parts.join(" and ")} to check.`;
+    }
+    if (step === "analyse") return "Documents checked; the rules have not run yet.";
+    if (step === "review_flags")
+      return `${c.unreviewed_flags} of ${c.open_flags} open flag${s(c.open_flags)} without a decision.`;
+    return c.open_flags ? `Every open flag has a decision.` : "No open flags.";
+  },
+  todayDocsByCase: "Fields to check, grouped by case. Open a file to confirm what was read from it.",
+  todayNoCase: "Not in a case",
+  todayDocFieldsShort: (n: number) => `${n} field${n === 1 ? "" : "s"}`,
 
   // Document checklist + chase list (Stage 9.1-9.2)
   checklistTitle: "Supplier document checklist",
@@ -1211,7 +1235,7 @@ const es: Copy = {
   nextStepHints: {
     add_documents: "Adjunta a este caso los PDF del proveedor.",
     review_fields: "Confirma o corrige lo leído en los PDF y a qué proveedor o producto se refieren.",
-    analyse: "Pulsa Analizar en el caso: nueve reglas comparan todas las fuentes.",
+    analyse: "Pulsa Analizar en el caso: las reglas comparan todas las fuentes.",
     review_flags: "Acepta, descarta con una nota o pide más información al proveedor.",
     report: "Lee el resumen y descarga el informe para el archivo de auditoría.",
   },
@@ -1224,6 +1248,26 @@ const es: Copy = {
   ],
   todayGuideLink: "¿Eres nuevo? Lee cómo es un día normal →",
   todaySystem: "Estado del sistema y herramientas de demo",
+  todayToDo: (n: number) => `Por hacer (${n})`,
+  todayReady: (n: number) => `Listos para el archivo (${n})`,
+  todayReadyHint: "Nada espera en estos casos: lee el resumen y descarga el informe.",
+  todayStepDetail: (step: string, c: StepCounts): string => {
+    const s = (n: number) => (n === 1 ? "" : "s");
+    if (step === "add_documents") return "Aún no hay documentos adjuntos.";
+    if (step === "review_fields") {
+      const parts = [];
+      if (c.pending_fields) parts.push(`${c.pending_fields} campo${s(c.pending_fields)}`);
+      if (c.pending_matches) parts.push(`${c.pending_matches} coincidencia${s(c.pending_matches)} de nombre`);
+      return `${parts.join(" y ")} por revisar.`;
+    }
+    if (step === "analyse") return "Documentos revisados; las reglas aún no se han ejecutado.";
+    if (step === "review_flags")
+      return `${c.unreviewed_flags} de ${c.open_flags} alerta${s(c.open_flags)} abierta${s(c.open_flags)} sin decisión.`;
+    return c.open_flags ? "Todas las alertas abiertas tienen una decisión." : "Sin alertas abiertas.";
+  },
+  todayDocsByCase: "Campos por revisar, agrupados por caso. Abre un archivo para confirmar lo que se leyó.",
+  todayNoCase: "Sin caso",
+  todayDocFieldsShort: (n: number) => `${n} campo${n === 1 ? "" : "s"}`,
 
   // Lista de documentos + lista de reclamos (Etapa 9.1-9.2)
   checklistTitle: "Control de documentos de proveedores",
