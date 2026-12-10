@@ -648,3 +648,29 @@ mark.span-active { background: var(--highlight); border-radius: 2px; color: inhe
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* Import data (Stage 8.5 step 6): step bar, upload with a choice of file kind, mapping, results */
+.steps { counter-reset: none; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); list-style: none; margin: 0; padding: 0; }
+.steps li { align-items: center; color: var(--ink-2); display: flex; font-size: var(--text-sm); gap: var(--space-2); }
+.steps li + li::before { background: var(--line-strong); content: ""; height: 1px; margin-right: var(--space-3); width: 1.5rem; }
+.steps-dot { align-items: center; border: 1.5px solid var(--line-strong); border-radius: var(--radius-pill); display: inline-flex; font-size: var(--text-xs); font-weight: 600; height: 1.5rem; justify-content: center; width: 1.5rem; }
+.steps li.current { color: var(--ink); font-weight: 600; }
+.steps li.current .steps-dot { background: var(--accent); border-color: var(--accent); color: #fff; }
+.steps li.done .steps-dot { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
+@media (max-width: 640px) { .steps li + li::before { display: none; } }
+.import-side { align-items: stretch; flex-direction: column; }
+.kind-choice { border: 0; display: grid; gap: var(--space-2); margin: 0; padding: 0; }
+.kind-option { align-items: flex-start; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); cursor: pointer; display: flex; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+.kind-option input { margin-top: 0.3rem; }
+.kind-option > span { display: grid; gap: 2px; }
+.kind-option .muted { font-size: var(--text-sm); }
+.kind-option.chosen { background: var(--accent-soft); border-color: var(--accent); }
+.kind-option:focus-within { box-shadow: var(--focus-ring); }
+.file-chip { background: var(--surface-2); border-radius: var(--radius-sm); display: inline-block; font-size: var(--text-sm); margin: 0 0 var(--space-2); overflow-wrap: anywhere; padding: var(--space-1) var(--space-3); }
+.grid.mapping select { max-width: 100%; min-width: 12rem; }
+.row-missing td:first-child { box-shadow: inset 3px 0 0 var(--medium-fg); }
+.preview { margin-top: var(--space-4); }
+.preview summary { color: var(--accent); cursor: pointer; font-size: var(--text-sm); font-weight: 600; margin-bottom: var(--space-2); }
+.import-done { border-top: 3px solid var(--ok-fg); }
+.import-upload { align-items: stretch; }
+.import-upload .upload-zone { display: flex; flex-direction: column; gap: var(--space-2); justify-content: center; min-height: 8rem; }

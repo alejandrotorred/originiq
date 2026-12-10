@@ -1,10 +1,12 @@
 "use client";
 
-// Three-step import: upload -> check mapping + validate -> save valid rows.
-// All checks happen in the backend; this screen only shows what the API returns.
+// Import in four steps, shown as a step bar: upload -> match columns -> check
+// rows -> save. All checks happen in the backend; this screen only shows what
+// the API returns.
 // Excel round trip (D-044): uploading the same file again shows what changes before
 // saving, and "Download corrected file" gives the person's own file back, marked up.
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   ApiError,
@@ -18,6 +20,7 @@ import {
   type ImportKind,
   type Workspace,
 } from "@/lib/api";
+import { Card } from "@/components/ui";
 import { useT } from "@/lib/i18n";
 
 /** Rows the save button would write: new ones plus changed ones. */
@@ -36,6 +39,24 @@ function errorText(err: unknown): string {
 }
 
 type Step = "upload" | "validate" | "commit" | "download";
+
+/** The step bar: done steps, the current one (aria-current) and the ones still ahead. */
+function Steps({ labels, current, label }: { labels: string[]; current: number; label: string }) {
+  return (
+    <ol className="steps" aria-label={label}>
+      {labels.map((text, i) => (
+        <li
+          key={text}
+          className={i < current ? "done" : i === current ? "current" : undefined}
+          aria-current={i === current ? "step" : undefined}
+        >
+          <span className="steps-dot" aria-hidden="true">{i < current ? "✓" : i + 1}</span>
+          {text}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function shown(value: string | null, empty: string): string {
   return value == null || value === "" ? empty : value;
@@ -125,8 +146,28 @@ export default function ImportWizard() {
 
   if (workspace === undefined) return <p>{t.checking}</p>;
 
+  // Where the person is: 0 upload, 1 match columns, 2 check rows, 3 saved.
+  const step = result ? 3 : batch?.validation ? 2 : batch ? 1 : 0;
+  const missingRequired = batch ? batch.fields.filter((f) => f.required && !mapping[f.name]).length : 0;
+  const v = batch?.validation ?? null;
+  const resultStats = v
+    ? [
+        ...(v.new_rows !== null
+          ? [
+              { label: t.importNew, value: v.new_rows, tone: v.new_rows ? "good" : "idle", id: "new-rows" },
+              { label: t.importUpdated, value: v.updated_rows, tone: v.updated_rows ? "warn" : "idle", id: "updated-rows" },
+              { label: t.importUnchanged, value: v.unchanged_rows, tone: "idle", id: undefined },
+            ]
+          : [{ label: t.importValid, value: v.valid_rows, tone: "good", id: "valid-rows" }]),
+        { label: t.importInvalid, value: v.invalid_rows, tone: v.invalid_rows ? "bad" : "good", id: "invalid-rows" },
+        { label: t.importWarnings, value: v.warning_count, tone: v.warning_count ? "warn" : "good", id: undefined },
+      ]
+    : [];
+
   return (
     <div className="stack">
+      {workspace && <Steps labels={t.importSteps} current={step} label={t.importStepsLabel} />}
+
       {error && (
         <p className="alert" role="alert">
           {t.importErrorPrefix} {error}
@@ -136,138 +177,133 @@ export default function ImportWizard() {
       {workspace === null && <p className="alert">{t.importNoWorkspace}</p>}
 
       {workspace && !batch && (
-        <form className="card" onSubmit={onUpload}>
-          <fieldset className="field">
-            <legend>{t.importKindLabel}</legend>
-            {(["suppliers", "products"] as const).map((k) => (
-              <label key={k} className="radio">
-                <input
-                  type="radio"
-                  name="kind"
-                  value={k}
-                  checked={kind === k}
-                  onChange={() => setKind(k)}
-                />
-                {t.importKinds[k]}
-              </label>
-            ))}
-          </fieldset>
-          <label className="field">
+        <form className="card upload import-upload" onSubmit={onUpload}>
+          <label className="field upload-zone">
             <span>{t.importFileLabel}</span>
-            <input
-              type="file"
-              accept=".csv,.xlsx"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
+            <input type="file" accept=".csv,.xlsx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </label>
-          <button type="submit" disabled={!file || busy !== null}>
-            {busy === "upload" ? t.importUploading : t.importUpload}
-          </button>
-          <p className="note">{t.importRoundTripHint}</p>
-          <p className="note">{t.importDemoHint}</p>
+          <div className="upload-side import-side">
+            <fieldset className="field kind-choice">
+              <legend>{t.importKindLabel}</legend>
+              {(["suppliers", "products"] as const).map((k) => (
+                <label key={k} className={`kind-option${kind === k ? " chosen" : ""}`}>
+                  <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} />
+                  <span>
+                    <strong>{t.importKinds[k]}</strong>
+                    <span className="muted">{t.importKindHints[k]}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <button type="submit" disabled={!file || busy !== null}>
+              {busy === "upload" ? t.importUploading : t.importUpload}
+            </button>
+          </div>
+          <div className="upload-hint">
+            <p className="note compact">{t.importRoundTripHint}</p>
+            <p className="note compact">{t.importDemoHint}</p>
+          </div>
         </form>
       )}
 
       {batch && !result && (
-        <section className="card" aria-labelledby="mapping-heading">
-          <h2 id="mapping-heading">{t.importStepMapping}</h2>
-          <p className="note">{t.importFileSummary(batch.file_name, batch.sheet_name, batch.row_count)}</p>
-          <table className="grid">
-            <thead>
-              <tr>
-                <th>{t.importField}</th>
-                <th>{t.importColumn}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {batch.fields.map((f) => (
-                <tr key={f.name}>
-                  <td>
-                    {t.importFieldLabels[f.name] ?? f.label}
-                    {f.required && <span className="required"> ({t.importRequired})</span>}
-                  </td>
-                  <td>
-                    <select
-                      aria-label={t.importFieldLabels[f.name] ?? f.label}
-                      value={mapping[f.name] ?? ""}
-                      onChange={(e) => changeMapping(f.name, e.target.value)}
-                    >
-                      <option value="">{t.importNotMapped}</option>
-                      {batch.columns.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <h3>{t.importPreview}</h3>
+        <Card title={t.importStepMapping}>
+          <p className="file-chip">{t.importFileSummary(batch.file_name, batch.sheet_name, batch.row_count)}</p>
+          <p className={`compact ${missingRequired ? "warn-text" : "ok-text"}`}>
+            {missingRequired ? t.importMissingRequired(missingRequired) : t.importAllMapped}
+          </p>
           <div className="scroll">
-            <table className="grid small">
+            <table className="grid mapping">
               <thead>
                 <tr>
-                  <th>{t.importRow}</th>
-                  {batch.columns.map((c) => (
-                    <th key={c}>{c}</th>
-                  ))}
+                  <th>{t.importField}</th>
+                  <th>{t.importColumn}</th>
                 </tr>
               </thead>
               <tbody>
-                {batch.preview.map((r) => (
-                  <tr key={r.row}>
-                    <td>{r.row}</td>
-                    {batch.columns.map((c) => (
-                      <td key={c}>{r.values[c] ?? ""}</td>
-                    ))}
+                {batch.fields.map((f) => (
+                  <tr key={f.name} className={f.required && !mapping[f.name] ? "row-missing" : undefined}>
+                    <td>
+                      {t.importFieldLabels[f.name] ?? f.label}
+                      {f.required && <span className="required"> ({t.importRequired})</span>}
+                    </td>
+                    <td>
+                      <select
+                        aria-label={t.importFieldLabels[f.name] ?? f.label}
+                        value={mapping[f.name] ?? ""}
+                        onChange={(e) => changeMapping(f.name, e.target.value)}
+                      >
+                        <option value="">{t.importNotMapped}</option>
+                        {batch.columns.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
 
+          <details className="preview">
+            <summary>{t.importPreview}</summary>
+            <div className="scroll">
+              <table className="grid small">
+                <thead>
+                  <tr>
+                    <th>{t.importRow}</th>
+                    {batch.columns.map((c) => (
+                      <th key={c}>{c}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {batch.preview.map((r) => (
+                    <tr key={r.row}>
+                      <td>{r.row}</td>
+                      {batch.columns.map((c) => (
+                        <td key={c}>{r.values[c] ?? ""}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+
           <div className="actions">
-            <button type="button" onClick={onValidate} disabled={busy !== null}>
+            <button
+              type="button"
+              className={v ? "secondary" : undefined}
+              onClick={onValidate}
+              disabled={busy !== null}
+            >
               {busy === "validate" ? t.importValidating : t.importValidate}
             </button>
             <button type="button" className="secondary" onClick={reset} disabled={busy !== null}>
               {t.importAnother}
             </button>
           </div>
-        </section>
+        </Card>
       )}
 
-      {batch?.validation && !result && (
-        <section className="card" aria-labelledby="results-heading">
-          <h2 id="results-heading">{t.importStepResults}</h2>
-          <dl className="status">
-            <dt>{t.importValid}</dt>
-            <dd data-testid="valid-rows">{batch.validation.valid_rows}</dd>
-            <dt>{t.importInvalid}</dt>
-            <dd data-testid="invalid-rows">{batch.validation.invalid_rows}</dd>
-            <dt>{t.importWarnings}</dt>
-            <dd>{batch.validation.warning_count}</dd>
-            {batch.validation.new_rows !== null && (
-              <>
-                <dt>{t.importNew}</dt>
-                <dd data-testid="new-rows">{batch.validation.new_rows}</dd>
-                <dt>{t.importUpdated}</dt>
-                <dd data-testid="updated-rows">{batch.validation.updated_rows}</dd>
-                <dt>{t.importUnchanged}</dt>
-                <dd>{batch.validation.unchanged_rows}</dd>
-              </>
-            )}
-          </dl>
-          {batch.validation.not_in_file.length > 0 && (
-            <p className="note">{t.importNotInFile(batch.validation.not_in_file)}</p>
-          )}
-          {batch.validation.changes.length > 0 && (
+      {v && batch && !result && (
+        <Card title={t.importStepResults}>
+          <section className={`stats${resultStats.length === 5 ? " stats-5" : ""}`} aria-label={t.importStepResults}>
+            {resultStats.map((st) => (
+              <div key={st.label} className={`stat stat-${st.tone}`}>
+                <div className="stat-value" data-testid={st.id}>{st.value}</div>
+                <div className="stat-label">{st.label}</div>
+              </div>
+            ))}
+          </section>
+          {v.not_in_file.length > 0 && <p className="note">{t.importNotInFile(v.not_in_file)}</p>}
+          {v.changes.length > 0 && (
             <>
               <h3>{t.importChangesTitle}</h3>
-              <p className="note">{t.importChangesIntro}</p>
+              <p className="note compact">{t.importChangesIntro}</p>
               <div className="scroll">
                 <table className="grid small" data-testid="changes">
                   <thead>
@@ -280,7 +316,7 @@ export default function ImportWizard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {batch.validation.changes.map((c) => (
+                    {v.changes.map((c) => (
                       <tr key={`${c.row}-${c.field}`}>
                         <td>{c.row}</td>
                         <td>{c.code}</td>
@@ -297,8 +333,8 @@ export default function ImportWizard() {
             </>
           )}
           <h3>{t.importIssuesTitle}</h3>
-          {batch.validation.issues.length === 0 ? (
-            <p>{t.importNoIssues}</p>
+          {v.issues.length === 0 ? (
+            <p className="ok-text">{t.importNoIssues}</p>
           ) : (
             <div className="scroll">
               <table className="grid small" data-testid="issues">
@@ -312,14 +348,14 @@ export default function ImportWizard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {batch.validation.issues.map((i, n) => (
+                  {v.issues.map((i, n) => (
                     <tr key={n}>
                       <td>
                         {i.sheet} · {i.row}
                       </td>
                       <td>{i.column ?? i.field}</td>
                       <td>
-                        <span className={`pill ${i.severity === "error" ? "pill-bad" : "pill-warn"}`}>
+                        <span className={`pill ${i.severity === "error" ? "pill-high" : "pill-medium"}`}>
                           {t.importSeverityLabels[i.severity]}
                         </span>
                       </td>
@@ -332,43 +368,40 @@ export default function ImportWizard() {
             </div>
           )}
           <div className="actions">
-            <button
-              type="button"
-              onClick={onCommit}
-              disabled={busy !== null || toSave(batch) === 0}
-            >
-              {busy === "commit"
-                ? t.importCommitting
-                : t.importCommit(
-                    batch.validation.new_rows ?? batch.validation.valid_rows,
-                    batch.validation.updated_rows,
-                  )}
+            <button type="button" onClick={onCommit} disabled={busy !== null || toSave(batch) === 0}>
+              {busy === "commit" ? t.importCommitting : t.importCommit(v.new_rows ?? v.valid_rows, v.updated_rows)}
+            </button>
+          </div>
+        </Card>
+      )}
+
+      {result && (
+        <section className="card import-done" role="status">
+          <h2>{t.importDoneTitle}</h2>
+          <p data-testid="import-done">
+            {t.importDone(result.created, result.updated, result.unchanged, result.skipped)}
+          </p>
+          <p className="muted">{t.importDoneNext}</p>
+          <div className="actions">
+            <Link href="/documents" className="button-link">
+              {t.importGoDocuments}
+            </Link>
+            <button type="button" className="secondary" onClick={reset}>
+              {t.importAnother}
             </button>
           </div>
         </section>
       )}
 
-      {result && (
-        <section className="card" role="status">
-          <p data-testid="import-done">
-            {t.importDone(result.created, result.updated, result.unchanged, result.skipped)}
-          </p>
-          <button type="button" onClick={reset}>
-            {t.importAnother}
-          </button>
-        </section>
-      )}
-
-      {batch?.can_download_corrected && batch.validation && (
-        <section className="card" aria-labelledby="corrected-heading">
-          <h2 id="corrected-heading">{t.importCorrectedTitle}</h2>
+      {batch?.can_download_corrected && v && (
+        <Card title={t.importCorrectedTitle}>
           <p className="note">{t.importCorrectedText}</p>
           <div className="actions">
             <button type="button" className="secondary" onClick={onDownload} disabled={busy !== null}>
               {busy === "download" ? t.importCorrectedBusy : t.importCorrectedButton}
             </button>
           </div>
-        </section>
+        </Card>
       )}
     </div>
   );

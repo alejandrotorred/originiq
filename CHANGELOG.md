@@ -278,3 +278,11 @@
 - Confidence as a word ("High", "Low: check closely") with the score and the reason next to it; unchecked low-confidence fields carry a "Low confidence" badge in the list.
 - Fields open with a real button (keyboard and screen readers), not a clickable table row.
 - Checked: 501 backend tests pass (1 skipped), ruff, lint, TypeScript, production build; browser at 375 and 1280 px, EN + ES, no sideways scroll; one field confirmed on the "D-048 check (Claude test)" invoice (next field opened, 1 of 6), Correct opened and cancelled. Demo cases 1–3 and the practice case were not changed.
+
+## 2026-12-10 — Stage 8.5 design step 6, part 5: Import data
+- A step bar shows the four steps before you start (Upload the file → Match columns → Check rows → Save), with done steps ticked and the current one marked (`aria-current="step"`).
+- Upload: the same dashed file box as Documents; "What does the file contain?" as two choices with a one-line description each.
+- Match columns: the file name, sheet and row count as a chip, a line saying whether every required field has a column (rows still missing one are marked), and the first rows folded under "First rows as read from the file".
+- Check rows: counters instead of a list of numbers (new, changed, unchanged, errors, warnings), errors and warnings with the same badges as flags.
+- Saved: a success card with "Go to Documents" (the next step of the work) and "Import another file".
+- Checked: lint, TypeScript, production build; browser at 375 and 1280 px, EN + ES, no sideways scroll; the demo `suppliers.csv` uploaded and checked (10 unchanged, 3 errors, 8 warnings) but **not saved**, so no supplier data changed. Uploading left one unsaved import record in the database, as every upload does. No backend change.

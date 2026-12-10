@@ -37,7 +37,7 @@ const en = {
   importDemoHint: "Try the demo files in data/demo/: import suppliers.csv first, then products.xlsx.",
   importNoWorkspace:
     "No workspace found. Create the demo workspace with: uv run python -m app.cli init-demo",
-  importStepMapping: "1. Check the column mapping",
+  importStepMapping: "Which column goes to each field?",
   importFileSummary: (file: string, sheet: string | null, rows: number) =>
     `${file}${sheet ? ` · sheet "${sheet}"` : ""} · ${rows} data rows`,
   importField: "Field",
@@ -48,7 +48,7 @@ const en = {
   importRow: "Row",
   importValidate: "Validate all rows",
   importValidating: "Validating…",
-  importStepResults: "2. Validation results",
+  importStepResults: "What the check found",
   importValid: "Valid rows",
   importInvalid: "Rows with errors (will be skipped)",
   importWarnings: "Warnings",
@@ -87,6 +87,19 @@ const en = {
   importCorrectedButton: "Download corrected file",
   importCorrectedBusy: "Preparing file…",
   importCorrectedSuffix: "corrected",
+  // Import layout (Stage 8.5 step 6)
+  importStepsLabel: "Import steps",
+  importSteps: ["Upload the file", "Match columns", "Check rows", "Save"],
+  importKindHints: {
+    suppliers: "Codes, names, countries and IDs of the companies you buy from.",
+    products: "Part numbers, names, HS codes, the supplier and the origin as recorded.",
+  } as Record<string, string>,
+  importMissingRequired: (n: number) =>
+    n === 1 ? "1 required field has no column yet." : `${n} required fields have no column yet.`,
+  importAllMapped: "Every required field has a column.",
+  importDoneTitle: "Saved",
+  importDoneNext: "Next: upload the supplier PDFs in Documents.",
+  importGoDocuments: "Go to Documents",
   importFieldLabels: {
     supplier_code: "Supplier code",
     legal_name: "Legal name",
@@ -725,7 +738,7 @@ const es: Copy = {
   importDemoHint: "Prueba los archivos de demo en data/demo/: importa primero suppliers.csv y luego products.xlsx.",
   importNoWorkspace:
     "No hay espacio de trabajo. Crea el de demo con: uv run python -m app.cli init-demo",
-  importStepMapping: "1. Revisa qué columna va a cada campo",
+  importStepMapping: "¿Qué columna va a cada campo?",
   importFileSummary: (file: string, sheet: string | null, rows: number) =>
     `${file}${sheet ? ` · hoja "${sheet}"` : ""} · ${rows} filas de datos`,
   importField: "Campo",
@@ -736,7 +749,7 @@ const es: Copy = {
   importRow: "Fila",
   importValidate: "Validar todas las filas",
   importValidating: "Validando…",
-  importStepResults: "2. Resultado de la validación",
+  importStepResults: "Lo que encontró la revisión",
   importValid: "Filas válidas",
   importInvalid: "Filas con errores (se omitirán)",
   importWarnings: "Avisos",
@@ -775,6 +788,18 @@ const es: Copy = {
   importCorrectedButton: "Descargar archivo corregido",
   importCorrectedBusy: "Preparando archivo…",
   importCorrectedSuffix: "corregido",
+  importStepsLabel: "Pasos de la importación",
+  importSteps: ["Subir el archivo", "Asignar columnas", "Revisar filas", "Guardar"],
+  importKindHints: {
+    suppliers: "Códigos, nombres, países e identificadores de las empresas a las que compras.",
+    products: "Referencias, nombres, códigos HS, el proveedor y el origen registrado.",
+  } as Record<string, string>,
+  importMissingRequired: (n: number) =>
+    n === 1 ? "1 campo obligatorio aún no tiene columna." : `${n} campos obligatorios aún no tienen columna.`,
+  importAllMapped: "Todos los campos obligatorios tienen columna.",
+  importDoneTitle: "Guardado",
+  importDoneNext: "Siguiente: sube los PDF del proveedor en Documentos.",
+  importGoDocuments: "Ir a Documentos",
   importFieldLabels: {
     supplier_code: "Código de proveedor",
     legal_name: "Razón social",
