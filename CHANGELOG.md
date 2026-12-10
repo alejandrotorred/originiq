@@ -228,3 +228,10 @@
 - The case page and the report list the set-aside lines ("Lines about other products (not used)", with the part number and a link to the document). Other products' part numbers no longer show as "No match found". EN and ES.
 - Demo Case 1: `case1_declaration.pdf` is now a long-term declaration for three products (QC-BL60-24 Germany, QC-FN12-05 China, QC-HX220-48 Czechia). Case 1 still has no flags; the answer key and the extraction key were updated (13 fields).
 - Tests: 11 new, 2 updated; 499 backend tests pass; lint, types, production build; benchmark re-run (precision and recall still 1.00, extraction exact). Browser: a check case "D-052 check: declaration lists three products (Claude test)" in EN and ES, and its report.
+
+## 2026-12-10 — Stage 8.5 design steps 2–3
+- Design direction chosen: "Ledger" with the "Who says what" grid (D-053, `docs/design/02-direction.md`).
+- Design system: colour, type, spacing and shape tokens at the top of `frontend/app/globals.css`; shared parts (buttons, cards, pills, tables, forms, tabs, alerts, empty state, page header) rewritten on the tokens, so every screen takes the new look. Old class names kept.
+- Inter font self-hosted with `next/font` (no new package; no request to Google from the browser).
+- `frontend/components/ui.tsx`: `Badge`, `Card`, `PageHeader`, `EmptyState`, `SEVERITY_TONE`; two copies of the severity → pill map replaced by `SEVERITY_TONE`.
+- Checked: lint, TypeScript, production build; Today, case and document review screens viewed in the browser. Notes in `docs/design/03-system.md`.

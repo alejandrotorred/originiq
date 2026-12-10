@@ -3,14 +3,15 @@
 import { useEffect, useState } from "react";
 import { getHealth, type HealthResponse } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { Badge, type Tone } from "@/components/ui";
 
 type State =
   | { kind: "loading" }
   | { kind: "ok"; data: HealthResponse }
   | { kind: "error" };
 
-function Pill({ tone, label }: { tone: "good" | "warn" | "bad" | "idle"; label: string }) {
-  return <span className={`pill pill-${tone}`}>{label}</span>;
+function Pill({ tone, label }: { tone: Tone; label: string }) {
+  return <Badge tone={tone}>{label}</Badge>;
 }
 
 export default function HealthCard() {
@@ -31,19 +32,19 @@ export default function HealthCard() {
   }, [attempt]);
 
   const backend =
-    state.kind === "loading" ? <Pill tone="idle" label={t.checking} />
-    : state.kind === "error" ? <Pill tone="bad" label={t.statusUnreachable} />
-    : <Pill tone="good" label={`${t.statusOk} · v${state.data.version}`} />;
+    state.kind === "loading" ? <Pill tone="low" label={t.checking} />
+    : state.kind === "error" ? <Pill tone="high" label={t.statusUnreachable} />
+    : <Pill tone="ok" label={`${t.statusOk} · v${state.data.version}`} />;
 
-  let database = <Pill tone="idle" label={t.checking} />;
-  if (state.kind === "error") database = <Pill tone="idle" label="—" />;
+  let database = <Pill tone="low" label={t.checking} />;
+  if (state.kind === "error") database = <Pill tone="low" label="—" />;
   if (state.kind === "ok") {
     const db = state.data.database;
     const label =
       db.status === "ok" ? `${t.statusOk} · ${db.detail ?? ""}`
       : db.status === "not_configured" ? t.statusNotConfigured
       : t.statusUnreachable;
-    database = <Pill tone={db.status === "ok" ? "good" : "warn"} label={label} />;
+    database = <Pill tone={db.status === "ok" ? "ok" : "medium"} label={label} />;
   }
 
   return (

@@ -11,18 +11,13 @@ import { useState } from "react";
 import type { Dimension, Flag, FlagDecision, FlagEvidence, UnconfirmedReading } from "@/lib/api";
 import type { Copy } from "@/lib/copy";
 import { useT } from "@/lib/i18n";
+import { Badge, SEVERITY_TONE } from "@/components/ui";
 
 const STATUS_PILL: Record<Dimension["status"], string> = {
   good: "pill-good",
   warn: "pill-warn",
   bad: "pill-bad",
   unknown: "pill-idle",
-};
-const SEVERITY_PILL: Record<Flag["severity"], string> = {
-  high: "pill-bad",
-  medium: "pill-warn",
-  low: "pill-idle",
-  info: "pill-info",
 };
 
 const list = (t: Copy, items: string[]) => (items.length ? items.join(", ") : t.dimNothing);
@@ -145,7 +140,7 @@ function FlagCard({
   return (
     <details id={`flag-${flag.id}`} className={`flag flag-${flag.severity}`} data-testid="flag" data-rule={flag.rule_id}>
       <summary>
-        <span className={`pill ${SEVERITY_PILL[flag.severity]}`}>{t.severities[flag.severity]}</span>{" "}
+        <Badge tone={SEVERITY_TONE[flag.severity]}>{t.severities[flag.severity]}</Badge>{" "}
         <span className="muted">{flag.rule_id}</span> {flag.title}
         <span className="pill pill-idle spaced">{t.flagReviewStatuses[flag.review_status]}</span>
         {flag.status === "open" && flag.unconfirmed_readings.length > 0 && (

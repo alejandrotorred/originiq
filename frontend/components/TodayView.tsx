@@ -7,16 +7,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { STATUS_PILL } from "@/components/ChecklistView";
+import { Badge, SEVERITY_TONE } from "@/components/ui";
 import { getOverview, type ChecklistStatus, type Overview } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
-
-const SEVERITY_PILL: Record<string, string> = {
-  high: "pill-bad",
-  medium: "pill-warn",
-  low: "pill-idle",
-  info: "pill-info",
-};
 
 // What the Today card shows from the checklist: the states that need action first.
 const CHECKLIST_SHOWN: ChecklistStatus[] = ["expired", "missing", "due_soon", "ok"];
@@ -93,9 +87,7 @@ export default function TodayView() {
                   </div>
                   <div className="todo-side">
                     {c.open_flags > 0 && (
-                      <span className={`pill ${SEVERITY_PILL[c.top_severity ?? "info"]}`}>
-                        {t.todayFlagsShort(c.open_flags)}
-                      </span>
+                      <Badge tone={SEVERITY_TONE[c.top_severity ?? "info"]}>{t.todayFlagsShort(c.open_flags)}</Badge>
                     )}
                     <Link href={`/cases/${c.id}`} className="button-link">{t.todayOpen}</Link>
                   </div>
