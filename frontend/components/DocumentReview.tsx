@@ -5,7 +5,9 @@
 // Right: the page text, with the exact text each field came from highlighted.
 // Page text is untrusted: React renders it as plain text (never as HTML).
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Breadcrumbs } from "@/components/ui";
 import {
   downloadDocumentFile,
   getDocument,
@@ -128,13 +130,33 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
     }
   }
 
-  if (workspace === undefined || (!doc && !error && !workspaceError)) return <p>{t.checking}</p>;
+  // The browser tab names the file.
+  const fileName = doc?.file_name;
+  useEffect(() => {
+    if (fileName) document.title = `${fileName} · ${t.appName}`;
+  }, [fileName, t.appName]);
+
+  const crumbs = (current?: string) => (
+    <Breadcrumbs label={t.breadcrumbLabel} items={[{ href: "/documents", label: t.navDocuments }]} current={current} />
+  );
+
+  if (workspace === undefined || (!doc && !error && !workspaceError)) {
+    return (
+      <>
+        {crumbs()}
+        <p>{t.checking}</p>
+      </>
+    );
+  }
   const shownError = error ?? workspaceError;
   if (!doc || !workspace) {
     return (
-      <p className="alert" role="alert">
-        {t.importErrorPrefix} {shownError}
-      </p>
+      <>
+        {crumbs()}
+        <p className="alert" role="alert">
+          {t.importErrorPrefix} {shownError}
+        </p>
+      </>
     );
   }
 
@@ -145,7 +167,13 @@ export default function DocumentReview({ documentId, focusField }: { documentId:
   return (
     <div className="stack">
       <header>
+        {crumbs(doc.file_name)}
         <h1 className="doc-title">{doc.file_name}</h1>
+        {doc.case_id && (
+          <p className="compact">
+            <Link href={`/cases/${doc.case_id}`}>{t.docOpenCase}</Link>
+          </p>
+        )}
         <p className="tagline compact">
           {t.docTypes[doc.doc_type]} ({doc.doc_type_source === "user" ? t.docTypeChosen : t.docTypeDetected})
           {" · "}

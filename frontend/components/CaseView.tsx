@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import CaseDashboard from "@/components/CaseDashboard";
 import ConclusionPanel from "@/components/ConclusionPanel";
 import NarrativePanel from "@/components/NarrativePanel";
+import { Breadcrumbs } from "@/components/ui";
 import {
   analyzeCase,
   attachDocument,
@@ -224,13 +225,33 @@ export default function CaseView({ caseId }: { caseId: string }) {
     }
   }
 
-  if (workspace === undefined || (workspace && !detail && !error)) return <p>{t.checking}</p>;
+  // The browser tab names the case, so several open cases can be told apart.
+  const caseTitle = detail?.title;
+  useEffect(() => {
+    if (caseTitle) document.title = `${caseTitle} · ${t.appName}`;
+  }, [caseTitle, t.appName]);
+
+  const crumbs = (current?: string) => (
+    <Breadcrumbs label={t.breadcrumbLabel} items={[{ href: "/cases", label: t.navCases }]} current={current} />
+  );
+
+  if (workspace === undefined || (workspace && !detail && !error)) {
+    return (
+      <>
+        {crumbs()}
+        <p>{t.checking}</p>
+      </>
+    );
+  }
   const shownError = error ?? workspaceError;
   if (!workspace || !detail) {
     return (
-      <p className="alert" role="alert">
-        {t.importErrorPrefix} {shownError}
-      </p>
+      <>
+        {crumbs()}
+        <p className="alert" role="alert">
+          {t.importErrorPrefix} {shownError}
+        </p>
+      </>
     );
   }
   const ws = workspace.id;
@@ -275,6 +296,7 @@ export default function CaseView({ caseId }: { caseId: string }) {
   return (
     <div className="stack">
       <header>
+        {crumbs(detail.title)}
         <h1 className="doc-title">{detail.title}</h1>
         <p className="note compact">{t.caseSubject(supplier, product)}</p>
       </header>

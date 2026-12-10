@@ -135,7 +135,6 @@ const en = {
   },
   docTypeDetected: "detected",
   docTypeChosen: "chosen by user",
-  backToDocuments: "← Documents",
 
   // Review screen
   reviewIntro:
@@ -205,7 +204,6 @@ const en = {
   caseNone: "— none —",
   caseCreate: "Create case",
   caseCreating: "Creating…",
-  backToCases: "← Cases",
 
   // Case detail
   caseSubject: (supplier: string, product: string) => `Supplier: ${supplier} · Product: ${product}`,
@@ -473,6 +471,12 @@ const en = {
   navImport: "Import data",
   navChecklist: "Checklist",
   navGuide: "How it works",
+  navGroupWork: "Work",
+  navGroupData: "Data",
+  navGroupHelp: "Help",
+  navMenu: "Menu",
+  breadcrumbLabel: "You are here",
+  docOpenCase: "Part of a case: open the case →",
 
   // "Today" home screen
   // Home welcome block (Stage 8.5 step 4)
@@ -768,7 +772,6 @@ const es: Copy = {
   },
   docTypeDetected: "detectado",
   docTypeChosen: "elegido por el usuario",
-  backToDocuments: "← Documentos",
 
   // Review screen
   reviewIntro:
@@ -838,7 +841,6 @@ const es: Copy = {
   caseNone: "— ninguno —",
   caseCreate: "Crear caso",
   caseCreating: "Creando…",
-  backToCases: "← Casos",
 
   // Case detail
   caseSubject: (supplier: string, product: string) => `Proveedor: ${supplier} · Producto: ${product}`,
@@ -1111,6 +1113,12 @@ const es: Copy = {
   navImport: "Importar datos",
   navChecklist: "Control de documentos",
   navGuide: "Cómo funciona",
+  navGroupWork: "Trabajo",
+  navGroupData: "Datos",
+  navGroupHelp: "Ayuda",
+  navMenu: "Menú",
+  breadcrumbLabel: "Estás aquí",
+  docOpenCase: "Forma parte de un caso: abrir el caso →",
 
   // "Today" home screen
   // Bloque de bienvenida de la página de inicio (Stage 8.5 step 4)

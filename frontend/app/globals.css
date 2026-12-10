@@ -151,8 +151,12 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); paddi
 }
 .brand { color: var(--ink); font-size: var(--text-lg); font-weight: 750; letter-spacing: -0.02em; text-decoration: none; }
 .brand:hover { color: var(--accent); }
-.navbar nav { flex: 1; }
-.nav-links { display: flex; flex-wrap: wrap; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
+.navbar nav { align-items: center; display: flex; flex: 1; gap: var(--space-2); }
+.nav-group { align-items: center; display: flex; }
+.nav-group + .nav-group { border-left: 1px solid var(--line); padding-left: var(--space-2); }
+/* Group names label the lists for screen readers; shown only in the phone menu. */
+.nav-group-label { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+.nav-links { display: flex; flex-wrap: wrap; gap: 2px; list-style: none; margin: 0; padding: 0; }
 .nav-links a {
   border-radius: var(--radius-sm);
   color: var(--ink-2);
@@ -162,9 +166,33 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); paddi
   padding: 0.4rem 0.7rem;
   text-decoration: none;
   transition: background-color 120ms, color 120ms;
+  white-space: nowrap;
 }
 .nav-links a:hover { background: var(--page); color: var(--ink); }
 .nav-links a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav-toggle { display: none; }
+
+/* Narrow screens: a "Menu" button opens the three groups as a list under the bar. */
+@media (max-width: 900px) {
+  .navbar-inner { gap: var(--space-3); }
+  .brand { flex: 1; }
+  .nav-toggle { display: inline-flex; order: 2; }
+  .navbar .lang-switch { order: 1; }
+  .navbar nav { display: none; flex-basis: 100%; order: 3; }
+  .navbar nav.nav-open { align-items: stretch; display: grid; gap: var(--space-3); padding: var(--space-2) 0 var(--space-3); }
+  .nav-group { align-items: stretch; display: grid; gap: var(--space-1); }
+  .nav-group + .nav-group { border-left: 0; border-top: 1px solid var(--line); padding: var(--space-3) 0 0; }
+  .nav-group-label { clip: auto; color: var(--ink-2); font-size: var(--text-xs); font-weight: 600; height: auto; padding: 0 0.7rem; position: static; width: auto; }
+  .nav-links { display: grid; }
+  .nav-links a { font-size: var(--text-md); padding: 0.55rem 0.7rem; }
+}
+
+/* Breadcrumbs on detail pages: "Cases / Case 2" */
+.breadcrumbs ol { color: var(--ink-2); display: flex; flex-wrap: wrap; font-size: var(--text-sm); gap: var(--space-1); list-style: none; margin: 0 0 var(--space-2); padding: 0; }
+.breadcrumbs li + li::before { color: var(--line-strong); content: "/"; margin-right: var(--space-1); }
+.breadcrumbs a { color: var(--ink-2); text-decoration: none; }
+.breadcrumbs a:hover { color: var(--accent); text-decoration: underline; }
+.breadcrumbs [aria-current] { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
 
 /* Language switch: right end of the menu bar */
 .lang-switch { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); display: flex; overflow: hidden; }
@@ -181,11 +209,6 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); paddi
 .lang-switch button + button { border-left: 1px solid var(--line); }
 .lang-switch button.active { background: var(--accent); color: #fff; }
 .lang-switch button:focus-visible { outline-offset: -2px; }
-@media (max-width: 640px) {
-  .navbar { position: static; }
-  .navbar nav { order: 3; flex-basis: 100%; }
-  .brand { flex: 1; }
-}
 
 /* Page frame */
 .container { margin: 0 auto; max-width: 720px; padding: var(--space-6) var(--space-5); }
@@ -347,7 +370,7 @@ details > summary { cursor: pointer; }
 .signout { float: right; font-size: var(--text-sm); }
 
 /* Documents + field review */
-.doc-title { font-size: var(--text-xl); word-break: break-all; }
+.doc-title { font-size: var(--text-xl); overflow-wrap: anywhere; } /* long file names still wrap; normal words do not split */
 .reason { max-width: 16rem; }
 .review-layout { align-items: start; display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 @media (max-width: 960px) { .review-layout { grid-template-columns: 1fr; } }

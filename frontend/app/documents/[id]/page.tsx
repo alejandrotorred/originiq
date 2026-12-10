@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import DocumentReview from "@/components/DocumentReview";
 import Text from "@/components/Text";
@@ -21,9 +20,7 @@ async function Review({ params, searchParams }: { params: Params; searchParams: 
 export default function DocumentReviewPage({ params, searchParams }: { params: Params; searchParams: Search }) {
   return (
     <main className="container xwide">
-      <p>
-        <Link href="/documents"><Text k="backToDocuments" /></Link>
-      </p>
+      {/* Breadcrumbs ("Cases / Case 2") are drawn by the view, which knows the title. */}
       <Suspense fallback={<p><Text k="checking" /></p>}>
         <Review params={params} searchParams={searchParams} />
       </Suspense>

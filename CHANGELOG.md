@@ -241,3 +241,10 @@
 - `GET /overview` returns `demo_case_id` (demo Case 2, or null when the demo is not loaded); without it the button opens the case list.
 - Today now starts with the shared `PageHeader`.
 - Checked: 499 backend tests, ruff, lint, TypeScript, production build; browser at 800 px and 1280 px, hide/show after reload, Spanish.
+
+## 2026-12-10 — Stage 8.5 design step 5: navigation
+- Menu in three groups, Work (Today, Checklist, Cases) · Data (Documents, Import data) · Help (How it works), split by thin lines; group names are read out by screen readers.
+- Below 900 px the menu folds behind a "Menu" button (`aria-expanded`); it closes on Escape and when a page is picked. Fixes the menu taking two or three rows on a phone.
+- Breadcrumbs on the case and document pages ("Cases / Case 2", "Documents / file.pdf") replace the "← Cases" / "← Documents" links; a document that belongs to a case links to it; the browser tab names the case or the file.
+- Titles no longer break in the middle of a word.
+- Checked: lint, TypeScript, production build; browser at 375, 920 and 1280 px, EN + ES, phone menu open/close.

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import CaseView from "@/components/CaseView";
 import Text from "@/components/Text";
@@ -17,9 +16,7 @@ async function Case({ params }: { params: Params }) {
 export default function CasePage({ params }: { params: Params }) {
   return (
     <main className="container xwide">
-      <p>
-        <Link href="/cases"><Text k="backToCases" /></Link>
-      </p>
+      {/* Breadcrumbs ("Cases / Case 2") are drawn by the view, which knows the title. */}
       <Suspense fallback={<p><Text k="checking" /></p>}>
         <Case params={params} />
       </Suspense>

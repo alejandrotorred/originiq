@@ -3,6 +3,7 @@
 // New screens use these instead of writing their own markup and classes.
 // No text is written here: callers pass strings from lib/copy.ts.
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 /** The five label tones from D-053. A badge always shows a word, never colour alone. */
@@ -62,5 +63,32 @@ export function EmptyState({ title, children, action }: { title: ReactNode; chil
       {children && <p>{children}</p>}
       {action && <p>{action}</p>}
     </div>
+  );
+}
+
+/**
+ * Where this page sits: "Cases / Case 2". The last item is the current page
+ * (not a link, marked aria-current). Leave `current` out while it is loading.
+ */
+export function Breadcrumbs({
+  label,
+  items,
+  current,
+}: {
+  label: string;
+  items: { href: string; label: ReactNode }[];
+  current?: ReactNode;
+}) {
+  return (
+    <nav className="breadcrumbs" aria-label={label}>
+      <ol>
+        {items.map((item) => (
+          <li key={item.href}>
+            <Link href={item.href}>{item.label}</Link>
+          </li>
+        ))}
+        {current && <li aria-current="page">{current}</li>}
+      </ol>
+    </nav>
   );
 }

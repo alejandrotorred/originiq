@@ -3,7 +3,7 @@
 The "Ledger" direction (D-053) in code. Two files hold it:
 
 - `frontend/app/globals.css` — all colours, type sizes, spacing and radii as CSS variables at the top (section 1, "Tokens"), then plain HTML elements, then shared parts, then screen layouts. Change a token and every screen follows.
-- `frontend/components/ui.tsx` — small React parts that only add the right class names: `Badge`, `Card`, `PageHeader`, `EmptyState`, and `SEVERITY_TONE` (flag severity → badge tone).
+- `frontend/components/ui.tsx` — small React parts that only add the right class names: `Badge`, `Card`, `PageHeader`, `EmptyState`, `Breadcrumbs`, and `SEVERITY_TONE` (flag severity → badge tone).
 
 ## Tokens
 
@@ -32,6 +32,6 @@ Button (primary by default, `.secondary`, `.linklike`, `.small-btn`; `.button-li
 ## Limits
 
 - Screens keep their current layout; only the look changed. Layout changes are steps 4–6.
-- `Card`, `PageHeader` and `EmptyState` exist but are not used on screens yet (step 6). `Badge` is used on Today, the case flags and the status card.
+- `Card`, `PageHeader` and `EmptyState` exist but are not used on screens yet (step 6). `Badge` is used on Today, the case flags and the status card; `PageHeader` on Today; `Breadcrumbs` on case and document pages.
 - Contrast was picked to pass 4.5:1 but is measured in step 7.
-- The menu wraps onto two lines below about 900 px wide; step 5 fixes navigation.
+- Menu (step 5): three groups split by thin lines; below 900 px a "Menu" button opens them as a list with the group names shown.
