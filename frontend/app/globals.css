@@ -17,7 +17,8 @@
   --surface: #ffffff;      /* cards */
   --surface-2: #f5f6f8;    /* boxes inside a card (flat, no border) */
   --line: #e3e5ea;         /* borders */
-  --line-strong: #cdd1d8;  /* borders that must be seen (inputs) */
+  --line-strong: #cdd1d8;  /* borders that must be seen (buttons, table heads) */
+  --line-input: #878e9b;   /* form field edges: 3:1 on white (WCAG 1.4.11) */
 
   /* One accent colour */
   --accent: #2446a6;
@@ -104,7 +105,7 @@ a:hover { color: var(--accent-hover); }
 
 input, select, textarea {
   background: var(--surface);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line-input);
   border-radius: var(--radius-sm);
   color: var(--ink);
   font: inherit;
@@ -118,6 +119,10 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); paddi
 
 /* The hidden attribute always wins, even over classes that set display. */
 [hidden] { display: none !important; }
+
+/* "Skip to content": hidden until a keyboard user tabs onto it. */
+.skip-link { background: var(--surface); border-radius: var(--radius-sm); box-shadow: var(--shadow-raised); left: var(--space-3); padding: var(--space-2) var(--space-4); position: absolute; top: -100px; z-index: 100; }
+.skip-link:focus { top: var(--space-3); }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -452,7 +457,7 @@ mark.span-active { background: var(--highlight); border-radius: 2px; color: inhe
 
 /* Documents: upload box */
 .upload { align-items: end; display: grid; gap: var(--space-3) var(--space-5); grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
-@media (max-width: 800px) { .upload { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .upload { grid-template-columns: minmax(0, 1fr); } }
 .upload .field { margin: 0; }
 .upload-zone { background: var(--surface-2); border: 1.5px dashed var(--line-strong); border-radius: var(--radius-sm); padding: var(--space-4); transition: border-color 120ms var(--ease), background-color 120ms var(--ease); }
 .upload-zone:hover, .upload-zone:focus-within { background: var(--accent-soft); border-color: var(--accent); }
@@ -677,7 +682,7 @@ button.secondary.danger:hover:not(:disabled) { background: var(--high-bg); borde
 .steps li.done .steps-dot { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-fg); }
 @media (max-width: 640px) { .steps li + li::before { display: none; } }
 .import-side { align-items: stretch; flex-direction: column; }
-.kind-choice { border: 0; display: grid; gap: var(--space-2); margin: 0; padding: 0; }
+.kind-choice { border: 0; display: grid; gap: var(--space-2); margin: 0; min-width: 0; padding: 0; } /* fieldsets default to min-content width */
 .kind-option { align-items: flex-start; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); cursor: pointer; display: flex; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
 .kind-option input { margin-top: 0.3rem; }
 .kind-option > span { display: grid; gap: 2px; }

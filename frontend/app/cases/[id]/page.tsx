@@ -15,7 +15,7 @@ async function Case({ params }: { params: Params }) {
 
 export default function CasePage({ params }: { params: Params }) {
   return (
-    <main className="container xwide">
+    <main id="main" className="container xwide">
       {/* Breadcrumbs ("Cases / Case 2") are drawn by the view, which knows the title. */}
       <Suspense fallback={<p><Text k="checking" /></p>}>
         <Case params={params} />

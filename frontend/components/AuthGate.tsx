@@ -67,7 +67,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     );
 
   return (
-    <main className="container">
+    <main id="main" className="container">
       {gate === "checking" && <p className="note">{t.signInChecking}</p>}
       {gate === "unreachable" && (
         <p className="alert" role="alert">

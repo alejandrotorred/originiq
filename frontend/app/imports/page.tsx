@@ -7,7 +7,7 @@ export const metadata = { title: `${copy.en.importTitle} · ${copy.en.appName}` 
 
 export default function ImportsPage() {
   return (
-    <main className="container wide">
+    <main id="main" className="container wide">
       <PageHeader title={<Text k="importTitle" />} lead={<Text k="importIntro" />} />
       <ImportWizard />
     </main>

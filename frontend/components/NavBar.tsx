@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import LanguageSwitch from "@/components/LanguageSwitch";
 import type { TextKey } from "@/components/Text";
 import { useT } from "@/lib/i18n";
@@ -56,6 +56,7 @@ export default function NavBar() {
   const t = useT();
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   // Close the phone menu whenever the page changes. Done during render (React's
   // "adjust state when a prop changes" pattern) instead of in an effect.
   const [shownFor, setShownFor] = useState(pathname);
@@ -64,10 +65,16 @@ export default function NavBar() {
     setOpen(false);
   }
 
-  // Escape closes the phone menu.
+  // Escape closes the phone menu and puts keyboard focus back on the Menu
+  // button (the focused link is about to be hidden, which would drop focus to
+  // the top of the page).
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      toggleRef.current?.focus();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
@@ -80,6 +87,7 @@ export default function NavBar() {
           {t.appName}
         </Link>
         <button
+          ref={toggleRef}
           type="button"
           className="nav-toggle secondary small-btn"
           aria-expanded={open}

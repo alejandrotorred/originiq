@@ -312,3 +312,12 @@
 - Found by the automated security review of `db76b14`: the delete checked for review decisions, then deleted the case. A decision written between the two would have been removed with the case (`ON DELETE CASCADE`).
 - `review_decision.case_id` is now `ON DELETE RESTRICT` (migration `c8e2f4a6b913`), so the database refuses that delete; the service rolls back and answers `case_has_decisions` (409). The demo reset deletes decisions before cases.
 - Tests: a race test (the app's check is skipped, the database still refuses; the case, its documents and the decision stay, no delete audit row). The new tests now count audit rows of their own workspace only, because the dev database keeps audit rows from browser checks. 513 backend tests pass (1 skipped), ruff.
+
+## 2026-12-11 — Stage 8.5 design step 7: accessibility and fit check
+- Measured every colour pair of the design system (WCAG 2.1): body and secondary text 5.4–16.6 : 1, badges 5.4–7.4 : 1, white on the blue button 8.4 : 1. Form field edges were 1.5 : 1; new `--line-input` (#878e9b, 3.3 : 1) for inputs, selects and text boxes.
+- In-page audit on Today, Cases, Case 2, Checklist, Documents, a document review, Import data and How it works, in EN and ES, at 1024/1280 px and 375 px: text contrast, sideways scroll, controls without a name. Only problem: Import data was 399 px wide on a 375 px phone (grid column and fieldset could not shrink); fixed.
+- Browser tab titles now follow the language on fixed pages (they stayed in English); case and document pages already name the case or file.
+- Keyboard: new "Skip to content" link (EN/ES) on every page; Escape in the phone menu now puts focus back on the Menu button; case tabs (arrow keys) and the focus ring checked.
+- Home: the "demo cases not loaded" hint no longer flashes before the overview arrives.
+- New screenshots `docs/screenshots/01–10` (headless Edge, demo data); old 03/04 replaced; README image and demo script updated to the new screens and numbers (513 tests, 62 answer-key fields).
+- Checked: 513 backend tests pass (1 skipped), ruff; frontend lint, TypeScript, production build. Not covered: a real screen reader and the printable report (own plan).

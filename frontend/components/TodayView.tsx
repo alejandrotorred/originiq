@@ -70,7 +70,7 @@ export default function TodayView() {
   // newcomer), then the "Today" title. Only the content below changes.
   const head = (
     <>
-      <Welcome demoCaseId={data?.demo_case_id ?? null} />
+      <Welcome demoCaseId={data ? (data.demo_case_id ?? null) : undefined} />
       <PageHeader
         title={t.todayTitle}
         lead={t.todayIntro}

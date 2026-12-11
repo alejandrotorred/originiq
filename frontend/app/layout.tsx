@@ -12,7 +12,7 @@ import { copy } from "@/lib/copy";
 // that globals.css uses in --font-sans.
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 
-// Tab titles are set on the server, so they stay in English.
+// Tab titles are set on the server in English; LanguageSwitch switches them.
 export const metadata: Metadata = {
   title: copy.en.appName,
   description: copy.en.tagline,
@@ -22,6 +22,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" className={inter.variable}>
       <body>
+        {/* First stop for the keyboard: jump past the menu to the page itself. */}
+        <a href="#main" className="skip-link">
+          <Text k="skipToContent" />
+        </a>
         <div className="demo-banner" role="note">
           <Text k="demoBanner" />
         </div>

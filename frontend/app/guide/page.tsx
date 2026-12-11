@@ -7,7 +7,7 @@ export const metadata = { title: `${copy.en.guideTitle} · ${copy.en.appName}` }
 
 export default function GuidePage() {
   return (
-    <main className="container wide">
+    <main id="main" className="container wide">
       <PageHeader title={<Text k="guideTitle" />} lead={<Text k="guideIntro" />} />
       <GuideView />
     </main>

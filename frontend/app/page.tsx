@@ -5,7 +5,7 @@ import TodayView from "@/components/TodayView";
 
 export default function Home() {
   return (
-    <main className="container wide">
+    <main id="main" className="container wide">
       {/* TodayView draws the welcome block, the "Today" title and the side column too. */}
       <div className="stack">
         <TodayView />

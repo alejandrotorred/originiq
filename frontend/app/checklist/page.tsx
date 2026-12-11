@@ -17,7 +17,7 @@ async function View({ searchParams }: { searchParams: Search }) {
 
 export default function ChecklistPage({ searchParams }: { searchParams: Search }) {
   return (
-    <main className="container wide">
+    <main id="main" className="container wide">
       <Suspense fallback={<p><Text k="checking" /></p>}>
         <View searchParams={searchParams} />
       </Suspense>

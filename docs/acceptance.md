@@ -4,7 +4,7 @@ Checked 2026-12-06 at the end of Stage 7. Criteria from [03-prd.md](03-prd.md) �
 
 | # | A reviewer can… | Status | Evidence |
 |---|---|---|---|
-| AC1 | Open a demo workspace labelled "Demo data" | Pass (no Playwright) | The banner is in the root layout (`frontend/app/layout.tsx`), so every page has it; the report has its own label (`test_report_has_every_required_part`). Screenshots `docs/screenshots/01–05`. The PRD named a Playwright test; Playwright is not installed (new tool, needs owner approval). |
+| AC1 | Open a demo workspace labelled "Demo data" | Pass (no Playwright) | The banner is in the root layout (`frontend/app/layout.tsx`), so every page has it; the report has its own label (`test_report_has_every_required_part`). Screenshots `docs/screenshots/01–10` (retaken 2026-12-11 after the Stage 8.5 redesign). The PRD named a Playwright test; Playwright is not installed (new tool, needs owner approval). |
 | AC2 | Upload a supplier/product spreadsheet and ≥2 document types | Pass | `tests/test_imports_api.py` (both seed files through the API); `tests/test_documents_api.py` and `load_demo` (invoice, declaration, certificate, BOM). |
 | AC3 | See extracted fields and confirm/correct matches | Pass (API tests + browser checks) | `test_documents_api.py` (confirm / correct / reject a field), `test_cases_api.py` (confirm / reject a match). Checked by hand in the browser in Stages 3–5. No Playwright test (see AC1). |
 | AC4 | Open a case for a selected product/supplier | Pass | `test_cases_api.py` (create with supplier + product, workspace checks); `/cases` screen. |

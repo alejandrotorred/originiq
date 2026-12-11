@@ -556,6 +556,7 @@ const en = {
   navGroupData: "Data",
   navGroupHelp: "Help",
   navMenu: "Menu",
+  skipToContent: "Skip to content",
   breadcrumbLabel: "You are here",
   docOpenCase: "Part of a case: open the case →",
 
@@ -1318,6 +1319,7 @@ const es: Copy = {
   navGroupData: "Datos",
   navGroupHelp: "Ayuda",
   navMenu: "Menú",
+  skipToContent: "Saltar al contenido",
   breadcrumbLabel: "Estás aquí",
   docOpenCase: "Forma parte de un caso: abrir el caso →",
 

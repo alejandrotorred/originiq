@@ -7,7 +7,7 @@ An evidence-first copilot that helps trade and supply-chain analysts investigate
 
 **Status:** Stage 7 (report and demo). You can import supplier and product spreadsheets, upload supplier PDFs and review the fields read from them, and group documents in a case. Analysing a case matches names and part numbers to your records, shows every statement about origin with its source, and runs nine rules whose flags each trace back to the exact document text. A short case summary cites the evidence behind every sentence; it is written by a fixed template, or by a local AI model (Ollama) if you turn one on, and an AI answer is only shown if every citation and country checks out. Each case can be exported as a printable report, and one click resets the demo. See [ROADMAP.md](ROADMAP.md) and the [five-minute demo script](docs/demo-script.md).
 
-![Case dashboard with flags](docs/screenshots/03-case2-dashboard.jpg)
+![Case 2: flags, next step and case at a glance](docs/screenshots/03-case2-flags.png)
 
 ## Planning documents
 

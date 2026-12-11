@@ -5,7 +5,7 @@ export const metadata = { title: `${copy.en.documentsTitle} · ${copy.en.appName
 
 export default function DocumentsPage() {
   return (
-    <main className="container wide">
+    <main id="main" className="container wide">
       <DocumentsPanel />
     </main>
   );

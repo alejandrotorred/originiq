@@ -41,9 +41,10 @@ export function useWelcomeHidden(): boolean | null {
 
 /**
  * `demoCaseId` comes from the overview (the backend knows which case is the demo
- * showcase). Without it the button opens the case list instead.
+ * showcase). Without it the button opens the case list instead. `undefined`
+ * means the overview is still loading: no hint yet, so "not loaded" never flashes.
  */
-export default function Welcome({ demoCaseId }: { demoCaseId: string | null }) {
+export default function Welcome({ demoCaseId }: { demoCaseId: string | null | undefined }) {
   const t = useT();
   const hidden = useWelcomeHidden();
   // Render nothing until the browser has said whether it was hidden, so a
@@ -68,7 +69,9 @@ export default function Welcome({ demoCaseId }: { demoCaseId: string | null }) {
         <Link href={demoCaseId ? `/cases/${demoCaseId}` : "/cases"} className="button-link">
           {t.welcomeOpenDemo}
         </Link>
-        <span className="muted">{demoCaseId ? t.welcomeOpenDemoHint : t.welcomeNoDemoHint}</span>
+        {demoCaseId !== undefined && (
+          <span className="muted">{demoCaseId ? t.welcomeOpenDemoHint : t.welcomeNoDemoHint}</span>
+        )}
         <Link href="/guide" className="button-link secondary">{t.welcomeGuide}</Link>
         <button type="button" className="linklike welcome-hide" onClick={() => setWelcomeHidden(true)}>
           {t.welcomeHide}
