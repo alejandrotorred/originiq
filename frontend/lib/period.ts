@@ -27,6 +27,15 @@ export function formatDay(iso: string, locale: Locale): string {
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
+/** A stored time ("2026-12-09T10:31:00Z") as the person's local day: "9 Dec 2026". */
+export function formatMoment(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale === "es" ? "es-ES" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(iso));
+}
+
 /** The label for a period, or null when the case has none. */
 export function periodLabel(
   start: string | null,

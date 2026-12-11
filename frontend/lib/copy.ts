@@ -283,6 +283,7 @@ const en = {
     review_fields: "Check names and fields",
     analyse: "Analyse case",
     review_flags: "Review the flags",
+    waiting_for_info: "Open the flags",
     report: "Open report",
   } as Record<string, string>,
   caseGlanceTitle: "Case at a glance",
@@ -597,6 +598,7 @@ const en = {
     review_fields: "Check fields and name matches",
     analyse: "Run the analysis",
     review_flags: "Review the flags",
+    waiting_for_info: "Waiting for more information",
     report: "Ready: export the report",
   },
   nextStepHints: {
@@ -604,6 +606,8 @@ const en = {
     review_fields: "Confirm or correct what was read from the PDFs, and which supplier or product they mean.",
     analyse: "Click Analyse on the case: the rules compare all sources.",
     review_flags: "Accept, dismiss with a note, or ask the supplier for more information.",
+    waiting_for_info:
+      "A reviewer asked for more information. When it arrives, decide the flag again. You can still export the report: it shows the open question.",
     report: "Read the summary and download the report for the audit file.",
   },
   todayFlowTitle: "How the work flows",
@@ -619,6 +623,11 @@ const en = {
   todayToDo: (n: number) => `To do (${n})`,
   todayReady: (n: number) => `Ready for the file (${n})`,
   todayReadyHint: "Nothing waits on these cases: read the summary and download the report.",
+  todayWaiting: (n: number) => `Waiting for an answer (${n})`,
+  todayWaitingHint: "A reviewer asked for more information. Nothing to do until it arrives; the report can still be exported.",
+  /** "Waiting for Altamira: R005 — asked on 9 Dec 2026." */
+  waitingLine: (who: string | null, rules: string[], since: string | null): string =>
+    `${who ? `Waiting for ${who}` : "Waiting for an answer"}: ${rules.join(", ")}${since ? ` — asked on ${since}` : ""}.`,
   todayStepDetail: (step: string, c: StepCounts): string => {
     const s = (n: number) => (n === 1 ? "" : "s");
     if (step === "add_documents") return "No documents attached yet.";
@@ -1041,6 +1050,7 @@ const es: Copy = {
     review_fields: "Revisar nombres y campos",
     analyse: "Analizar caso",
     review_flags: "Revisar las alertas",
+    waiting_for_info: "Abrir las alertas",
     report: "Abrir informe",
   } as Record<string, string>,
   caseGlanceTitle: "El caso de un vistazo",
@@ -1360,6 +1370,7 @@ const es: Copy = {
     review_fields: "Revisar campos y coincidencias de nombres",
     analyse: "Ejecutar el análisis",
     review_flags: "Revisar las alertas",
+    waiting_for_info: "Esperando más información",
     report: "Listo: exportar el informe",
   },
   nextStepHints: {
@@ -1367,6 +1378,8 @@ const es: Copy = {
     review_fields: "Confirma o corrige lo leído en los PDF y a qué proveedor o producto se refieren.",
     analyse: "Pulsa Analizar en el caso: las reglas comparan todas las fuentes.",
     review_flags: "Acepta, descarta con una nota o pide más información al proveedor.",
+    waiting_for_info:
+      "Un revisor pidió más información. Cuando llegue, vuelve a decidir la alerta. Puedes exportar el informe igualmente: muestra la pregunta abierta.",
     report: "Lee el resumen y descarga el informe para el archivo de auditoría.",
   },
   todayFlowTitle: "Cómo fluye el trabajo",
@@ -1381,6 +1394,10 @@ const es: Copy = {
   todayToDo: (n: number) => `Por hacer (${n})`,
   todayReady: (n: number) => `Listos para el archivo (${n})`,
   todayReadyHint: "Nada espera en estos casos: lee el resumen y descarga el informe.",
+  todayWaiting: (n: number) => `Esperando respuesta (${n})`,
+  todayWaitingHint: "Un revisor pidió más información. No hay nada que hacer hasta que llegue; el informe se puede exportar igualmente.",
+  waitingLine: (who: string | null, rules: string[], since: string | null): string =>
+    `${who ? `Esperando respuesta de ${who}` : "Esperando respuesta"}: ${rules.join(", ")}${since ? ` — pedido el ${since}` : ""}.`,
   todayStepDetail: (step: string, c: StepCounts): string => {
     const s = (n: number) => (n === 1 ? "" : "s");
     if (step === "add_documents") return "Aún no hay documentos adjuntos.";

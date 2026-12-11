@@ -289,6 +289,10 @@ class CaseDetail(BaseModel):
     conclusions: list[ConclusionOut] = []
     # The one thing to do next, same rule as the Today screen (services/overview.py).
     next_step: str = "add_documents"
+    # Open flags whose latest decision is "needs more information" (waiting_for_info).
+    waiting_flags: int = 0
+    waiting_rules: list[str] = []
+    waiting_since: datetime | None = None
 
 
 class AnalyzeOut(BaseModel):

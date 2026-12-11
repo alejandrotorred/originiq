@@ -493,6 +493,8 @@ mark.span-active { background: var(--highlight); border-radius: 2px; color: inhe
 .next-step h2 { font-size: var(--text-md); margin: 0 0 2px; }
 .next-step p { color: var(--ink-2); font-size: var(--text-sm); }
 .next-step-report { background: var(--ok-bg); border-color: var(--ok-line); }
+.next-step-waiting_for_info { background: var(--surface-2); border-color: var(--line); }
+.next-step .next-step-waiting-line { color: var(--ink); font-weight: 500; }
 .case-layout { align-items: start; display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr) 20rem; }
 @media (max-width: 1100px) { .case-layout { grid-template-columns: minmax(0, 1fr); } }
 .case-main { display: grid; gap: var(--space-4); min-width: 0; }
@@ -591,6 +593,7 @@ button.secondary.danger:hover:not(:disabled) { background: var(--high-bg); borde
 .todo-review_flags, .todo-review_fields { border-left-color: var(--medium-fg); }
 .todo-analyse, .todo-add_documents { border-left-color: var(--accent); }
 .todo-report { border-left-color: var(--ok-fg); }
+.todo-waiting_for_info { border-left-color: var(--ink-2); }
 .todo-title { color: var(--ink); font-weight: 600; text-decoration: none; }
 .todo-title:hover { color: var(--accent); text-decoration: underline; }
 .todo-step { color: var(--ink-2); font-size: var(--text-sm); margin-top: 2px; }

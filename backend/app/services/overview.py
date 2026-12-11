@@ -8,13 +8,16 @@ order an analyst works through a case:
 2. review_fields  - document fields or name matches still wait for a person
 3. analyse        - the case was never analysed (rules have not run)
 4. review_flags   - open flags nobody has reviewed yet
-5. report         - nothing waiting: the case can be exported for the file
+5. waiting_for_info - every flag has a decision, but at least one open flag's latest
+                    decision is "needs more information": the case waits for someone
+                    else (usually the supplier). The report can still be exported.
+6. report         - nothing waiting: the case can be exported for the file
 """
 
 import uuid
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -30,10 +33,19 @@ from app.db.models import (
     RiskFlag,
     Supplier,
 )
-from app.services import checklist
+from app.services import checklist, flags
 from app.services.demo import SHOWCASE_CASE_TITLE
 
-NEXT_STEPS = ("add_documents", "review_fields", "analyse", "review_flags", "report")
+NEXT_STEPS = (
+    "add_documents",
+    "review_fields",
+    "analyse",
+    "review_flags",
+    "waiting_for_info",
+    "report",
+)
+# Steps where the analyst has nothing left to do on the case right now.
+DONE_FOR_NOW = ("waiting_for_info", "report")
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
 
 
@@ -49,6 +61,20 @@ class CaseTodo:
     top_severity: str | None
     period_start: date | None = None
     period_end: date | None = None
+    # Open flags whose latest decision is "needs more information" (waiting_for_info).
+    waiting_flags: int = 0
+    waiting_rules: list[str] = field(default_factory=list)
+    waiting_since: datetime | None = None  # the oldest of those requests
+    supplier_name: str | None = None  # who the case usually waits for
+
+
+@dataclass
+class Waiting:
+    """Open flags a reviewer marked "needs more information", and since when."""
+
+    flags: int = 0
+    rules: list[str] = field(default_factory=list)
+    since: datetime | None = None
 
 
 @dataclass
@@ -91,6 +117,27 @@ def _pending_fields_by_document(session: Session, workspace_id: uuid.UUID) -> di
     return {doc_id: n for doc_id, n in rows}
 
 
+def waiting_for_info(session: Session, flag_rows: list[RiskFlag]) -> Waiting:
+    """Which open flags wait for more information, and when the oldest request was made.
+
+    "Since" is the time of each flag's latest "needs_info" decision; the case waits
+    since the oldest of them. It only reads stored decisions; it never asks anyone.
+    """
+    waiting = [f for f in flag_rows if f.status == "open" and f.review_status == "needs_info"]
+    if not waiting:
+        return Waiting()
+    decisions = flags.decisions_for(session, [f.id for f in waiting])
+    asked = [
+        max((d.created_at for d in decisions[f.id] if d.decision == "needs_info"), default=None)
+        for f in waiting
+    ]
+    return Waiting(
+        flags=len(waiting),
+        rules=sorted({f.rule_id for f in waiting}),
+        since=min((a for a in asked if a is not None), default=None),
+    )
+
+
 def next_step(
     *,
     documents: int,
@@ -98,6 +145,7 @@ def next_step(
     pending_matches: int,
     analysed: bool,
     unreviewed_flags: int,
+    waiting_flags: int = 0,
 ) -> str:
     """The one thing a person should do next on a case (see the module docstring)."""
     if documents == 0:
@@ -108,6 +156,8 @@ def next_step(
         return "analyse"
     if unreviewed_flags:
         return "review_flags"
+    if waiting_flags:
+        return "waiting_for_info"
     return "report"
 
 
@@ -158,12 +208,12 @@ def build_overview(session: Session, workspace_id: uuid.UUID, on: date | None = 
     out.cases = len(cases)
     for case in cases:
         case_docs = [d for d in documents if d.case_id == case.id]
-        open_flags = session.execute(
-            select(RiskFlag.severity, RiskFlag.review_status).where(
-                RiskFlag.case_id == case.id, RiskFlag.status == "open"
+        open_flags = list(
+            session.scalars(
+                select(RiskFlag).where(RiskFlag.case_id == case.id, RiskFlag.status == "open")
             )
-        ).all()
-        severities = [sev for sev, _ in open_flags]
+        )
+        severities = [f.severity for f in open_flags]
         all_severities.update(severities)
         pending_matches = _count(
             session,
@@ -181,7 +231,8 @@ def build_overview(session: Session, workspace_id: uuid.UUID, on: date | None = 
             > 0
         )
         pending_fields = sum(pending_by_doc.get(d.id, 0) for d in case_docs)
-        unreviewed = sum(status == "unreviewed" for _, status in open_flags)
+        unreviewed = sum(f.review_status == "unreviewed" for f in open_flags)
+        waiting = waiting_for_info(session, open_flags)
         if case.title == SHOWCASE_CASE_TITLE:
             out.demo_case_id = case.id
         out.cases_todo.append(
@@ -194,6 +245,7 @@ def build_overview(session: Session, workspace_id: uuid.UUID, on: date | None = 
                     pending_matches=pending_matches,
                     analysed=analysed,
                     unreviewed_flags=unreviewed,
+                    waiting_flags=waiting.flags,
                 ),
                 open_flags=len(open_flags),
                 unreviewed_flags=unreviewed,
@@ -202,6 +254,10 @@ def build_overview(session: Session, workspace_id: uuid.UUID, on: date | None = 
                 top_severity=min(severities, key=SEVERITY_ORDER.__getitem__, default=None),
                 period_start=case.period_start,
                 period_end=case.period_end,
+                waiting_flags=waiting.flags,
+                waiting_rules=waiting.rules,
+                waiting_since=waiting.since,
+                supplier_name=case.supplier.legal_name if case.supplier else None,
             )
         )
 
@@ -211,7 +267,7 @@ def build_overview(session: Session, workspace_id: uuid.UUID, on: date | None = 
     # Work first (steps in workflow order), then the most serious flags, then title.
     out.cases_todo.sort(
         key=lambda c: (
-            c.next_step == "report",
+            c.next_step in DONE_FOR_NOW,
             SEVERITY_ORDER.get(c.top_severity or "", 9),
             NEXT_STEPS.index(c.next_step),
             c.title,

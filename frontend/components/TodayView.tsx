@@ -17,7 +17,7 @@ import Welcome, { setWelcomeHidden, useWelcomeHidden } from "@/components/Welcom
 import WorkFlow from "@/components/WorkFlow";
 import { getOverview, type CaseTodo, type ChecklistStatus, type DocumentTodo, type NextStep, type Overview } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n";
-import { periodLabel } from "@/lib/period";
+import { formatMoment, periodLabel } from "@/lib/period";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
 // What the Today card shows from the checklist: the states that need action first.
@@ -30,6 +30,7 @@ const STEP_TAB: Record<NextStep, string> = {
   review_fields: "#names",
   analyse: "",
   review_flags: "#flags",
+  waiting_for_info: "#flags",
   report: "#summary",
 };
 
@@ -49,6 +50,14 @@ function PeriodTag({ c }: { c: CaseTodo }) {
   const t = useT();
   const label = periodLabel(c.period_start, c.period_end, t, useLocale());
   return label ? <span className="muted todo-period"> · {label}</span> : null;
+}
+
+/** "Waiting for Altamira: R005 — asked on 9 Dec 2026." */
+function WaitingLine({ c }: { c: CaseTodo }) {
+  const t = useT();
+  const locale = useLocale();
+  const since = c.waiting_since ? formatMoment(c.waiting_since, locale) : null;
+  return <div className="todo-step">{t.waitingLine(c.supplier_name, c.waiting_rules, since)}</div>;
 }
 
 export default function TodayView() {
@@ -96,7 +105,9 @@ export default function TodayView() {
   if (!data) return page(<p className="muted">{t.todayLoading}</p>);
 
   const checklistTotal = Object.values(data.checklist).reduce((a, b) => a + b, 0);
-  const needWork = data.cases_todo.filter((c) => c.next_step !== "report");
+  // Three groups: work for the analyst, cases waiting for someone else, cases ready for the file.
+  const needWork = data.cases_todo.filter((c) => c.next_step !== "report" && c.next_step !== "waiting_for_info");
+  const waiting = data.cases_todo.filter((c) => c.next_step === "waiting_for_info");
   const ready = data.cases_todo.filter((c) => c.next_step === "report");
   const flagMix = SEVERITIES.filter((s) => data.flags_by_severity[s])
     .map((s) => `${data.flags_by_severity[s]} ${t.severities[s]}`)
@@ -155,6 +166,30 @@ export default function TodayView() {
                   </ul>
                 )}
   
+                {waiting.length > 0 && (
+                  <>
+                    <h3 className="today-sub">{t.todayWaiting(waiting.length)}</h3>
+                    <p className="muted compact">{t.todayWaitingHint}</p>
+                    <ul className="todo-list todo-list-quiet">
+                      {waiting.map((c) => (
+                        <li key={c.id} className="todo todo-waiting_for_info">
+                          <div className="todo-main">
+                            <Link href={`/cases/${c.id}`} className="todo-title">{c.title}</Link>
+                            <PeriodTag c={c} />
+                            <WaitingLine c={c} />
+                          </div>
+                          <div className="todo-side">
+                            {flagBadge(c)}
+                            <Link href={`/cases/${c.id}${STEP_TAB.waiting_for_info}`} className="button-link secondary small-btn">
+                              {t.nextStepActions.waiting_for_info}
+                            </Link>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+
                 {ready.length > 0 && (
                   <>
                     <h3 className="today-sub">{t.todayReady(ready.length)}</h3>

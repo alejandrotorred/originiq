@@ -14,6 +14,10 @@ def test_next_step_follows_the_analyst_workflow():
     assert next_step(**{**base, "pending_matches": 1}) == "review_fields"
     assert next_step(**{**base, "analysed": False}) == "analyse"
     assert next_step(**{**base, "unreviewed_flags": 3}) == "review_flags"
+    # A flag marked "needs more information" keeps the case waiting, not "ready".
+    assert next_step(**{**base, "waiting_flags": 1}) == "waiting_for_info"
+    # Unreviewed flags come first: the analyst still has work to do.
+    assert next_step(**{**base, "unreviewed_flags": 1, "waiting_flags": 1}) == "review_flags"
     assert next_step(**base) == "report"
 
 
@@ -74,3 +78,66 @@ def test_case_page_next_step_matches_today(client, demo):
     assert len(today) == 3
     for case_id, step in today.items():
         assert client.get(f"{base}/cases/{case_id}").json()["next_step"] == step
+
+
+def _decide_everything(client, base, case_id, pick_rule):
+    """Do every step a person does on a case, so only the flag decisions are left to test.
+
+    Confirm the document readings, analyse, confirm the name matches, then decide every
+    open flag: the rule `pick_rule` chooses gets "needs_info", the others "accept".
+    """
+    case = client.get(f"{base}/cases/{case_id}").json()
+    for doc in case["documents"]:
+        for e in client.get(f"{base}/documents/{doc['id']}").json()["extractions"]:
+            if e["review_status"] == "pending":
+                res = client.patch(f"{base}/extractions/{e['id']}", json={"action": "confirm"})
+                assert res.status_code == 200, res.text
+    case = client.post(f"{base}/cases/{case_id}/analyze").json()["case"]
+    for m in case["matches"]:
+        if m["status"] == "pending":
+            res = client.post(
+                f"{base}/match-candidates/{m['id']}/decision", json={"decision": "confirm"}
+            )
+            assert res.status_code == 200, res.text
+    case = client.get(f"{base}/cases/{case_id}").json()
+    rule = pick_rule([f for f in case["flags"] if f["status"] == "open"])
+    for f in case["flags"]:
+        if f["status"] != "open":
+            continue
+        decision = "needs_info" if f["rule_id"] == rule else "accept"
+        res = client.post(
+            f"{base}/flags/{f['id']}/decision", json={"decision": decision, "note": "test"}
+        )
+        assert res.status_code == 200, res.text
+    return rule, client.get(f"{base}/cases/{case_id}").json()
+
+
+@requires_db
+def test_a_flag_waiting_for_information_is_not_ready_for_the_file(client, demo):
+    """Bug from the 2026-12-09 practice: needs_info counted as done, Today said "Ready"."""
+    base = f"/api/v1/workspaces/{demo.id}"
+    cases = client.get(f"{base}/cases").json()
+    case2 = next(c for c in cases if c["title"].startswith("Case 2 "))
+    rule, detail = _decide_everything(client, base, case2["id"], lambda open_: open_[0]["rule_id"])
+    assert detail["next_step"] == "waiting_for_info"
+    assert detail["waiting_flags"] >= 1 and detail["waiting_rules"] == [rule]
+    assert detail["waiting_since"] is not None
+
+    body = client.get(f"{base}/overview").json()
+    todo = next(c for c in body["cases_todo"] if c["id"] == case2["id"])
+    assert todo["next_step"] == "waiting_for_info"
+    assert todo["waiting_rules"] == [rule] and todo["waiting_since"] is not None
+    assert todo["supplier_name"]  # Today names who the case waits for
+    # Waiting cases sort after cases that still need work, like ready ones.
+    steps = [c["next_step"] for c in body["cases_todo"]]
+    assert steps.index("waiting_for_info") > max(
+        (i for i, s in enumerate(steps) if s not in {"waiting_for_info", "report"}), default=-1
+    )
+
+    # Once the answer is in and the flag is accepted, the case is ready for the file.
+    waiting = [
+        f for f in detail["flags"] if f["status"] == "open" and f["review_status"] == "needs_info"
+    ]
+    for f in waiting:
+        client.post(f"{base}/flags/{f['id']}/decision", json={"decision": "accept", "note": "ok"})
+    assert client.get(f"{base}/cases/{case2['id']}").json()["next_step"] == "report"

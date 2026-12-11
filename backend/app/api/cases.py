@@ -248,6 +248,7 @@ def detail_out(
     case_docs = cases.case_documents(session, case)
     doc_summaries = [DocumentSummary(**summary_fields(d)) for d in case_docs]
     analyzed_at = cases.last_analyzed(session, case)
+    waiting = overview.waiting_for_info(session, flag_rows)
     step = overview.next_step(
         documents=len(doc_summaries),
         pending_fields=sum(d.pending_count for d in doc_summaries),
@@ -256,6 +257,7 @@ def detail_out(
         unreviewed_flags=sum(
             f.status == "open" and f.review_status == "unreviewed" for f in flag_rows
         ),
+        waiting_flags=waiting.flags,
     )
     invoices = [day for day, _, _ in invoice_dates(facts)]
     return CaseDetail(
@@ -293,6 +295,9 @@ def detail_out(
         analyzed_at=analyzed_at,
         conclusions=conclusions_out(session, case, locale),
         next_step=step,
+        waiting_flags=waiting.flags,
+        waiting_rules=waiting.rules,
+        waiting_since=waiting.since,
     )
 
 

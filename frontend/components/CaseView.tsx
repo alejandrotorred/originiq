@@ -40,7 +40,7 @@ import {
 } from "@/lib/api";
 import type { Copy } from "@/lib/copy";
 import { useLocale, useT } from "@/lib/i18n";
-import { periodLabel } from "@/lib/period";
+import { formatMoment, periodLabel } from "@/lib/period";
 import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
 const MATCH_PILL: Record<Match["status"], string> = {
@@ -301,6 +301,7 @@ export default function CaseView({ caseId }: { caseId: string }) {
     review_fields: () => chooseTab("names"),
     analyse: onAnalyze,
     review_flags: () => chooseTab("flags"),
+    waiting_for_info: () => chooseTab("flags"),
     report: openReport,
   };
   const panel = (id: Tab) => ({
@@ -345,6 +346,15 @@ export default function CaseView({ caseId }: { caseId: string }) {
       <section className={`next-step next-step-${detail.next_step}`} aria-labelledby="next-step-heading" data-testid="next-step">
         <div>
           <h2 id="next-step-heading">{t.caseNextStepTitle}: {t.nextStepLabels[detail.next_step]}</h2>
+          {detail.next_step === "waiting_for_info" && (
+            <p className="compact next-step-waiting-line">
+              {t.waitingLine(
+                detail.supplier?.legal_name ?? null,
+                detail.waiting_rules,
+                detail.waiting_since ? formatMoment(detail.waiting_since, locale) : null,
+              )}
+            </p>
+          )}
           <p className="compact">{t.nextStepHints[detail.next_step]}</p>
         </div>
         <button

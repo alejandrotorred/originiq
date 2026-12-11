@@ -1,7 +1,7 @@
 """Route for the "Today" home screen. Thin: the work is in services/overview.py."""
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from fastapi import APIRouter
@@ -12,7 +12,9 @@ from app.services import overview
 
 router = APIRouter(tags=["overview"])
 
-NextStep = Literal["add_documents", "review_fields", "analyse", "review_flags", "report"]
+NextStep = Literal[
+    "add_documents", "review_fields", "analyse", "review_flags", "waiting_for_info", "report"
+]
 
 
 class CaseTodoOut(ORM):
@@ -26,6 +28,10 @@ class CaseTodoOut(ORM):
     top_severity: str | None
     period_start: date | None = None
     period_end: date | None = None
+    waiting_flags: int = 0
+    waiting_rules: list[str] = []
+    waiting_since: datetime | None = None
+    supplier_name: str | None = None
 
 
 class DocumentTodoOut(ORM):

@@ -570,7 +570,7 @@ export type CaseDetail = {
   conclusions: Conclusion[]; // newest first; the first one is the current one (D-047)
   /** The one thing to do next; same rule as the Today screen. */
   next_step: NextStep;
-};
+} & Waiting;
 
 export type OriginKind = "non_preferential" | "preferential";
 
@@ -805,7 +805,16 @@ export function resetDemo(workspaceId: string): Promise<ResetResult> {
 
 // ---------------------------------------------------------------- overview ("Today" screen)
 
-export type NextStep = "add_documents" | "review_fields" | "analyse" | "review_flags" | "report";
+export type NextStep =
+  | "add_documents"
+  | "review_fields"
+  | "analyse"
+  | "review_flags"
+  | "waiting_for_info" // every flag decided, but one still needs more information
+  | "report";
+
+/** Open flags whose latest decision is "needs more information", and since when. */
+export type Waiting = { waiting_flags: number; waiting_rules: string[]; waiting_since: string | null };
 
 export type CaseTodo = {
   id: string;
@@ -818,7 +827,8 @@ export type CaseTodo = {
   top_severity: Severity | null;
   period_start: string | null;
   period_end: string | null;
-};
+  supplier_name: string | null; // who a waiting case usually waits for
+} & Waiting;
 
 export type DocumentTodo = { id: string; file_name: string; pending_fields: number; case_id: string | null };
 

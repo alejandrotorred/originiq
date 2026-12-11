@@ -321,3 +321,9 @@
 - Home: the "demo cases not loaded" hint no longer flashes before the overview arrives.
 - New screenshots `docs/screenshots/01–10` (headless Edge, demo data); old 03/04 replaced; README image and demo script updated to the new screens and numbers (513 tests, 62 answer-key fields).
 - Checked: 513 backend tests pass (1 skipped), ruff; frontend lint, TypeScript, production build. Not covered: a real screen reader and the printable report (own plan).
+
+## 2026-12-11 — Today: "Waiting for an answer" (D-056)
+- Fixed the practice bug where Today said "Ready — export the report" while a flag waited for the supplier. New next step `waiting_for_info` between "Review the flags" and "Ready", used by Today and the case page alike.
+- Today: new group "Waiting for an answer" with "Waiting for <supplier>: R005 — asked on 9 Dec 2026." and an "Open the flags" button; these cases no longer count as "Cases needing work". Case page: the "Next step" box says the same. EN + ES.
+- API: the overview rows and the case detail return `waiting_flags`, `waiting_rules`, `waiting_since`; overview rows also `supplier_name`.
+- Tests: next-step order (unreviewed flags still first) and an end-to-end test on Case 2 (confirm fields, analyse, confirm matches, decide flags with one needs_info → waiting; accept it → ready). 514 backend tests pass (1 skipped), ruff; frontend lint, TypeScript, production build. Checked in the browser on the practice case, EN and ES.
