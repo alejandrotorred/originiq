@@ -1,5 +1,7 @@
 # TASKS
 
+> **Next session: start with `docs/next-session-plan.md`** (2026-12-12): ordered to-do list, what waits for the owner, Criterio's view, GitHub repositories to choose from.
+
 ## Done — Stage 1 (2026-12-05)
 - [x] Git repo, README, MIT LICENSE, `.gitignore`, `.env.example`, CLAUDE.md
 - [x] Backend skeleton (uv, FastAPI): `/api/v1/health` with DB check, standard error shape, tests, ruff
