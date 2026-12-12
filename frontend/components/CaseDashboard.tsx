@@ -84,9 +84,15 @@ function valueText(v: unknown): string {
   return Array.isArray(v) ? v.join(", ") || "—" : String(v ?? "—");
 }
 
-function inputsText(inputs: Record<string, unknown>): string {
+// A rule input key in words ("manufacturing_countries" -> "Manufacturing countries"),
+// from lib/copy.ts; a key without a label (a new rule) still shows, spaced out.
+function inputLabel(t: Copy, key: string): string {
+  return t.ruleInputLabels[key] ?? key.replaceAll("_", " ");
+}
+
+function inputsText(t: Copy, inputs: Record<string, unknown>): string {
   return Object.entries(inputs)
-    .map(([k, v]) => `${k.replaceAll("_", " ")}: ${valueText(v)}`)
+    .map(([k, v]) => `${inputLabel(t, k)}: ${valueText(v)}`)
     .join("; ");
 }
 
@@ -204,7 +210,7 @@ function FlagCard({
             <dl className="inputs">
               {Object.entries(flag.inputs).map(([k, v]) => (
                 <div key={k}>
-                  <dt>{k.replaceAll("_", " ")}</dt>
+                  <dt>{inputLabel(t, k)}</dt>
                   <dd>{valueText(v)}</dd>
                 </div>
               ))}
@@ -280,7 +286,7 @@ function FlagCard({
                     <strong>{t.flagReopenedLine(new Date(d.decided_at).toLocaleString())}</strong>
                     {d.inputs_then && (
                       <div className="muted">
-                        {t.flagValuesThen}: {inputsText(d.inputs_then)}
+                        {t.flagValuesThen}: {inputsText(t, d.inputs_then)}
                       </div>
                     )}
                   </li>

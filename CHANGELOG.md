@@ -334,3 +334,6 @@
 - Today and the case page now say "asked on <date>" (the real ask) or "not asked yet" with a link to the supplier's email; the flag card says the same.
 - Tests: templates for all eleven rules in both languages, fallback when a value is missing, questions-only email; end to end on Case 2 (question in the email, mark as asked, audited, a new needs-info decision resets it, accepting removes it) and archived cases ask nothing. 520 backend tests pass (1 skipped), ruff; frontend lint, TypeScript, production build. Checked in the browser on the practice case, EN and ES (without marking it as asked).
 
+## 2026-12-12 — Labels for the values a rule used
+- Flag card: "Values the rule used" (and "values then" on a reopened flag) now shows each input in words, in English and Spanish ("Manufacturing countries" / "Países de fabricación"), instead of the raw key. A key without a label still shows, spaced out.
+- Test: `test_rule_input_labels.py` reads the rule code and `copy.ts` and fails if any input key a rule stores lacks an English or Spanish label. 522 backend tests pass (1 skipped), ruff; frontend lint, TypeScript, production build. Checked in the browser on the D-049 check case, EN and ES.
