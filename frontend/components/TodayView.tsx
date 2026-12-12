@@ -56,8 +56,18 @@ function PeriodTag({ c }: { c: CaseTodo }) {
 function WaitingLine({ c }: { c: CaseTodo }) {
   const t = useT();
   const locale = useLocale();
-  const since = c.waiting_since ? formatMoment(c.waiting_since, locale) : null;
-  return <div className="todo-step">{t.waitingLine(c.supplier_name, c.waiting_rules, since)}</div>;
+  const asked = c.waiting_asked_at ? formatMoment(c.waiting_asked_at, locale) : null;
+  return (
+    <div className="todo-step">
+      {t.waitingLine(c.supplier_name, c.waiting_rules, asked)}
+      {!asked && c.supplier_id && (
+        <>
+          {" "}
+          <Link href={`/checklist?supplier=${c.supplier_id}`}>{t.waitingAskLink}</Link>
+        </>
+      )}
+    </div>
+  );
 }
 
 export default function TodayView() {

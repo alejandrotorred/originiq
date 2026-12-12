@@ -327,3 +327,10 @@
 - Today: new group "Waiting for an answer" with "Waiting for <supplier>: R005 — asked on 9 Dec 2026." and an "Open the flags" button; these cases no longer count as "Cases needing work". Case page: the "Next step" box says the same. EN + ES.
 - API: the overview rows and the case detail return `waiting_flags`, `waiting_rules`, `waiting_since`; overview rows also `supplier_name`.
 - Tests: next-step order (unreviewed flags still first) and an end-to-end test on Case 2 (confirm fields, analyse, confirm matches, decide flags with one needs_info → waiting; accept it → ready). 514 backend tests pass (1 skipped), ruff; frontend lint, TypeScript, production build. Checked in the browser on the practice case, EN and ES.
+
+## 2026-12-11 — Questions from "needs more information" flags in the supplier email (D-057)
+- The chase email now asks each supplier the questions its open "needs more information" flags wait for: one line per flag from a fixed per-rule template (EN + ES), filled only with values the rule stored. Suppliers with only questions get their own entry, subject and intro.
+- Checklist: each card lists the questions with the flag and case they come from. "Mark as asked" also records the ask on those flags (new columns `risk_flag.info_requested_at` / `_by`, migration `d4f1a7c3e826`, audit entry + case event).
+- Today and the case page now say "asked on <date>" (the real ask) or "not asked yet" with a link to the supplier's email; the flag card says the same.
+- Tests: templates for all eleven rules in both languages, fallback when a value is missing, questions-only email; end to end on Case 2 (question in the email, mark as asked, audited, a new needs-info decision resets it, accepting removes it) and archived cases ask nothing. 520 backend tests pass (1 skipped), ruff; frontend lint, TypeScript, production build. Checked in the browser on the practice case, EN and ES (without marking it as asked).
+

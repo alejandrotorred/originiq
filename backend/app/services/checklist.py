@@ -17,6 +17,9 @@ How it works, in plain steps:
 5. The chase list groups the missing / expired / due-soon items by supplier and
    writes an email draft from fixed templates, filled only with data already in
    the workspace. The person copies it into their own email. Nothing is sent.
+6. Open flags a reviewer marked "needs more information" add one question each to
+   their case supplier's email (services/info_requests.py, D-057). A supplier with
+   only such questions still gets an entry.
 """
 
 import uuid
@@ -37,6 +40,7 @@ from app.db.models import (
     Supplier,
 )
 from app.i18n import Msg
+from app.services.info_requests import InfoRequest, mark_asked, open_requests
 from app.services.matching import effective_value
 
 # A document that expires within this many days is "due soon". 60 days is what small
@@ -340,10 +344,12 @@ class ChaseSupplier:
     supplier_name: str
     items: list[ChecklistItem]
     # When everything on this list was already asked for: the oldest of those asks.
-    # None when at least one item was never asked for.
+    # None when at least one item (document or question) was never asked for.
     asked_at: datetime | None
     subject: str
     body: str
+    # Questions from open "needs more information" flags (D-057).
+    requests: list[InfoRequest] = field(default_factory=list)
 
 
 def _reason(item: ChecklistItem) -> Msg:
@@ -352,13 +358,20 @@ def _reason(item: ChecklistItem) -> Msg:
     return Msg(f"chase.reason.{item.status}", date=item.valid_to.isoformat())
 
 
-def draft_email(supplier_name: str, items: list[ChecklistItem], locale: str) -> tuple[str, str]:
-    """(subject, body) asking one supplier for its missing / expiring documents.
+def draft_email(
+    supplier_name: str,
+    items: list[ChecklistItem],
+    locale: str,
+    requests: list[InfoRequest] | None = None,
+) -> tuple[str, str]:
+    """(subject, body) asking one supplier for its missing / expiring documents, and
+    for the information open "needs more information" flags wait for.
 
     Built from fixed templates and the workspace's own data only (supplier name,
-    product code and name, document type, dates), so it cannot invent anything.
-    The signature stays a placeholder for the person to fill in.
+    product code and name, document type, dates, values the rules stored), so it
+    cannot invent anything. The signature stays a placeholder for the person to fill in.
     """
+    requests = requests or []
     lines = []
     for item in items:
         what = Msg(f"doc.{item.doc_type}")
@@ -367,21 +380,19 @@ def draft_email(supplier_name: str, items: list[ChecklistItem], locale: str) -> 
             lines.append(Msg("chase.line", doc=what, product=product, reason=_reason(item)))
         else:
             lines.append(Msg("chase.line_all", doc=what, reason=_reason(item)))
-    body = "\n".join(
-        [
-            Msg("chase.greeting", supplier=supplier_name).render(locale),
-            "",
-            Msg("chase.intro").render(locale),
-            "",
-            *(line.render(locale) for line in lines),
-            "",
-            Msg("chase.dates").render(locale),
-            "",
-            Msg("chase.thanks").render(locale),
-            Msg("chase.signature").render(locale),
-        ]
-    )
-    return Msg("chase.subject", supplier=supplier_name).render(locale), body
+    parts = [Msg("chase.greeting", supplier=supplier_name).render(locale), ""]
+    if lines:
+        parts += [Msg("chase.intro").render(locale), ""]
+        parts += [line.render(locale) for line in lines]
+        parts += ["", Msg("chase.dates").render(locale), ""]
+    if requests:
+        parts += [Msg("chase.info_intro" if lines else "chase.intro_info").render(locale), ""]
+        # The same question twice (e.g. two cases for one product) is asked once.
+        parts += list(dict.fromkeys(r.line.render(locale) for r in requests))
+        parts += [""]
+    parts += [Msg("chase.thanks").render(locale), Msg("chase.signature").render(locale)]
+    subject = "chase.subject" if lines else "chase.subject_info"
+    return Msg(subject, supplier=supplier_name).render(locale), "\n".join(parts)
 
 
 def build_chase_list(
@@ -398,19 +409,31 @@ def build_chase_list(
     for item in checklist.items:
         if item.status in CHASE_STATUSES:
             groups.setdefault(item.supplier_id, []).append(item)
+    questions: dict[uuid.UUID, list[InfoRequest]] = {}
+    for req in open_requests(session, workspace_id):
+        questions.setdefault(req.supplier_id, []).append(req)
+    suppliers = {
+        s.id: s
+        for s in session.scalars(
+            select(Supplier).where(Supplier.id.in_(set(groups) | set(questions)))
+        )
+    }
     out = []
-    for items in groups.values():
-        asks = [i.last_requested_at for i in items]
-        subject, body = draft_email(items[0].supplier_name, items, locale)
+    for supplier_id, supplier in suppliers.items():
+        items = groups.get(supplier_id, [])
+        requests = questions.get(supplier_id, [])
+        asks = [i.last_requested_at for i in items] + [r.asked_at for r in requests]
+        subject, body = draft_email(supplier.legal_name, items, locale, requests)
         out.append(
             ChaseSupplier(
-                supplier_id=items[0].supplier_id,
-                supplier_code=items[0].supplier_code,
-                supplier_name=items[0].supplier_name,
+                supplier_id=supplier_id,
+                supplier_code=supplier.supplier_code,
+                supplier_name=supplier.legal_name,
                 items=items,
                 asked_at=None if None in asks else min(asks),
                 subject=subject,
                 body=body,
+                requests=requests,
             )
         )
     epoch = datetime.min.replace(tzinfo=UTC)
@@ -426,11 +449,12 @@ def mark_requested(
     on: date,
     due_soon_days: int = DUE_SOON_DAYS,
 ) -> int:
-    """Record that the person asked this supplier for everything on its chase list.
+    """Record that the person asked this supplier for everything on its chase list:
+    the documents and the questions from "needs more information" flags (D-057).
 
     The person sends the email themselves; this only notes the date, so tomorrow's
     list shows "asked on ..." instead of suggesting the same email again.
-    Returns how many checklist items were marked.
+    Returns how many checklist items and flags were marked.
     """
     supplier = session.get(Supplier, supplier_id)
     if supplier is None or supplier.workspace_id != workspace_id:
@@ -439,11 +463,13 @@ def mark_requested(
     ids = [
         i.id for i in checklist.items if i.supplier_id == supplier_id and i.status in CHASE_STATUSES
     ]
-    if not ids:
+    questions = open_requests(session, workspace_id, supplier_id)
+    if not ids and not questions:
         raise ChecklistProblem("nothing_to_request", "There is nothing to ask this supplier for.")
     now = datetime.now(UTC)
     for req in session.scalars(select(DocumentRequirement).where(DocumentRequirement.id.in_(ids))):
         req.last_requested_at, req.last_requested_by = now, actor
         _audit(session, req, actor, "requirement.requested", requested_at=now.isoformat())
+    flags = mark_asked(session, questions, actor, now)
     session.commit()
-    return len(ids)
+    return len(ids) + flags

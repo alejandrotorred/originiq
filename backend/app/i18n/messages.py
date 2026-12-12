@@ -391,6 +391,7 @@ EN: dict[str, str] = {
     "rep.event.flag.accept": "Flag accepted",
     "rep.event.flag.dismiss": "Flag dismissed",
     "rep.event.flag.needs_info": "Flag: needs info",
+    "rep.event.flag.info_requested": "Supplier asked about a flag",
     "rep.event.narrative.generated": "Summary written",
     "rep.event.flag.reopened": "Flag reopened (values changed)",
     "rep.event.case.conclusion": "Analyst's conclusion recorded",
@@ -472,6 +473,60 @@ EN: dict[str, str] = {
     ),
     "chase.thanks": "Thank you,",
     "chase.signature": "[Your name]",
+    # Lines for open "needs more information" flags (D-057), one fixed template per rule,
+    # filled only with values the rule stored on the flag and the case's product.
+    "chase.subject_info": "Information needed from {supplier}",
+    "chase.intro_info": (
+        "We are checking the origin of the products you supply to us. Please help us with "
+        "the following:"
+    ),
+    "chase.info_intro": "We also need more information on the following:",
+    "req.no_product": "our product",
+    "req.the_document": "the document",
+    "req.R001": (
+        "- For {product}: please send a document that states the country of origin, such as "
+        "a supplier's declaration or a certificate of origin."
+    ),
+    "req.R002": (
+        "- For {product}: your documents state different origins ({values}). Please confirm "
+        "which origin is correct and send a document that supports it."
+    ),
+    "req.R003": (
+        "- For {product}: please confirm the country where the product is manufactured and "
+        "the address of the manufacturing site."
+    ),
+    "req.R004": (
+        "- For {product}: the documents name different manufacturers ({values}). Please tell "
+        "us which company makes the product and where."
+    ),
+    "req.R005": (
+        "- Please send a cross-reference table confirming that our {product} corresponds to "
+        "your part number {part}."
+    ),
+    "req.R006": "- For {product}: please send an up-to-date version of {file}.",
+    "req.R006.covering": (
+        "- For {product}: {file} is valid from {start} to {end}. Please send a declaration "
+        "that covers the invoice(s) of {dates}."
+    ),
+    "req.R007": (
+        "- For {product}: please send a complete bill of materials with the country of origin "
+        "of each component ({file} leaves some details blank)."
+    ),
+    "req.R008": (
+        "- For {product}: the goods ship from {ship} and the declared origin is {origin}. "
+        "Please tell us where the product is manufactured (site and country)."
+    ),
+    "req.R009": "- Please send a clearer copy of {file}; part of it could not be read reliably.",
+    "req.R010": (
+        "- For {product}: please confirm the country of origin and send a document that "
+        "supports it."
+    ),
+    "req.R011": (
+        "- For {product}: a document names a manufacturing site in {sites}, while the "
+        "declared origin is {origin}. Please explain where the last substantial processing "
+        "takes place and send a document that supports it."
+    ),
+    "req.other": "- For {product}: please send more information (our reference: {rule}).",
     # -------------------------------------------------- API error messages
     "err.requirement_not_found": "Checklist item not found",
     "err.requirement_exists": "This document is already on the list.",
@@ -981,6 +1036,7 @@ ES: dict[str, str] = {
     "rep.event.flag.accept": "Alerta aceptada",
     "rep.event.flag.dismiss": "Alerta descartada",
     "rep.event.flag.needs_info": "Alerta: falta información",
+    "rep.event.flag.info_requested": "Se preguntó al proveedor por una alerta",
     "rep.event.narrative.generated": "Resumen escrito",
     "rep.event.flag.reopened": "Alerta reabierta (cambiaron los valores)",
     "rep.event.case.conclusion": "Conclusión del analista registrada",
@@ -1065,6 +1121,63 @@ ES: dict[str, str] = {
     ),
     "chase.thanks": "Muchas gracias,",
     "chase.signature": "[Su nombre]",
+    "chase.subject_info": "Información pendiente de {supplier}",
+    "chase.intro_info": (
+        "Estamos comprobando el origen de los productos que nos suministran. Les "
+        "agradeceríamos su ayuda con lo siguiente:"
+    ),
+    "chase.info_intro": "También necesitamos más información sobre lo siguiente:",
+    "req.no_product": "nuestro producto",
+    "req.the_document": "el documento",
+    "req.R001": (
+        "- Para {product}: les rogamos que nos envíen un documento que indique el país de "
+        "origen, como una declaración del proveedor o un certificado de origen."
+    ),
+    "req.R002": (
+        "- Para {product}: sus documentos indican orígenes distintos ({values}). Les rogamos "
+        "que confirmen cuál es el correcto y nos envíen un documento que lo respalde."
+    ),
+    "req.R003": (
+        "- Para {product}: les rogamos que confirmen el país donde se fabrica el producto y la "
+        "dirección de la planta de fabricación."
+    ),
+    "req.R004": (
+        "- Para {product}: los documentos nombran fabricantes distintos ({values}). Les "
+        "rogamos que nos indiquen qué empresa fabrica el producto y dónde."
+    ),
+    "req.R005": (
+        "- Les rogamos que nos envíen una tabla de equivalencias que confirme que nuestro "
+        "{product} corresponde a su número de pieza {part}."
+    ),
+    "req.R006": "- Para {product}: les rogamos que nos envíen una versión actualizada de {file}.",
+    "req.R006.covering": (
+        "- Para {product}: {file} es válido del {start} al {end}. Les rogamos que nos envíen "
+        "una declaración que cubra la(s) factura(s) del {dates}."
+    ),
+    "req.R007": (
+        "- Para {product}: les rogamos que nos envíen una lista de materiales completa con el "
+        "país de origen de cada componente ({file} deja algunos datos en blanco)."
+    ),
+    "req.R008": (
+        "- Para {product}: la mercancía se envía desde {ship} y el origen declarado es "
+        "{origin}. Les rogamos que nos indiquen dónde se fabrica el producto (planta y país)."
+    ),
+    "req.R009": (
+        "- Les rogamos que nos envíen una copia más legible de {file}; parte del documento no "
+        "se pudo leer con seguridad."
+    ),
+    "req.R010": (
+        "- Para {product}: les rogamos que confirmen el país de origen y nos envíen un "
+        "documento que lo respalde."
+    ),
+    "req.R011": (
+        "- Para {product}: un documento nombra una planta de fabricación en {sites}, mientras "
+        "que el origen declarado es {origin}. Les rogamos que nos expliquen dónde tiene lugar "
+        "la última transformación sustancial y nos envíen un documento que lo respalde."
+    ),
+    "req.other": (
+        "- Para {product}: les rogamos que nos envíen más información (referencia: {rule})."
+    ),
     # -------------------------------------------------- API error messages
     "err.requirement_not_found": "Elemento de la lista no encontrado",
     "err.requirement_exists": "Este documento ya está en la lista.",

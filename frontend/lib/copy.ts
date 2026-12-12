@@ -625,9 +625,10 @@ const en = {
   todayReadyHint: "Nothing waits on these cases: read the summary and download the report.",
   todayWaiting: (n: number) => `Waiting for an answer (${n})`,
   todayWaitingHint: "A reviewer asked for more information. Nothing to do until it arrives; the report can still be exported.",
-  /** "Waiting for Altamira: R005 — asked on 9 Dec 2026." */
-  waitingLine: (who: string | null, rules: string[], since: string | null): string =>
-    `${who ? `Waiting for ${who}` : "Waiting for an answer"}: ${rules.join(", ")}${since ? ` — asked on ${since}` : ""}.`,
+  /** "Waiting for Altamira: R005 — asked on 11 Dec 2026." or "… — not asked yet." (D-057) */
+  waitingLine: (who: string | null, rules: string[], askedOn: string | null): string =>
+    `${who ? `Waiting for ${who}` : "Waiting for an answer"}: ${rules.join(", ")} — ${askedOn ? `asked on ${askedOn}` : "not asked yet"}.`,
+  waitingAskLink: "Copy the question from the Checklist →",
   todayStepDetail: (step: string, c: StepCounts): string => {
     const s = (n: number) => (n === 1 ? "" : "s");
     if (step === "add_documents") return "No documents attached yet.";
@@ -697,13 +698,19 @@ const en = {
     "One ready-made email per supplier with everything missing, expired or expiring soon. Copy it into your own email. OriginIQ never sends anything.",
   chaseEmpty: "Nothing to ask for: every required document is on file and valid.",
   chaseItems: (n: number) => `${n} document${n === 1 ? "" : "s"} to ask for`,
+  chaseQuestions: (n: number) => `${n} question${n === 1 ? "" : "s"} from flags`,
+  chaseQuestionsTitle: "Questions from flags marked “needs more information”",
+  chaseQuestionFrom: (rule: string) => `From flag ${rule} in`,
+  chaseQuestionAsked: (when: string) => `asked on ${when}`,
+  flagAskedOn: (when: string, who: string | null) => `Supplier asked on ${when}${who ? ` by ${who}` : ""}.`,
+  flagNotAsked: "The supplier has not been asked yet. The question is in their email on the Checklist.",
   chaseSubject: "Subject",
   chaseDraftLabel: (supplier: string) => `Email draft for ${supplier}`,
   chaseCopy: "Copy email",
   chaseCopied: "Copied. Paste it into your email.",
   chaseCopyFailed: "Could not copy. Select the text and copy it by hand.",
   chaseMark: "I sent it: mark as asked",
-  chaseMarked: (n: number) => `Marked ${n} document${n === 1 ? "" : "s"} as asked today.`,
+  chaseMarked: (n: number) => `Marked ${n} request${n === 1 ? "" : "s"} as asked today.`,
   chaseAskedOn: (when: string) => `Already asked on ${when}. Wait for the reply, or send it again.`,
   todayChecklistTitle: "Supplier documents",
   todayChecklistEmpty: "No required documents yet. Set up your checklist →",
@@ -1396,8 +1403,9 @@ const es: Copy = {
   todayReadyHint: "Nada espera en estos casos: lee el resumen y descarga el informe.",
   todayWaiting: (n: number) => `Esperando respuesta (${n})`,
   todayWaitingHint: "Un revisor pidió más información. No hay nada que hacer hasta que llegue; el informe se puede exportar igualmente.",
-  waitingLine: (who: string | null, rules: string[], since: string | null): string =>
-    `${who ? `Esperando respuesta de ${who}` : "Esperando respuesta"}: ${rules.join(", ")}${since ? ` — pedido el ${since}` : ""}.`,
+  waitingLine: (who: string | null, rules: string[], askedOn: string | null): string =>
+    `${who ? `Esperando respuesta de ${who}` : "Esperando respuesta"}: ${rules.join(", ")} — ${askedOn ? `preguntado el ${askedOn}` : "aún no se ha preguntado"}.`,
+  waitingAskLink: "Copia la pregunta desde Control de documentos →",
   todayStepDetail: (step: string, c: StepCounts): string => {
     const s = (n: number) => (n === 1 ? "" : "s");
     if (step === "add_documents") return "Aún no hay documentos adjuntos.";
@@ -1467,13 +1475,19 @@ const es: Copy = {
     "Un correo listo por proveedor con todo lo que falta, está vencido o vence pronto. Cópialo en tu propio correo. OriginIQ nunca envía nada.",
   chaseEmpty: "No hay nada que pedir: todos los documentos exigidos están en archivo y vigentes.",
   chaseItems: (n: number) => `${n} documento${n === 1 ? "" : "s"} por pedir`,
+  chaseQuestions: (n: number) => `${n} pregunta${n === 1 ? "" : "s"} de alertas`,
+  chaseQuestionsTitle: "Preguntas de alertas marcadas «falta información»",
+  chaseQuestionFrom: (rule: string) => `De la alerta ${rule} en`,
+  chaseQuestionAsked: (when: string) => `preguntado el ${when}`,
+  flagAskedOn: (when: string, who: string | null) => `Se preguntó al proveedor el ${when}${who ? ` (${who})` : ""}.`,
+  flagNotAsked: "Aún no se ha preguntado al proveedor. La pregunta está en su correo, en Control de documentos.",
   chaseSubject: "Asunto",
   chaseDraftLabel: (supplier: string) => `Borrador de correo para ${supplier}`,
   chaseCopy: "Copiar correo",
   chaseCopied: "Copiado. Pégalo en tu correo.",
   chaseCopyFailed: "No se pudo copiar. Selecciona el texto y cópialo a mano.",
   chaseMark: "Ya lo envié: marcar como pedido",
-  chaseMarked: (n: number) => `${n} documento${n === 1 ? "" : "s"} marcado${n === 1 ? "" : "s"} como pedido${n === 1 ? "" : "s"} hoy.`,
+  chaseMarked: (n: number) => `${n} solicitud${n === 1 ? "" : "es"} marcada${n === 1 ? "" : "s"} como pedida${n === 1 ? "" : "s"} hoy.`,
   chaseAskedOn: (when: string) => `Ya se pidió el ${when}. Espera la respuesta o vuelve a enviarlo.`,
   todayChecklistTitle: "Documentos de proveedores",
   todayChecklistEmpty: "Aún no hay documentos exigidos. Prepara tu lista →",

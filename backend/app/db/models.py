@@ -581,6 +581,10 @@ class RiskFlag(IdMixin, Base):
     last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # When a person marked the supplier as asked about this flag (chase list, D-057).
+    # Counts only if it is after the flag's latest "needs_info" decision.
+    info_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    info_requested_by: Mapped[str | None] = mapped_column(String(320))
 
     evidence: Mapped[list["FlagEvidence"]] = relationship(
         back_populates="flag", cascade="all, delete-orphan", order_by="FlagEvidence.position"

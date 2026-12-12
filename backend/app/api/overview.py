@@ -31,6 +31,8 @@ class CaseTodoOut(ORM):
     waiting_flags: int = 0
     waiting_rules: list[str] = []
     waiting_since: datetime | None = None
+    waiting_asked_at: datetime | None = None
+    supplier_id: uuid.UUID | None = None
     supplier_name: str | None = None
 
 

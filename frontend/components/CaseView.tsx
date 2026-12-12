@@ -351,7 +351,13 @@ export default function CaseView({ caseId }: { caseId: string }) {
               {t.waitingLine(
                 detail.supplier?.legal_name ?? null,
                 detail.waiting_rules,
-                detail.waiting_since ? formatMoment(detail.waiting_since, locale) : null,
+                detail.waiting_asked_at ? formatMoment(detail.waiting_asked_at, locale) : null,
+              )}
+              {!detail.waiting_asked_at && detail.supplier && (
+                <>
+                  {" "}
+                  <Link href={`/checklist?supplier=${detail.supplier.id}`}>{t.waitingAskLink}</Link>
+                </>
               )}
             </p>
           )}

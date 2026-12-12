@@ -186,6 +186,9 @@ class FlagOut(BaseModel):
     last_seen_at: datetime
     evidence: list[FlagEvidenceOut]
     decisions: list[FlagDecisionOut]
+    # When the supplier was asked about it after its latest needs_info decision (D-057).
+    info_requested_at: datetime | None = None
+    info_requested_by: str | None = None
 
 
 class DimensionOut(BaseModel):
@@ -293,6 +296,7 @@ class CaseDetail(BaseModel):
     waiting_flags: int = 0
     waiting_rules: list[str] = []
     waiting_since: datetime | None = None
+    waiting_asked_at: datetime | None = None  # set only when every waiting flag was asked
 
 
 class AnalyzeOut(BaseModel):

@@ -33,7 +33,7 @@ from app.db.models import (
     RiskFlag,
     Supplier,
 )
-from app.services import checklist, flags
+from app.services import checklist, info_requests
 from app.services.demo import SHOWCASE_CASE_TITLE
 
 NEXT_STEPS = (
@@ -64,7 +64,9 @@ class CaseTodo:
     # Open flags whose latest decision is "needs more information" (waiting_for_info).
     waiting_flags: int = 0
     waiting_rules: list[str] = field(default_factory=list)
-    waiting_since: datetime | None = None  # the oldest of those requests
+    waiting_since: datetime | None = None  # the oldest "needs_info" decision
+    waiting_asked_at: datetime | None = None  # when the supplier was asked (D-057)
+    supplier_id: uuid.UUID | None = None
     supplier_name: str | None = None  # who the case usually waits for
 
 
@@ -75,6 +77,9 @@ class Waiting:
     flags: int = 0
     rules: list[str] = field(default_factory=list)
     since: datetime | None = None
+    # When the supplier was asked (chase list, D-057): the oldest ask, and only when
+    # every waiting flag was asked after its latest needs_info decision.
+    asked_at: datetime | None = None
 
 
 @dataclass
@@ -126,15 +131,16 @@ def waiting_for_info(session: Session, flag_rows: list[RiskFlag]) -> Waiting:
     waiting = [f for f in flag_rows if f.status == "open" and f.review_status == "needs_info"]
     if not waiting:
         return Waiting()
-    decisions = flags.decisions_for(session, [f.id for f in waiting])
-    asked = [
-        max((d.created_at for d in decisions[f.id] if d.decision == "needs_info"), default=None)
+    decided = info_requests.latest_needs_info(session, [f.id for f in waiting])
+    asks = [
+        f.info_requested_at if info_requests.asked_since_decision(f, decided.get(f.id)) else None
         for f in waiting
     ]
     return Waiting(
         flags=len(waiting),
         rules=sorted({f.rule_id for f in waiting}),
-        since=min((a for a in asked if a is not None), default=None),
+        since=min(decided.values(), default=None),
+        asked_at=None if None in asks else min(asks),
     )
 
 
@@ -257,6 +263,8 @@ def build_overview(session: Session, workspace_id: uuid.UUID, on: date | None = 
                 waiting_flags=waiting.flags,
                 waiting_rules=waiting.rules,
                 waiting_since=waiting.since,
+                waiting_asked_at=waiting.asked_at,
+                supplier_id=case.supplier_id,
                 supplier_name=case.supplier.legal_name if case.supplier else None,
             )
         )

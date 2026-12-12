@@ -71,6 +71,17 @@ class RequirementOut(ORM):
     note: str | None
 
 
+class InfoRequestOut(BaseModel):
+    """One question from an open "needs more information" flag (D-057)."""
+
+    flag_id: uuid.UUID
+    case_id: uuid.UUID
+    case_title: str
+    rule_id: str
+    line: str  # the email line, in the asked language
+    asked_at: datetime | None
+
+
 class ChaseSupplierOut(ORM):
     supplier_id: uuid.UUID
     supplier_code: str
@@ -79,6 +90,7 @@ class ChaseSupplierOut(ORM):
     asked_at: datetime | None
     subject: str
     body: str
+    requests: list[InfoRequestOut] = []
 
 
 class ChaseOut(BaseModel):
@@ -135,7 +147,23 @@ def get_chase_list(
     The app never sends email; the person copies the draft."""
     day = on or date.today()
     suppliers = checklist.build_chase_list(session, workspace.id, day, locale)
-    return ChaseOut(on=day, suppliers=[ChaseSupplierOut.model_validate(s) for s in suppliers])
+    return ChaseOut(on=day, suppliers=[chase_out(s, locale) for s in suppliers])
+
+
+def chase_out(s: checklist.ChaseSupplier, locale: str) -> ChaseSupplierOut:
+    """One supplier's chase entry; question lines rendered in the asked language."""
+    requests = [
+        InfoRequestOut(
+            flag_id=r.flag_id,
+            case_id=r.case_id,
+            case_title=r.case_title,
+            rule_id=r.rule_id,
+            line=r.line.render(locale),
+            asked_at=r.asked_at,
+        )
+        for r in s.requests
+    ]
+    return ChaseSupplierOut.model_validate({**vars(s), "requests": requests})
 
 
 @router.post(

@@ -54,7 +54,16 @@ from app.schemas.cases import (
 )
 from app.schemas.catalog import ProductSummary, SupplierSummary
 from app.schemas.documents import DocumentSummary
-from app.services import cases, claims, conclusion, dashboard, flags, matching, overview
+from app.services import (
+    cases,
+    claims,
+    conclusion,
+    dashboard,
+    flags,
+    info_requests,
+    matching,
+    overview,
+)
 
 router = APIRouter(tags=["cases"])
 
@@ -209,7 +218,19 @@ def flag_out(flag: RiskFlag, decisions: list, locale: str = DEFAULT_LOCALE) -> F
             )
             for d in decisions
         ],
+        **asked_fields(flag, decisions),
     )
+
+
+def asked_fields(flag: RiskFlag, decisions: list) -> dict:
+    """When the supplier was asked about this flag, if after its latest needs_info (D-057)."""
+    decided = max((d.created_at for d in decisions if d.decision == "needs_info"), default=None)
+    if flag.review_status != "needs_info" or not info_requests.asked_since_decision(flag, decided):
+        return {"info_requested_at": None, "info_requested_by": None}
+    return {
+        "info_requested_at": flag.info_requested_at,
+        "info_requested_by": flag.info_requested_by,
+    }
 
 
 def detail_out(
@@ -298,6 +319,7 @@ def detail_out(
         waiting_flags=waiting.flags,
         waiting_rules=waiting.rules,
         waiting_since=waiting.since,
+        waiting_asked_at=waiting.asked_at,
     )
 
 

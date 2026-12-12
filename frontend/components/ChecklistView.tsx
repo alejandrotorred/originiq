@@ -305,7 +305,14 @@ export default function ChecklistView({ initialSupplier = "" }: { initialSupplie
               <li key={s.supplier_id} className={`chase ${s.asked_at ? "chase-asked" : ""}`}>
                 <div className="chase-head">
                   <strong>{s.supplier_code} · {s.supplier_name}</strong>
-                  <span className="muted">{t.chaseItems(s.items.length)}</span>
+                  <span className="muted">
+                    {[
+                      s.items.length ? t.chaseItems(s.items.length) : null,
+                      s.requests.length ? t.chaseQuestions(s.requests.length) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
                 </div>
                 <div className="chase-tags">
                   {s.items.map((i) => (
@@ -314,6 +321,23 @@ export default function ChecklistView({ initialSupplier = "" }: { initialSupplie
                     </span>
                   ))}
                 </div>
+                {s.requests.length > 0 && (
+                  <div className="chase-questions">
+                    <p className="compact"><strong>{t.chaseQuestionsTitle}</strong></p>
+                    <ul>
+                      {s.requests.map((r) => (
+                        <li key={r.flag_id}>
+                          <span>{r.line.replace(/^- /, "")}</span>
+                          <span className="muted chase-question-source">
+                            {t.chaseQuestionFrom(r.rule_id)}{" "}
+                            <Link href={`/cases/${r.case_id}#flags`}>{r.case_title}</Link>
+                            {r.asked_at && ` · ${t.chaseQuestionAsked(day(r.asked_at))}`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {s.asked_at && <p className="note-inline">{t.chaseAskedOn(day(s.asked_at))}</p>}
                 <details>
                   <summary>{t.chaseSubject}: {s.subject}</summary>

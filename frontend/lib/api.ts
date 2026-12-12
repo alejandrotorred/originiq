@@ -429,6 +429,9 @@ export type Flag = {
   last_seen_at: string;
   evidence: FlagEvidence[];
   decisions: FlagHistoryEntry[];
+  /** When the supplier was asked about it, after its latest "needs info" decision (D-057). */
+  info_requested_at: string | null;
+  info_requested_by: string | null;
 };
 
 export type UnconfirmedReading = {
@@ -814,7 +817,12 @@ export type NextStep =
   | "report";
 
 /** Open flags whose latest decision is "needs more information", and since when. */
-export type Waiting = { waiting_flags: number; waiting_rules: string[]; waiting_since: string | null };
+export type Waiting = {
+  waiting_flags: number;
+  waiting_rules: string[];
+  waiting_since: string | null; // the oldest "needs info" decision
+  waiting_asked_at: string | null; // when the supplier was asked; null until every flag was (D-057)
+};
 
 export type CaseTodo = {
   id: string;
@@ -827,6 +835,7 @@ export type CaseTodo = {
   top_severity: Severity | null;
   period_start: string | null;
   period_end: string | null;
+  supplier_id: string | null;
   supplier_name: string | null; // who a waiting case usually waits for
 } & Waiting;
 
@@ -891,6 +900,17 @@ export type ChaseSupplier = {
   asked_at: string | null;
   subject: string;
   body: string;
+  /** Questions from open "needs more information" flags (D-057). */
+  requests: InfoRequest[];
+};
+
+export type InfoRequest = {
+  flag_id: string;
+  case_id: string;
+  case_title: string;
+  rule_id: string;
+  line: string; // the email line, in the page language
+  asked_at: string | null;
 };
 
 export function getChecklist(workspaceId: string): Promise<Checklist> {

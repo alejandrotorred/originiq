@@ -10,7 +10,8 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Dimension, Flag, FlagDecision, FlagEvidence, UnconfirmedReading } from "@/lib/api";
 import type { Copy } from "@/lib/copy";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
+import { formatMoment } from "@/lib/period";
 import { Badge, SEVERITY_TONE } from "@/components/ui";
 
 const STATUS_PILL: Record<Dimension["status"], string> = {
@@ -190,6 +191,7 @@ function FlagCard({
         {flag.status === "open" && flag.unconfirmed_readings.length > 0 && (
           <UnconfirmedBox readings={flag.unconfirmed_readings} />
         )}
+        {flag.status === "open" && flag.review_status === "needs_info" && <AskedLine flag={flag} />}
         <p className="compact">
           <strong>{t.flagWhenFires}:</strong> {flag.rule_description}
         </p>
@@ -352,5 +354,23 @@ export function FlagList({
         </details>
       )}
     </section>
+  );
+}
+
+/** Whether the supplier was asked about a "needs more information" flag (D-057). */
+function AskedLine({ flag }: { flag: Flag }) {
+  const t = useT();
+  const locale = useLocale();
+  if (flag.info_requested_at) {
+    return (
+      <p className="note-inline" data-testid="flag-asked">
+        {t.flagAskedOn(formatMoment(flag.info_requested_at, locale), flag.info_requested_by)}
+      </p>
+    );
+  }
+  return (
+    <p className="note-inline" data-testid="flag-asked">
+      {t.flagNotAsked} <Link href="/checklist">{t.chaseTitle} →</Link>
+    </p>
   );
 }

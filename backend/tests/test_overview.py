@@ -80,7 +80,7 @@ def test_case_page_next_step_matches_today(client, demo):
         assert client.get(f"{base}/cases/{case_id}").json()["next_step"] == step
 
 
-def _decide_everything(client, base, case_id, pick_rule):
+def decide_everything(client, base, case_id, pick_rule):
     """Do every step a person does on a case, so only the flag decisions are left to test.
 
     Confirm the document readings, analyse, confirm the name matches, then decide every
@@ -118,7 +118,7 @@ def test_a_flag_waiting_for_information_is_not_ready_for_the_file(client, demo):
     base = f"/api/v1/workspaces/{demo.id}"
     cases = client.get(f"{base}/cases").json()
     case2 = next(c for c in cases if c["title"].startswith("Case 2 "))
-    rule, detail = _decide_everything(client, base, case2["id"], lambda open_: open_[0]["rule_id"])
+    rule, detail = decide_everything(client, base, case2["id"], lambda open_: open_[0]["rule_id"])
     assert detail["next_step"] == "waiting_for_info"
     assert detail["waiting_flags"] >= 1 and detail["waiting_rules"] == [rule]
     assert detail["waiting_since"] is not None
