@@ -6,7 +6,7 @@ from typing import Literal
 
 from fastapi import APIRouter
 
-from app.api.deps import SessionDep, WorkspaceDep
+from app.api.deps import LocaleDep, SessionDep, WorkspaceDep
 from app.schemas.catalog import ORM
 from app.services import overview
 
@@ -43,6 +43,29 @@ class DocumentTodoOut(ORM):
     case_id: uuid.UUID | None
 
 
+class SnapshotSourceOut(ORM):
+    document_id: uuid.UUID | None
+    doc_type: str | None
+    file_name: str | None
+    value: str
+    value_as_printed: str | None
+    conflict: bool
+
+
+class SnapshotFlagOut(ORM):
+    id: uuid.UUID
+    rule_id: str
+    severity: str
+    title: str
+
+
+class DemoSnapshotOut(ORM):
+    case_id: uuid.UUID
+    question: str
+    sources: list[SnapshotSourceOut]
+    flag: SnapshotFlagOut | None
+
+
 class OverviewOut(ORM):
     suppliers: int
     products: int
@@ -56,9 +79,10 @@ class OverviewOut(ORM):
     documents_todo: list[DocumentTodoOut]
     checklist: dict[str, int]
     demo_case_id: uuid.UUID | None
+    demo_snapshot: DemoSnapshotOut | None = None
 
 
 @router.get("/workspaces/{workspace_id}/overview", response_model=OverviewOut)
-def workspace_overview(workspace: WorkspaceDep, session: SessionDep):
-    """Counts for the workspace and one suggested next step per case."""
-    return OverviewOut.model_validate(overview.build_overview(session, workspace.id))
+def workspace_overview(workspace: WorkspaceDep, session: SessionDep, locale: LocaleDep):
+    """Counts for the workspace, one suggested next step per case, and the demo snapshot."""
+    return OverviewOut.model_validate(overview.build_overview(session, workspace.id, locale=locale))

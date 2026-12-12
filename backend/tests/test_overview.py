@@ -141,3 +141,48 @@ def test_a_flag_waiting_for_information_is_not_ready_for_the_file(client, demo):
     for f in waiting:
         client.post(f"{base}/flags/{f['id']}/decision", json={"decision": "accept", "note": "ok"})
     assert client.get(f"{base}/cases/{case2['id']}").json()["next_step"] == "report"
+
+
+@requires_db
+def test_demo_snapshot_shows_one_real_conflict_from_case_2(client, demo):
+    """Home page intro: the first question where the demo case's sources disagree."""
+    base = f"/api/v1/workspaces/{demo.id}"
+    # Not analysed yet: nothing to show, the home page keeps its three points.
+    assert client.get(f"{base}/overview").json()["demo_snapshot"] is None
+
+    case2_id = client.get(f"{base}/overview").json()["demo_case_id"]
+    assert client.post(f"{base}/cases/{case2_id}/analyze").status_code == 200
+    snap = client.get(f"{base}/overview").json()["demo_snapshot"]
+    assert snap["case_id"] == case2_id
+    assert snap["question"] == "declared_origin"
+    # Documents first (certificate, declaration), your records last.
+    assert [(s["doc_type"], s["value"]) for s in snap["sources"]] == [
+        ("origin_certificate", "VN"),
+        ("origin_declaration", "VN"),
+        (None, "IE"),
+    ]
+    assert snap["sources"][-1]["document_id"] is None
+    assert all(s["conflict"] for s in snap["sources"])
+    # The flag that explains it: R003 (medium) wins over R008 (info).
+    assert snap["flag"]["rule_id"] == "R003" and snap["flag"]["severity"] == "medium"
+    assert "IE" in snap["flag"]["title"]
+
+    # The flag title follows the language picked in the app.
+    es = client.get(f"{base}/overview", headers={"Accept-Language": "es"}).json()
+    assert es["demo_snapshot"]["flag"]["title"] != snap["flag"]["title"]
+
+
+@requires_db
+def test_demo_snapshot_is_none_when_sources_agree(db_session, client, demo):
+    """A case where nothing disagrees has no snapshot (never an invented one)."""
+    import uuid
+
+    from app.db.models import InvestigationCase
+    from app.services.overview import demo_snapshot
+
+    base = f"/api/v1/workspaces/{demo.id}"
+    cases = client.get(f"{base}/cases").json()
+    case1 = next(c for c in cases if c["title"].startswith("Case 1 "))
+    assert client.post(f"{base}/cases/{case1['id']}/analyze").status_code == 200
+    case = db_session.get(InvestigationCase, uuid.UUID(case1["id"]))
+    assert demo_snapshot(db_session, case, open_flags=[]) is None

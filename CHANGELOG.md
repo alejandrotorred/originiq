@@ -337,3 +337,13 @@
 ## 2026-12-12 — Labels for the values a rule used
 - Flag card: "Values the rule used" (and "values then" on a reopened flag) now shows each input in words, in English and Spanish ("Manufacturing countries" / "Países de fabricación"), instead of the raw key. A key without a label still shows, spaced out.
 - Test: `test_rule_input_labels.py` reads the rule code and `copy.ts` and fails if any input key a rule stores lacks an English or Spanish label. 522 backend tests pass (1 skipped), ruff; frontend lint, TypeScript, production build. Checked in the browser on the D-049 check case, EN and ES.
+
+## 2026-12-12 — Home page: a real conflict from the demo case
+- The welcome block shows one real disagreement instead of describing one: "Declared origin — Sources disagree: Certificate of origin VN = Declaration of origin VN ≠ Your records IE", and the flag it raised (R003, medium) with "Open this flag". The three points become one line ("Reads the documents → Finds conflicts → You decide"); the full points come back while the demo case has not been analysed. EN + ES; on phones the cards stay in one row.
+- Backend: `GET /overview` returns `demo_snapshot` (`services/overview.py`, `demo_snapshot`): the first question in "Who says what" order where a statement has a "contradicts" link, its sources (documents by file name, your records last, at most 4) and the most serious open flag of a rule about that question (fixed map, e.g. declared origin → R002, R003, R010, R011, R008). Flag title in the requested language; Today reloads when the language changes. It never says which source is right.
+- Case page: a `#flag-…` link from another page now opens and scrolls to that flag once the case has loaded (before, only links within the page did); flags leave room for the sticky menu.
+- Tests: snapshot is empty before analysis, Case 2 gives the declared-origin conflict with R003 and a Spanish title, a case where sources agree gives none. 524 backend tests pass (1 skipped), ruff; frontend lint, TypeScript, production build. Checked in the browser: EN, ES, 375 px phone (no sideways scroll), and the link opens R003.
+
+## 2026-12-12 — Home page: shorter intro
+- The intro is one sentence that also says who OriginIQ is for (EN + ES), down from two longer ones. The "Made for… / not legal advice" line under the intro is removed: the footer already carries the legal note on every page. Text key `welcomeFor` deleted.
+- Checks: frontend lint, TypeScript; checked in the browser in EN and ES (the footer note is still there). No backend change.

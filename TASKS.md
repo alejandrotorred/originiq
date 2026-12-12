@@ -134,6 +134,16 @@ Goal: an elegant, modern interface that is easy to understand, with good transit
 - [x] 7. Check (2026-12-11): every colour pair measured (text 5.4–16.6 : 1, AA); an in-page audit on all 8 screens, EN + ES, 1024/1280 px and 375 px (contrast, sideways scroll, controls without a name); keyboard (skip link, menu, case tabs, focus ring); production build. Fixed: form field edges 1.5 → 3.3 : 1; Import data 24 px too wide on phones; tab titles stayed English; phone menu lost focus on Escape; "demo cases not loaded" flashed while loading; added "Skip to content". New screenshots 01–10 (report screenshot 05 kept: the report has its own plan), demo script updated. Not covered: a real screen reader (NVDA) and the printable report
 - The printable case report keeps its own plan (Case report v2 below) but should use the same colours and type
 
+## Home page polish (owner request 2026-12-12, from a Criterio review)
+Criterio's 5 changes for the home page, in impact order; owner picks each one.
+- [x] 1. Real conflict in the intro (2026-12-12): the overview returns `demo_snapshot` (first question where the demo case's sources disagree + the open flag that explains it; fixed rule-to-question map, no AI). Case 2 shows "Declared origin: Certificate VN = Declaration VN ≠ Your records IE" + R003 with "Open this flag". The three points shrink to one line; they come back while the demo case is not analysed. Case page now opens a `#flag-…` link coming from another page
+- [x] 2. Shorter intro text (2026-12-12): one sentence that also says who it is for ("For trade-compliance analysts. OriginIQ puts your suppliers' documents next to your own records and shows what agrees, what conflicts and what is missing."), EN + ES; the "Made for…" line is gone (the footer keeps the legal note on every page)
+- [ ] 3. Three counters, each with its "so what"; drop "Suppliers / products on file"; lead with the high flag
+- [ ] 4. One main button in the work list ("Start here" on the first row; the others outlined or links)
+- [ ] 5. Hide the "(Claude test)" check cases before the deploy; English title for the practice case
+- [ ] Idea (optional): "Try it in 3 minutes" path for first-time visitors
+- [ ] New screenshot `docs/screenshots/01-home.png` once the home page changes are done
+
 ## Next — Stage 8 part 2 (deploy)
 - [ ] First deploy + the checks in `docs/deploy.md` §3; set `FORWARDED_ALLOW_IPS` from the host's docs
 - [ ] Public link with "Demo data" label; add it to README

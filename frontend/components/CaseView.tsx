@@ -103,6 +103,18 @@ function tabFromHash(): Tab | null {
   return (TABS as readonly string[]).includes(hash) ? (hash as Tab) : null;
 }
 
+/** Open the flag named in the address (#flag-…) and scroll to it, after the Flags tab shows. */
+function openFlagFromHash() {
+  const id = window.location.hash.slice(1);
+  if (!id.startsWith("flag-")) return;
+  // Wait one frame so the Flags tab is visible before scrolling to the flag.
+  requestAnimationFrame(() => {
+    const el = document.getElementById(id);
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    el?.scrollIntoView({ block: "start" });
+  });
+}
+
 export default function CaseView({ caseId }: { caseId: string }) {
   const t = useT();
   const { workspace, error: workspaceError } = useWorkspace();
@@ -138,19 +150,21 @@ export default function CaseView({ caseId }: { caseId: string }) {
     const onHash = () => {
       const next = tabFromHash();
       if (next) setTab(next);
-      const id = window.location.hash.slice(1);
-      if (id.startsWith("flag-")) {
-        // Wait one frame so the Flags tab is visible before scrolling to the flag.
-        requestAnimationFrame(() => {
-          const el = document.getElementById(id);
-          if (el instanceof HTMLDetailsElement) el.open = true;
-          el?.scrollIntoView({ block: "start" });
-        });
-      }
+      openFlagFromHash();
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+
+  // Arriving from another page with #flag-… (e.g. the home page example): the flags
+  // exist only once the case has loaded, so open that flag then. Once per visit, not
+  // again when a language change reloads the case.
+  const flagOpened = useRef(false);
+  useEffect(() => {
+    if (!detail || flagOpened.current) return;
+    flagOpened.current = true;
+    openFlagFromHash();
+  }, [detail]);
 
   function chooseTab(next: Tab) {
     setTab(next);

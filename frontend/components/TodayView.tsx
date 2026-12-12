@@ -75,13 +75,19 @@ export default function TodayView() {
   const { workspace, error: wsError } = useWorkspace();
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const locale = useLocale();
 
+  // Reload when the language changes: the demo snapshot's flag title is backend text.
   useEffect(() => {
     if (!workspace) return;
+    let stale = false; // a newer load (other language) started: ignore this answer
     getOverview(workspace.id)
-      .then(setData)
-      .catch((err) => setError(errorText(err)));
-  }, [workspace]);
+      .then((d) => !stale && setData(d))
+      .catch((err) => !stale && setError(errorText(err)));
+    return () => {
+      stale = true;
+    };
+  }, [workspace, locale]);
 
   const welcomeHidden = useWelcomeHidden();
 
@@ -89,7 +95,10 @@ export default function TodayView() {
   // newcomer), then the "Today" title. Only the content below changes.
   const head = (
     <>
-      <Welcome demoCaseId={data ? (data.demo_case_id ?? null) : undefined} />
+      <Welcome
+        demoCaseId={data ? (data.demo_case_id ?? null) : undefined}
+        snapshot={data?.demo_snapshot ?? null}
+      />
       <PageHeader
         title={t.todayTitle}
         lead={t.todayIntro}

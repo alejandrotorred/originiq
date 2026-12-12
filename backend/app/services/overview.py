@@ -12,6 +12,10 @@ order an analyst works through a case:
                     decision is "needs more information": the case waits for someone
                     else (usually the supplier). The report can still be exported.
 6. report         - nothing waiting: the case can be exported for the file
+
+It also picks one real conflict from the demo case for the home page intro
+(`demo_snapshot`): the first question where sources disagree, and the open flag
+that explains it. It only copies what the analysis already stored.
 """
 
 import uuid
@@ -20,7 +24,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.db.models import (
     CaseEvent,
@@ -29,10 +33,12 @@ from app.db.models import (
     EntityMatchCandidate,
     ImportBatch,
     InvestigationCase,
+    OriginClaim,
     Product,
     RiskFlag,
     Supplier,
 )
+from app.i18n import DEFAULT_LOCALE, localized
 from app.services import checklist, info_requests
 from app.services.demo import SHOWCASE_CASE_TITLE
 
@@ -47,6 +53,23 @@ NEXT_STEPS = (
 # Steps where the analyst has nothing left to do on the case right now.
 DONE_FOR_NOW = ("waiting_for_info", "report")
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}
+
+# Home page snapshot: the questions in the order the case page's "Who says what"
+# grid shows them, and the rules that explain a disagreement on each one.
+SNAPSHOT_QUESTIONS = (
+    "declared_origin",
+    "manufacturer",
+    "manufacturing_country",
+    "ship_from_country",
+    "hq_country",
+)
+QUESTION_RULES: dict[str, tuple[str, ...]] = {
+    "declared_origin": ("R002", "R003", "R010", "R011", "R008"),
+    "manufacturer": ("R004",),
+    "manufacturing_country": ("R011",),
+    "ship_from_country": ("R008",),
+}
+SNAPSHOT_MAX_SOURCES = 4
 
 
 @dataclass
@@ -91,6 +114,36 @@ class DocumentTodo:
 
 
 @dataclass
+class SnapshotSource:
+    """One source's answer to the snapshot question."""
+
+    document_id: uuid.UUID | None  # None: your own records (master data)
+    doc_type: str | None
+    file_name: str | None
+    value: str
+    value_as_printed: str | None
+    conflict: bool  # another source says something else
+
+
+@dataclass
+class SnapshotFlag:
+    id: uuid.UUID
+    rule_id: str
+    severity: str
+    title: str
+
+
+@dataclass
+class DemoSnapshot:
+    """One real disagreement from the demo case, for the home page intro."""
+
+    case_id: uuid.UUID
+    question: str  # a claim type, e.g. "declared_origin"
+    sources: list[SnapshotSource]
+    flag: SnapshotFlag | None
+
+
+@dataclass
 class Overview:
     suppliers: int = 0
     products: int = 0
@@ -106,6 +159,72 @@ class Overview:
     checklist: dict[str, int] = field(default_factory=dict)
     # The demo case the home page offers to open; None when it is not loaded.
     demo_case_id: uuid.UUID | None = None
+    # One conflict from the demo case; None until the demo case is analysed.
+    demo_snapshot: DemoSnapshot | None = None
+
+
+def demo_snapshot(
+    session: Session,
+    case: InvestigationCase,
+    open_flags: list[RiskFlag],
+    locale: str = DEFAULT_LOCALE,
+) -> DemoSnapshot | None:
+    """The first question (in grid order) where the case's sources disagree.
+
+    A source "disagrees" when the analysis stored a "contradicts" link on its
+    statement. Documents come first (by file name), your records last. The flag
+    is the most serious open flag of a rule about that question, if any.
+    Returns None when nothing disagrees (or the case was never analysed).
+    """
+    claims = list(
+        session.scalars(
+            select(OriginClaim)
+            .where(OriginClaim.case_id == case.id)
+            .options(selectinload(OriginClaim.evidence), selectinload(OriginClaim.document))
+        )
+    )
+
+    def contradicted(c: OriginClaim) -> bool:
+        return any(ev.relation == "contradicts" for ev in c.evidence)
+
+    for question in SNAPSHOT_QUESTIONS:
+        rows = [c for c in claims if c.claim_type == question]
+        if any(contradicted(c) for c in rows):
+            break
+    else:
+        return None
+
+    rows.sort(key=lambda c: (c.document is None, c.document.file_name if c.document else ""))
+    sources = [
+        SnapshotSource(
+            document_id=c.document_id,
+            doc_type=c.document.doc_type if c.document else None,
+            file_name=c.document.file_name if c.document else None,
+            value=c.value,
+            value_as_printed=c.value_as_printed,
+            conflict=contradicted(c),
+        )
+        for c in rows[:SNAPSHOT_MAX_SOURCES]
+    ]
+    rules = QUESTION_RULES.get(question, ())
+    flag = min(
+        (f for f in open_flags if f.rule_id in rules),
+        key=lambda f: (SEVERITY_ORDER.get(f.severity, 9), rules.index(f.rule_id)),
+        default=None,
+    )
+    return DemoSnapshot(
+        case_id=case.id,
+        question=question,
+        sources=sources,
+        flag=SnapshotFlag(
+            id=flag.id,
+            rule_id=flag.rule_id,
+            severity=flag.severity,
+            title=localized(flag.title, flag.title_msg, locale),
+        )
+        if flag
+        else None,
+    )
 
 
 def _count(session: Session, query) -> int:
@@ -167,7 +286,12 @@ def next_step(
     return "report"
 
 
-def build_overview(session: Session, workspace_id: uuid.UUID, on: date | None = None) -> Overview:
+def build_overview(
+    session: Session,
+    workspace_id: uuid.UUID,
+    on: date | None = None,
+    locale: str = DEFAULT_LOCALE,
+) -> Overview:
     ws = workspace_id
     out = Overview(
         suppliers=_count(session, select(Supplier.id).where(Supplier.workspace_id == ws)),
@@ -241,6 +365,7 @@ def build_overview(session: Session, workspace_id: uuid.UUID, on: date | None = 
         waiting = waiting_for_info(session, open_flags)
         if case.title == SHOWCASE_CASE_TITLE:
             out.demo_case_id = case.id
+            out.demo_snapshot = demo_snapshot(session, case, open_flags, locale)
         out.cases_todo.append(
             CaseTodo(
                 id=case.id,

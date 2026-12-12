@@ -548,7 +548,7 @@ button.secondary.danger:hover:not(:disabled) { background: var(--high-bg); borde
 .dimension { background: var(--surface-2); border: 0; border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); }
 .dimension-head { align-items: center; display: flex; gap: var(--space-2); justify-content: space-between; margin-bottom: var(--space-1); }
 .dimension-limit { margin-top: var(--space-2); }
-.flag { background: var(--surface); border: 1px solid var(--line); border-left-width: 3px; transition: box-shadow 160ms var(--ease); border-radius: var(--radius-sm); margin-bottom: var(--space-2); padding: var(--space-2) var(--space-3); }
+.flag { background: var(--surface); border: 1px solid var(--line); border-left-width: 3px; transition: box-shadow 160ms var(--ease); border-radius: var(--radius-sm); margin-bottom: var(--space-2); padding: var(--space-2) var(--space-3); scroll-margin-top: 80px; }
 .flag-high { border-left-color: var(--high-fg); }
 .flag-medium { border-left-color: var(--medium-fg); }
 .flag-low { border-left-color: var(--line-strong); }
@@ -577,6 +577,34 @@ button.secondary.danger:hover:not(:disabled) { background: var(--high-bg); borde
 .welcome-points { display: grid; gap: var(--space-2); list-style: none; margin: 0 0 var(--space-4); padding: 0; }
 .welcome-points li { border-left: 2px solid var(--line); color: var(--ink-2); padding-left: var(--space-3); }
 .welcome-points strong { color: var(--ink); }
+.welcome-steps { color: var(--ink-2); font-size: var(--text-sm); font-weight: 500; margin: 0; }
+
+/* Home intro: one real conflict from the demo case */
+.snapshot { background: var(--surface-2); border-radius: var(--radius-sm); margin: 0 0 var(--space-4); padding: var(--space-4); }
+.snapshot-head { display: grid; gap: var(--space-1); margin-bottom: var(--space-3); }
+.snapshot-head .muted { font-size: var(--text-sm); }
+.snapshot-question { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.snapshot-sources { align-items: stretch; display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.snapshot-item { align-items: stretch; display: flex; gap: var(--space-2); }
+.snapshot-card { align-content: start; background: var(--surface); border-radius: var(--radius-sm); box-shadow: var(--shadow); display: grid; gap: 2px; min-width: 9.5rem; padding: var(--space-3) var(--space-4); }
+.snapshot-source { color: var(--ink-2); font-size: var(--text-sm); }
+.snapshot-value { font-size: var(--text-xl); font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: -0.01em; }
+.snapshot-printed { font-size: var(--text-xs); }
+.snapshot-sep { align-self: center; color: var(--ink-2); font-size: var(--text-lg); font-weight: 600; text-align: center; width: 1.25rem; }
+.snapshot-sep.differs { color: var(--high-fg); }
+.snapshot-flag { font-size: var(--text-sm); line-height: 1.7; margin: var(--space-3) 0 0; }
+.snapshot-flag a { white-space: nowrap; }
+/* Phone: keep the sources in one row, smaller, so the example stays one glance */
+@media (max-width: 520px) {
+  .snapshot { padding: var(--space-3); }
+  .snapshot-sources { flex-wrap: nowrap; gap: var(--space-1); }
+  .snapshot-item { flex: 1 1 0; gap: var(--space-1); min-width: 0; }
+  .snapshot-card { flex: 1; min-width: 0; padding: var(--space-2); }
+  .snapshot-source { font-size: var(--text-xs); line-height: 1.3; }
+  .snapshot-value { font-size: var(--text-lg); }
+  .snapshot-printed { display: none; }
+  .snapshot-sep { font-size: var(--text-md); width: 0.75rem; }
+}
 .welcome-actions { align-content: start; display: grid; gap: var(--space-2); }
 .welcome-actions .muted { margin-bottom: var(--space-2); }
 .welcome-hide { font-size: var(--text-sm); justify-self: start; margin-top: var(--space-2); }

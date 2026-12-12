@@ -855,6 +855,22 @@ export type Overview = {
   checklist: Record<ChecklistStatus, number>;
   /** The demo case the home page offers to open; null when it is not loaded. */
   demo_case_id: string | null;
+  /** One real conflict from the demo case for the home intro; null until it is analysed. */
+  demo_snapshot?: DemoSnapshot | null;
+};
+
+export type DemoSnapshot = {
+  case_id: string;
+  question: ClaimType;
+  sources: {
+    document_id: string | null; // null: your own records
+    doc_type: string | null;
+    file_name: string | null;
+    value: string;
+    value_as_printed: string | null;
+    conflict: boolean;
+  }[];
+  flag: { id: string; rule_id: string; severity: Severity; title: string } | null;
 };
 
 export function getOverview(workspaceId: string): Promise<Overview> {
