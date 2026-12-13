@@ -347,3 +347,9 @@
 ## 2026-12-12 — Home page: shorter intro
 - The intro is one sentence that also says who OriginIQ is for (EN + ES), down from two longer ones. The "Made for… / not legal advice" line under the intro is removed: the footer already carries the legal note on every page. Text key `welcomeFor` deleted.
 - Checks: frontend lint, TypeScript; checked in the browser in EN and ES (the footer note is still there). No backend change.
+
+## 2026-12-12 — Home page polish 3–5: counters, one main button, test material hidden
+- Today shows three counters instead of four, most serious first: "High flags open" (with the total of open flags), "Cases needing work", "Document fields to check". Each has a line saying why the number matters, or that all is clear (EN + ES). "Suppliers / products on file" is gone. On phones the three stack in one column.
+- Work list: the first "To do" row (the list is already sorted most serious first) is marked "Start here" and has the only filled button; the other rows' buttons are outlined.
+- Local database only (a deploy loads `load-demo` and never had these): the three "(Claude test)" check cases are archived (audited, reversible with "Show archived"); the practice case is renamed "Practice: hydraulic hose from Altamira" (audit entry `case.rename`). The practice guide and demo script are updated.
+- Checks: frontend lint, TypeScript, production build. Browser: EN and ES, 1280 px and 375 px (no sideways scroll). No backend code change; no frontend unit-test runner exists yet (Playwright waits for owner approval).

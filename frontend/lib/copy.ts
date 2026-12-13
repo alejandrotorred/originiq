@@ -618,10 +618,20 @@ const en = {
   todayTitle: "Today",
   todayIntro: "What needs your attention. Work from the top down: each case shows the one thing to do next.",
   todayLoading: "Loading your work list…",
+  todayStatHigh: "High flags open",
+  // The "so what" under each counter: why the number matters, or that all is clear.
+  todayStatHighSub: (high: number, open: number) =>
+    high
+      ? `Origin evidence is missing or in conflict: look at these first. ${open} open flag${open === 1 ? "" : "s"} in total.`
+      : open
+        ? `No high flags. ${open} lower flag${open === 1 ? " is" : "s are"} still open.`
+        : "No open flags.",
   todayStatCases: "Cases needing work",
-  todayStatFlags: "Open flags",
+  todayStatCasesSub: (n: number): string => (n ? "Each row in your work list shows the next step." : "Nothing is waiting for you."),
   todayStatFields: "Document fields to check",
-  todayStatMaster: "Suppliers / products on file",
+  todayStatFieldsSub: (n: number): string =>
+    n ? "Values read from PDFs that no one has confirmed yet." : "Every value read from a PDF has been checked.",
+  todayStartHere: "Start here",
   todayWorkList: "Your work list",
   todayWorkListEmpty: "No cases yet. Create one in Cases once your documents are uploaded.",
   todayAllDone: "Nothing waiting. Every case is ready for its report.",
@@ -1432,10 +1442,19 @@ const es: Copy = {
   todayTitle: "Hoy",
   todayIntro: "Lo que necesita tu atención. Trabaja de arriba abajo: cada caso muestra lo único que toca hacer ahora.",
   todayLoading: "Cargando tu lista de trabajo…",
+  todayStatHigh: "Alertas altas abiertas",
+  todayStatHighSub: (high: number, open: number) =>
+    high
+      ? `Falta evidencia de origen o se contradice: revisa estas primero. ${open} alerta${open === 1 ? "" : "s"} abierta${open === 1 ? "" : "s"} en total.`
+      : open
+        ? `Ninguna alerta alta. ${open === 1 ? "Sigue abierta 1 alerta menor" : `Siguen abiertas ${open} alertas menores`}.`
+        : "No hay alertas abiertas.",
   todayStatCases: "Casos con trabajo pendiente",
-  todayStatFlags: "Alertas abiertas",
+  todayStatCasesSub: (n: number): string => (n ? "Cada fila de tu lista de trabajo muestra el siguiente paso." : "No tienes nada pendiente."),
   todayStatFields: "Campos de documentos por revisar",
-  todayStatMaster: "Proveedores / productos registrados",
+  todayStatFieldsSub: (n: number): string =>
+    n ? "Valores leídos de los PDF que nadie ha confirmado aún." : "Todos los valores leídos de los PDF están revisados.",
+  todayStartHere: "Empieza aquí",
   todayWorkList: "Tu lista de trabajo",
   todayWorkListEmpty: "Aún no hay casos. Crea uno en Casos cuando hayas subido los documentos.",
   todayAllDone: "Nada pendiente. Todos los casos están listos para su informe.",

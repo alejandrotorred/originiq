@@ -380,7 +380,9 @@ details > summary { cursor: pointer; }
 /* Stat tiles (Today, Checklist) */
 .stats { display: grid; gap: var(--space-3); grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .stats-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 800px) { .stats, .stats-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .stats-3 { grid-template-columns: 1fr; } }
 .stat { background: var(--surface); border: 0; border-radius: var(--radius); box-shadow: var(--shadow); padding: calc(var(--space-4) + 12px) var(--space-5) var(--space-4); position: relative; }
 .stat::before { border-radius: var(--radius-pill); content: ""; height: 4px; left: var(--space-5); position: absolute; top: var(--space-4); width: 20px; }
 .stat-good::before { background: var(--ok-fg); }
@@ -640,6 +642,8 @@ button.secondary.danger:hover:not(:disabled) { background: var(--high-bg); borde
 .today-main > h2 + .today-sub { margin-top: 0; }
 .todo-list-quiet .todo { padding-bottom: var(--space-2); padding-top: var(--space-2); }
 .todo-list-quiet .todo-title { font-weight: 500; }
+/* "Start here" on the first work-list row (the only filled button on Today). */
+.start-here { color: var(--accent); display: block; font-size: var(--text-xs); font-weight: 600; margin-bottom: 2px; }
 .today-counts { display: grid; gap: var(--space-2); list-style: none; margin: 0 0 var(--space-3); padding: 0; }
 .today-counts li { align-items: center; display: flex; gap: var(--space-2); }
 .today-counts .pill { font-variant-numeric: tabular-nums; justify-content: center; min-width: 2rem; }

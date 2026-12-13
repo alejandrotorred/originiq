@@ -140,9 +140,9 @@ Goal: an elegant, modern interface that is easy to understand, with good transit
 Criterio's 5 changes for the home page, in impact order; owner picks each one.
 - [x] 1. Real conflict in the intro (2026-12-12): the overview returns `demo_snapshot` (first question where the demo case's sources disagree + the open flag that explains it; fixed rule-to-question map, no AI). Case 2 shows "Declared origin: Certificate VN = Declaration VN ≠ Your records IE" + R003 with "Open this flag". The three points shrink to one line; they come back while the demo case is not analysed. Case page now opens a `#flag-…` link coming from another page
 - [x] 2. Shorter intro text (2026-12-12): one sentence that also says who it is for ("For trade-compliance analysts. OriginIQ puts your suppliers' documents next to your own records and shows what agrees, what conflicts and what is missing."), EN + ES; the "Made for…" line is gone (the footer keeps the legal note on every page)
-- [ ] 3. Three counters, each with its "so what"; drop "Suppliers / products on file"; lead with the high flag
-- [ ] 4. One main button in the work list ("Start here" on the first row; the others outlined or links)
-- [ ] 5. Hide the "(Claude test)" check cases before the deploy; English title for the practice case
+- [x] 3. Three counters, each with its "so what" (2026-12-12): "High flags open" first (+ the total open), "Cases needing work", "Document fields to check"; each has a line saying why it matters, or that all is clear; "Suppliers / products on file" is gone. On phones the three stack
+- [x] 4. One main button in the work list (2026-12-12): the first "To do" row (the list is sorted most serious first) has "Start here" and the only filled button; the others are outlined
+- [x] 5. Test material hidden (2026-12-12, local database only; a deploy starts from `load-demo` and never had them): the three "(Claude test)" check cases are archived (audited; "Show archived" in Cases brings them back), the practice case is now "Practice: hydraulic hose from Altamira" (audited rename); the practice guide uses the English title
 - [ ] Idea (optional): "Try it in 3 minutes" path for first-time visitors
 - [ ] New screenshot `docs/screenshots/01-home.png` once the home page changes are done
 

@@ -7,7 +7,7 @@ For a reviewer or hiring manager. All data is fictional. Times are targets.
 | Time | Screen | Do | Say |
 |---|---|---|---|
 | 0:00 | Today (home) | Point at the "Demo data" banner and the welcome block, then the four counters. | "OriginIQ helps a trade-compliance analyst check where a product is really made. Everything is synthetic demo data, and it never decides origin: a person does." |
-| 0:20 | Cases | Show the three demo cases and the flag badges by severity (the "Claude test" check cases can be ignored). | "Three ready-made cases: one clean, one with a trader in the middle, one with conflicting paperwork." |
+| 0:20 | Cases | Show the three demo cases and the flag badges by severity. | "Three ready-made cases: one clean, one with a trader in the middle, one with conflicting paperwork." |
 | 0:40 | Case 2 | Click **Open the demo case**. Point at **Next step** and the **Case at a glance** column. | "The case says what to do next, and gives five separate views instead of one score, each showing what it is based on." |
 | 1:10 | Case 2 → **Who says what** tab | Show head office IE, ship-from NL, declared origin VN, each column one source. | "The classic mistake is to take the seller's country as the origin. Here the seller is Irish, goods ship from Rotterdam, the certificate says Vietnam. Each value keeps its own source." |
 | 1:40 | Case 2 → **Flags** tab | Open **R004**. Read "Fires when", the values used and the two evidence lines. Click **open** on one. | "Every flag stores the rule id and version, the values it used and the exact text it relied on." (The document page opens with the field highlighted.) |

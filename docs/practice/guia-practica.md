@@ -111,7 +111,7 @@ en la vida real?
 
 **Dónde:** menú **Casos**.
 
-1. En **Nuevo caso**: título `Práctica — manguera hidráulica de Altamira`, proveedor
+1. En **Nuevo caso**: título `Practice: hydraulic hose from Altamira` (en inglés: lo verá cualquiera que abra la app), proveedor
    `P-101` (Altamira), producto `PX-5001`. Pulsa **Crear caso**.
 2. Dentro del caso, en **Adjuntar un documento**, adjunta los tres PDF.
 3. Pulsa **Analizar caso**.

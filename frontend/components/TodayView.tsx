@@ -4,7 +4,8 @@
 // the single next step (worked out by the backend, services/overview.py), so a
 // person never has to guess where to continue.
 //
-// Layout (Stage 8.5 step 6): counters that link to their screen, then two
+// Layout (Stage 8.5 step 6, home polish 2026-12-12): three counters that link to
+// their screen, each with a line saying why it matters, then two
 // columns. Left: the work list, split into "To do" and "Ready for the file".
 // Under it, how the work flows. Right: supplier documents and documents to
 // check (grouped by case). Nothing here decides anything; it only counts and links.
@@ -22,7 +23,6 @@ import { errorText, useWorkspace } from "@/lib/useWorkspace";
 
 // What the Today card shows from the checklist: the states that need action first.
 const CHECKLIST_SHOWN: ChecklistStatus[] = ["expired", "missing", "due_soon", "ok"];
-const SEVERITIES = ["high", "medium", "low", "info"] as const;
 
 // Which case tab the row's button opens (the case page reads the tab from the address hash).
 const STEP_TAB: Record<NextStep, string> = {
@@ -128,14 +128,30 @@ export default function TodayView() {
   const needWork = data.cases_todo.filter((c) => c.next_step !== "report" && c.next_step !== "waiting_for_info");
   const waiting = data.cases_todo.filter((c) => c.next_step === "waiting_for_info");
   const ready = data.cases_todo.filter((c) => c.next_step === "report");
-  const flagMix = SEVERITIES.filter((s) => data.flags_by_severity[s])
-    .map((s) => `${data.flags_by_severity[s]} ${t.severities[s]}`)
-    .join(" · ");
+  // Three counters, most serious first; each says why its number matters (the "so what").
+  const high = data.flags_by_severity.high ?? 0;
   const stats = [
-    { href: "/cases", label: t.todayStatCases, value: needWork.length, tone: needWork.length ? "warn" : "good" },
-    { href: "/cases", label: t.todayStatFlags, value: data.open_flags, tone: data.open_flags ? "bad" : "good", sub: flagMix },
-    { href: "/documents", label: t.todayStatFields, value: data.fields_to_review, tone: data.fields_to_review ? "warn" : "good" },
-    { href: "/imports", label: t.todayStatMaster, value: `${data.suppliers} / ${data.products}`, tone: "idle" },
+    {
+      href: "/cases",
+      label: t.todayStatHigh,
+      value: high,
+      tone: high ? "bad" : data.open_flags ? "warn" : "good",
+      sub: t.todayStatHighSub(high, data.open_flags),
+    },
+    {
+      href: "/cases",
+      label: t.todayStatCases,
+      value: needWork.length,
+      tone: needWork.length ? "warn" : "good",
+      sub: t.todayStatCasesSub(needWork.length),
+    },
+    {
+      href: "/documents",
+      label: t.todayStatFields,
+      value: data.fields_to_review,
+      tone: data.fields_to_review ? "warn" : "good",
+      sub: t.todayStatFieldsSub(data.fields_to_review),
+    },
   ];
   const docGroups = groupDocuments(data.documents_todo, data.cases_todo);
 
@@ -144,7 +160,7 @@ export default function TodayView() {
 
   return page(
     <>
-      <section className="stats" aria-label={t.todayTitle}>
+      <section className="stats stats-3" aria-label={t.todayTitle}>
         {stats.map((s) => (
           <Link key={s.label} href={s.href} className={`stat stat-link stat-${s.tone}`}>
             <span className="stat-value">{s.value}</span>
@@ -166,9 +182,12 @@ export default function TodayView() {
                   <p className="note compact">{t.todayAllDone}</p>
                 ) : (
                   <ul className="todo-list">
-                    {needWork.map((c) => (
-                      <li key={c.id} className={`todo todo-${c.next_step}`}>
+                    {/* The list is sorted most serious first, so only the first row gets the
+                        one filled button and the "Start here" mark; the others are outlined. */}
+                    {needWork.map((c, i) => (
+                      <li key={c.id} className={`todo todo-${c.next_step}${i === 0 ? " todo-first" : ""}`}>
                         <div className="todo-main">
+                          {i === 0 && <span className="start-here">{t.todayStartHere}</span>}
                           <Link href={`/cases/${c.id}`} className="todo-title">{c.title}</Link>
                           <PeriodTag c={c} />
                           {/* The button names the step; the line says how much is left. */}
@@ -176,7 +195,10 @@ export default function TodayView() {
                         </div>
                         <div className="todo-side">
                           {flagBadge(c)}
-                          <Link href={`/cases/${c.id}${STEP_TAB[c.next_step]}`} className="button-link small-btn">
+                          <Link
+                            href={`/cases/${c.id}${STEP_TAB[c.next_step]}`}
+                            className={`button-link small-btn${i === 0 ? "" : " secondary"}`}
+                          >
                             {t.nextStepActions[c.next_step]}
                           </Link>
                         </div>
@@ -184,7 +206,7 @@ export default function TodayView() {
                     ))}
                   </ul>
                 )}
-  
+
                 {waiting.length > 0 && (
                   <>
                     <h3 className="today-sub">{t.todayWaiting(waiting.length)}</h3>
@@ -218,7 +240,7 @@ export default function TodayView() {
                         <li key={c.id} className="todo todo-report">
                           <div className="todo-main">
                             <Link href={`/cases/${c.id}`} className="todo-title">{c.title}</Link>
-                          <PeriodTag c={c} />
+                            <PeriodTag c={c} />
                             <div className="todo-step">{t.todayStepDetail(c.next_step, c)}</div>
                           </div>
                           <div className="todo-side">
