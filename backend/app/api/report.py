@@ -45,6 +45,7 @@ def case_report(
         report.case_timeline(session, case),
         datetime.now(UTC),
         locale,
+        report.printed_identifiers(session, case),
     )
     headers = dict(REPORT_HEADERS)
     if download:

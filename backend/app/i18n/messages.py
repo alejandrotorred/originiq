@@ -230,6 +230,98 @@ EN: dict[str, str] = {
         "which is right."
     ),
     # -------------------------------------------------- printable report
+    "rep.oneline": (
+        "Not a legal origin determination: this report shows what the sources state and "
+        "what the rules found. Only a reviewer's decision establishes origin."
+    ),
+    "rep.sec.snapshot": "Snapshot",
+    "rep.sec.actions": "Actions",
+    "rep.sec.matrix": "What the sources say (not a decision)",
+    "rep.sec.rule_results": "Rules and their results",
+    "rep.sec.appendix": "Technical appendix",
+    "rep.appendix.note": (
+        "How the findings were produced: the summary text, case facts, every statement "
+        "with its source, the files and the full audit trail."
+    ),
+    "rep.src.your_records": "your master data ({label})",
+    "rep.act.asked": "supplier asked on {date}",
+    "rep.act.not_asked": "not asked yet",
+    "rep.who.the_supplier": "The supplier",
+    "rep.who.supplier": "Supplier: {name}",
+    "rep.who.master": "Your master data team (internal)",
+    "rep.who.you": "You: check the reading in the document",
+    "rep.state.add_documents": "Open: no documents in the case yet",
+    "rep.state.review_fields": (
+        "Open: readings from the documents and name matches still to be checked"
+    ),
+    "rep.state.analyse": "Open: needs an analysis run (something changed since the last one)",
+    "rep.state.review_flags": "Open: {n} flag(s) not reviewed yet",
+    "rep.state.waiting_for_info": "Open: waiting for {who} to answer ({rules}), {asked}",
+    "rep.state.report": "Every flag has a decision; no analyst's conclusion recorded yet",
+    "rep.state.concluded": "Ready for the file: conclusion recorded by {who} on {date}",
+    "rep.state.archived": "(archived)",
+    "rep.risk.not_analyzed": "Not known: the case has not been analysed",
+    "rep.risk.none": "No open flags",
+    "rep.risk.level": "{sev}, from the highest open flag: {rule} {title}",
+    "rep.snap.status": "Status",
+    "rep.snap.risk": "Risk level",
+    "rep.snap.how": (
+        "Risk level = the severity of the most serious open flag (a fixed rule, no "
+        "score). The lines above are fixed templates filled with the case data; they cite "
+        "their sources."
+    ),
+    "rep.snap.value_sources": "{value} according to {sources}",
+    "rep.snap.origin_none": "No source states a declared origin.",
+    "rep.snap.origin_conflict": "Sources disagree on the declared origin: {parts}.",
+    "rep.snap.origin_one": (
+        "Only one source states a declared origin: {value} according to {sources}."
+    ),
+    "rep.snap.origin_agree": "All {n} sources that state a declared origin agree: {parts}.",
+    "rep.snap.other_conflicts": "Sources also disagree on: {names}.",
+    "rep.snap.no_other_conflicts": "No other question is in conflict between the sources.",
+    "rep.snap.flags": "{n} open flag(s), {u} not reviewed yet: see Actions.",
+    "rep.snap.no_flags": "No open flags in the current evidence.",
+    "rep.snap.concl": "Analyst's conclusion ({who}, {date}): {country}, {kind}.",
+    "rep.snap.no_concl": "No analyst's conclusion recorded: the origin is not established.",
+    "rep.act.r005": (
+        "No cross-reference document: {doc} shows part number {part}, which is none of "
+        "your identifiers for this product ({ours})"
+    ),
+    "rep.act.r005_action": (
+        "Ask for a cross-reference (equivalence) table that links their part number to yours."
+    ),
+    "rep.act.normalised": "Compared after normalising: {ids}",
+    "rep.act.missing": "No {type} in the case",
+    "rep.act.impact_bom": "Recommended, depends on use: needed for preferential origin",
+    "rep.act.impact_rec": "Recommended, depends on use",
+    "rep.act.impact_needed": "Needed to compare the sources",
+    "rep.act.request_rec": "Request it if this product's use needs it.",
+    "rep.act.request": "Request it.",
+    "rep.act.missing_state": "Missing",
+    "rep.th.gap": "Gap",
+    "rep.th.impact": "Impact",
+    "rep.th.action": "Action",
+    "rep.th.ask": "Who to ask",
+    "rep.th.state": "Status",
+    "rep.th.question": "Question",
+    "rep.th.stated": "Stated value and source",
+    "rep.th.result": "Result",
+    "rep.actions.none": "Nothing to ask: no open flags and no missing evidence.",
+    "rep.actions.other": "Other open points",
+    "rep.matrix.note": (
+        "Each line is what a source states, not a decision. Only the analyst's conclusion "
+        "can establish origin."
+    ),
+    "rep.matrix.agree": "agree",
+    "rep.matrix.conflict": "conflict",
+    "rep.matrix.one": "one source",
+    "rep.matrix.none": "no source",
+    "rep.rr.not_run": "Not run (no analysis yet)",
+    "rep.rr.not_fired": "Not fired",
+    "rep.rr.open": "Open ({n}): {states}",
+    "rep.rr.resolved": "Resolved ({n}): {why}",
+    "rep.flag.current": "Current decision",
+    "rep.flag.earlier": "{n} earlier decision(s) (all kept in the audit trail)",
     "rep.demo": "Demo data — all companies, products and documents are fictional.",
     "rep.caveat": (
         "Reviewer caveat: this report organises what the sources say and what the rules "
@@ -242,18 +334,18 @@ EN: dict[str, str] = {
     "rep.no_subject": "not set",
     "rep.never": "never",
     "rep.none": "none",
-    "rep.title": "{app} case report · {case}",
-    "rep.header": "{app} · Case report",
-    "rep.sec.summary": "Summary",
+    "rep.title": "{app} origin evidence review · {case}",
+    "rep.header": "{app} · Origin evidence review",
+    "rep.sec.summary": "Summary text",
     "rep.sec.conclusion": "Analyst's conclusion",
     "rep.sec.facts": "Case facts",
     "rep.sec.dashboard": "Case dashboard",
     "rep.sec.flags": "Flags",
-    "rep.sec.claims": "Origin statements and evidence",
+    "rep.sec.claims": "Origin statements in detail",
     "rep.sec.gaps": "Gaps and open questions",
     "rep.sec.sources": "Sources",
     "rep.sec.rules": "Rules run",
-    "rep.sec.history": "Case history",
+    "rep.sec.history": "Audit trail",
     "rep.gaps.none": "No gaps recorded.",
     "rep.fact.supplier": "Supplier",
     "rep.fact.product": "Product",
@@ -342,7 +434,7 @@ EN: dict[str, str] = {
     "rep.src.no_master": "No master-data statements used.",
     "rep.claim.hq_country": "Head office",
     "rep.claim.operating_country": "Operating site",
-    "rep.claim.ship_from_country": "Ship-from",
+    "rep.claim.ship_from_country": "Country of dispatch (ship-from)",
     "rep.claim.manufacturing_country": "Manufacturing site",
     "rep.claim.declared_origin": "Declared origin",
     "rep.claim.manufacturer": "Manufacturer",
@@ -873,6 +965,99 @@ ES: dict[str, str] = {
         "que explicarlo. OriginIQ no decide cuál es el correcto."
     ),
     # -------------------------------------------------- printable report
+    "rep.oneline": (
+        "No es una determinación legal del origen: este informe muestra lo que dicen las "
+        "fuentes y lo que encontraron las reglas. Solo la decisión de un revisor "
+        "establece el origen."
+    ),
+    "rep.sec.snapshot": "Resumen ejecutivo",
+    "rep.sec.actions": "Acciones",
+    "rep.sec.matrix": "Lo que dicen las fuentes (no es una decisión)",
+    "rep.sec.rule_results": "Reglas y sus resultados",
+    "rep.sec.appendix": "Anexo técnico",
+    "rep.appendix.note": (
+        "Cómo se obtuvieron los resultados: el texto del resumen, los datos del caso, "
+        "cada afirmación con su fuente, los archivos y el registro de auditoría completo."
+    ),
+    "rep.src.your_records": "sus datos maestros ({label})",
+    "rep.act.asked": "se preguntó al proveedor el {date}",
+    "rep.act.not_asked": "aún no se ha preguntado",
+    "rep.who.the_supplier": "El proveedor",
+    "rep.who.supplier": "Proveedor: {name}",
+    "rep.who.master": "Su equipo de datos maestros (interno)",
+    "rep.who.you": "Usted: compruebe la lectura en el documento",
+    "rep.state.add_documents": "Abierto: el caso aún no tiene documentos",
+    "rep.state.review_fields": (
+        "Abierto: faltan por revisar lecturas de los documentos y coincidencias de nombres"
+    ),
+    "rep.state.analyse": "Abierto: hay que analizarlo (algo cambió desde el último análisis)",
+    "rep.state.review_flags": "Abierto: {n} alerta(s) sin revisar",
+    "rep.state.waiting_for_info": "Abierto: esperando la respuesta de {who} ({rules}), {asked}",
+    "rep.state.report": "Todas las alertas tienen decisión; aún no hay conclusión del analista",
+    "rep.state.concluded": "Listo para archivar: conclusión registrada por {who} el {date}",
+    "rep.state.archived": "(archivado)",
+    "rep.risk.not_analyzed": "Desconocido: el caso no se ha analizado",
+    "rep.risk.none": "No hay alertas abiertas",
+    "rep.risk.level": "{sev}, según la alerta abierta más grave: {rule} {title}",
+    "rep.snap.status": "Estado",
+    "rep.snap.risk": "Nivel de riesgo",
+    "rep.snap.how": (
+        "Nivel de riesgo = la gravedad de la alerta abierta más seria (una regla fija, "
+        "sin puntuación). Las líneas de arriba son plantillas fijas rellenadas con los "
+        "datos del caso y citan sus fuentes."
+    ),
+    "rep.snap.value_sources": "{value} según {sources}",
+    "rep.snap.origin_none": "Ninguna fuente indica un origen declarado.",
+    "rep.snap.origin_conflict": "Las fuentes no coinciden en el origen declarado: {parts}.",
+    "rep.snap.origin_one": "Solo una fuente indica un origen declarado: {value} según {sources}.",
+    "rep.snap.origin_agree": "Las {n} fuentes que indican un origen declarado coinciden: {parts}.",
+    "rep.snap.other_conflicts": "Las fuentes tampoco coinciden en: {names}.",
+    "rep.snap.no_other_conflicts": "Ninguna otra pregunta está en conflicto entre las fuentes.",
+    "rep.snap.flags": "{n} alerta(s) abierta(s), {u} sin revisar: vea Acciones.",
+    "rep.snap.no_flags": "No hay alertas abiertas con las pruebas actuales.",
+    "rep.snap.concl": "Conclusión del analista ({who}, {date}): {country}, {kind}.",
+    "rep.snap.no_concl": "No hay conclusión del analista: el origen no está establecido.",
+    "rep.act.r005": (
+        "Falta un documento de equivalencias: {doc} muestra el número de pieza {part}, "
+        "que no es ninguno de sus identificadores para este producto ({ours})"
+    ),
+    "rep.act.r005_action": (
+        "Pida una tabla de equivalencias que relacione su número de pieza con el de ustedes."
+    ),
+    "rep.act.normalised": "Comparado tras normalizar: {ids}",
+    "rep.act.missing": "No hay {type} en el caso",
+    "rep.act.impact_bom": "Recomendable, según el uso: necesaria para el origen preferencial",
+    "rep.act.impact_rec": "Recomendable, según el uso",
+    "rep.act.impact_needed": "Necesario para comparar las fuentes",
+    "rep.act.request_rec": "Solicítelo si el uso de este producto lo requiere.",
+    "rep.act.request": "Solicítelo.",
+    "rep.act.missing_state": "Falta",
+    "rep.th.gap": "Carencia",
+    "rep.th.impact": "Impacto",
+    "rep.th.action": "Acción",
+    "rep.th.ask": "A quién preguntar",
+    "rep.th.state": "Estado",
+    "rep.th.question": "Pregunta",
+    "rep.th.stated": "Valor indicado y fuente",
+    "rep.th.result": "Resultado",
+    "rep.actions.none": "Nada que preguntar: no hay alertas abiertas ni faltan pruebas.",
+    "rep.actions.other": "Otros puntos abiertos",
+    "rep.matrix.note": (
+        "Cada línea es lo que indica una fuente, no una decisión. Solo la conclusión del "
+        "analista puede establecer el origen."
+    ),
+    "rep.matrix.agree": "coinciden",
+    "rep.matrix.conflict": "conflicto",
+    "rep.matrix.one": "una fuente",
+    "rep.matrix.none": "sin fuente",
+    "rep.rr.not_run": "No ejecutada (aún no hay análisis)",
+    "rep.rr.not_fired": "No saltó",
+    "rep.rr.open": "Abierta ({n}): {states}",
+    "rep.rr.resolved": "Resuelta ({n}): {why}",
+    "rep.flag.current": "Decisión actual",
+    "rep.flag.earlier": (
+        "{n} decisión(es) anterior(es) (todas se conservan en el registro de auditoría)"
+    ),
     "rep.demo": "Datos de demo: todas las empresas, productos y documentos son ficticios.",
     "rep.caveat": (
         "Advertencia para el revisor: este informe ordena lo que dicen las fuentes y lo "
@@ -885,18 +1070,18 @@ ES: dict[str, str] = {
     "rep.no_subject": "sin indicar",
     "rep.never": "nunca",
     "rep.none": "ninguno",
-    "rep.title": "{app} informe del caso · {case}",
-    "rep.header": "{app} · Informe del caso",
-    "rep.sec.summary": "Resumen",
+    "rep.title": "{app} revisión de pruebas de origen · {case}",
+    "rep.header": "{app} · Revisión de pruebas de origen",
+    "rep.sec.summary": "Texto del resumen",
     "rep.sec.conclusion": "Conclusión del analista",
     "rep.sec.facts": "Datos del caso",
     "rep.sec.dashboard": "Panel del caso",
     "rep.sec.flags": "Alertas",
-    "rep.sec.claims": "Declaraciones de origen y pruebas",
+    "rep.sec.claims": "Declaraciones de origen en detalle",
     "rep.sec.gaps": "Huecos y preguntas abiertas",
     "rep.sec.sources": "Fuentes",
     "rep.sec.rules": "Reglas aplicadas",
-    "rep.sec.history": "Historial del caso",
+    "rep.sec.history": "Registro de auditoría",
     "rep.gaps.none": "No hay huecos registrados.",
     "rep.fact.supplier": "Proveedor",
     "rep.fact.product": "Producto",
@@ -987,7 +1172,7 @@ ES: dict[str, str] = {
     "rep.src.no_master": "No se usaron declaraciones de datos maestros.",
     "rep.claim.hq_country": "Sede",
     "rep.claim.operating_country": "Centro de actividad",
-    "rep.claim.ship_from_country": "País de envío",
+    "rep.claim.ship_from_country": "País de expedición (envío)",
     "rep.claim.manufacturing_country": "Lugar de fabricación",
     "rep.claim.declared_origin": "Origen declarado",
     "rep.claim.manufacturer": "Fabricante",

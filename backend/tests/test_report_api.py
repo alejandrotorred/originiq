@@ -10,16 +10,19 @@ from tests.test_flags_api import analyze, base, case_id, correct_china
 pytestmark = requires_db
 
 SECTIONS = (
-    "Summary",
+    "Snapshot",
+    "Actions",
+    "What the sources say (not a decision)",
     "Analyst&#x27;s conclusion",  # the apostrophe is HTML-escaped
+    "Flags",
+    "Rules and their results",
+    "Technical appendix",
+    "Summary text",
     "Case facts",
     "Case dashboard",
-    "Flags",
-    "Origin statements and evidence",
-    "Gaps and open questions",
+    "Origin statements in detail",
     "Sources",
-    "Rules run",
-    "Case history",
+    "Audit trail",
 )
 
 
@@ -43,8 +46,9 @@ def test_report_has_every_required_part(client, demo):
     assert res.headers["content-type"].startswith("text/html")
     for title in SECTIONS:
         assert f"<h2>{title}</h2>" in page, title
-    # Reviewer caveat (top and bottom) and the demo label.
-    assert page.count("not a legal country-of-origin determination") == 2
+    # One-line disclaimer on top, the full reviewer caveat at the bottom, the demo label.
+    assert "Not a legal origin determination" in page
+    assert page.count("not a legal country-of-origin determination") == 1
     assert "Demo data" in page
     # Flags with rule id + version and their evidence (document + page + excerpt).
     for rule in ("R003", "R004", "R006", "R008", "R009"):
@@ -53,7 +57,7 @@ def test_report_has_every_required_part(client, demo):
     # Claims, sources and a gap.
     assert "Declared origin" in page and "sources disagree" not in page.split("Flags")[0]
     assert "case2_invoice.pdf" in page and "suppliers.csv" in page
-    assert "open flag(s) have not been reviewed yet" in page
+    assert "7 open flag(s), 7 not reviewed yet" in page
     # The summary cites its evidence ids.
     assert "[RS-1]" in page and "EV-1" in page
 
@@ -128,9 +132,9 @@ def test_report_in_spanish_when_asked(client, demo):
     assert res.status_code == 200
     page = res.text
     assert '<html lang="es">' in page
-    for title in ("Resumen", "Datos del caso", "Alertas", "Fuentes", "Historial del caso"):
+    for title in ("Texto del resumen", "Datos del caso", "Alertas", "Fuentes"):
         assert f"<h2>{title}</h2>" in page, title
-    assert page.count("No es una determinación legal del país de origen") == 2
+    assert page.count("No es una determinación legal del país de origen") == 1
     assert "Datos de demo" in page
     assert "case2_certificate.pdf · página 1" in page
     assert "Acción sugerida:" in page and "Suggested action" not in page

@@ -30,8 +30,9 @@ from app.i18n import DEFAULT_LOCALE, MESSAGES, localize_label, localized, rule_t
 from app.rules.definitions import RULES
 from app.schemas.cases import CaseDetail, ClaimOut, DimensionOut, FlagOut
 from app.services import cases, flags, narrative
+from app.services.normalize import normalize_identifier
 
-REPORT_VERSION = "report-1"
+REPORT_VERSION = "report-2"
 
 # Report wording lives in app/i18n/messages.py under "rep." keys, in English and Spanish
 # (D-041). Each function takes `loc`, the language the page is written in.
@@ -130,8 +131,16 @@ def case_timeline(session: Session, case: InvestigationCase) -> list[CaseEvent]:
 # ---------------------------------------------------------------- gaps
 
 
-def gaps_for(detail: CaseDetail, summary: ReportSummary, loc: str = DEFAULT_LOCALE) -> list[str]:
-    """Everything still missing or undecided, in plain sentences."""
+def gaps_for(
+    detail: CaseDetail,
+    summary: ReportSummary,
+    loc: str = DEFAULT_LOCALE,
+    skip_actions: bool = False,
+) -> list[str]:
+    """Everything still missing or undecided, in plain sentences.
+
+    skip_actions: leave out what the Actions table already shows (missing evidence
+    types, needs-info and unreviewed flags), so the report says each thing once."""
     out: list[str] = []
     if detail.analyzed_at is None:
         out.append(t(loc, "rep.not_analyzed"))
@@ -139,7 +148,7 @@ def gaps_for(detail: CaseDetail, summary: ReportSummary, loc: str = DEFAULT_LOCA
     completeness = next((d for d in detail.dimensions if d.key == "evidence_completeness"), None)
     if completeness:
         missing = completeness.inputs.get("missing", [])
-        if missing:
+        if missing and not skip_actions:
             names = ", ".join(word(loc, "evtype", m) for m in missing)
             out.append(t(loc, "rep.gap.missing_types", names=names))
     for m in detail.needs_review:
@@ -148,13 +157,21 @@ def gaps_for(detail: CaseDetail, summary: ReportSummary, loc: str = DEFAULT_LOCA
     pending = [m for m in detail.matches if m.status == "pending"]
     if pending:
         out.append(t(loc, "rep.gap.pending_matches", n=len(pending)))
+    # An unmatched part number that an open R005 flag already explains is said once.
+    in_actions = (
+        {f.inputs.get("part_number") for f in detail.flags if f.status == "open"}
+        if skip_actions
+        else set()
+    )
     for m in detail.unmatched:
+        if m.raw_value in in_actions:
+            continue
         out.append(t(loc, "rep.gap.unmatched", raw=m.raw_value, doc=m.document_name))
     asked = [f for f in detail.flags if f.status == "open" and f.review_status == "needs_info"]
-    for f in asked:
+    for f in [] if skip_actions else asked:
         out.append(t(loc, "rep.gap.needs_info", rule=f.rule_id, title=f.title))
     unreviewed = [f for f in detail.flags if f.status == "open" and f.review_status == "unreviewed"]
-    if unreviewed:
+    if unreviewed and not skip_actions:
         out.append(t(loc, "rep.gap.unreviewed", n=len(unreviewed)))
     current = detail.conclusions[0] if detail.conclusions else None
     if detail.analyzed_at is not None and current is None:
@@ -256,9 +273,8 @@ def _evidence_item(label: str, page: int | None, excerpt: str | None, note: str 
     return f"<li>{where}{text}{extra}</li>"
 
 
-def _flag(f: FlagOut, loc: str) -> str:
-    evidence = "".join(_evidence_item(e.label, e.page, e.excerpt, e.note) for e in f.evidence)
-    decisions = "".join(
+def _decision_line(d, loc: str) -> str:
+    return (
         "<li>"
         + esc(
             t(
@@ -276,8 +292,28 @@ def _flag(f: FlagOut, loc: str) -> str:
             else ""
         )
         + "</li>"
-        for d in f.decisions
     )
+
+
+def _decisions(f: FlagOut, loc: str) -> str:
+    """The current decision, then earlier ones folded (view only, D-058: none is dropped)."""
+    if not f.decisions:
+        return ""
+    ordered = sorted(f.decisions, key=lambda d: d.decided_at, reverse=True)
+    out = (
+        f"<p><strong>{esc(t(loc, 'rep.flag.current'))}</strong></p>"
+        f"<ul>{_decision_line(ordered[0], loc)}</ul>"
+    )
+    if len(ordered) > 1:
+        earlier = "".join(_decision_line(d, loc) for d in ordered[1:])
+        summary = esc(t(loc, "rep.flag.earlier", n=len(ordered) - 1))
+        out += f"<details><summary>{summary}</summary><ul>{earlier}</ul></details>"
+    return out
+
+
+def _flag(f: FlagOut, loc: str) -> str:
+    evidence = "".join(_evidence_item(e.label, e.page, e.excerpt, e.note) for e in f.evidence)
+    decisions = _decisions(f, loc)
     inputs = _inputs_text(f.inputs)
     unconfirmed = _unconfirmed_text(f, loc)
     review = t(
@@ -297,11 +333,7 @@ def _flag(f: FlagOut, loc: str) -> str:
             else ""
         )
         + f"<p><strong>{esc(t(loc, 'rep.flag.evidence'))}</strong></p><ul>{evidence}</ul>"
-        + (
-            f"<p><strong>{esc(t(loc, 'rep.flag.decisions'))}</strong></p><ul>{decisions}</ul>"
-            if decisions
-            else ""
-        )
+        + decisions
         + "</div>"
     )
 
@@ -516,18 +548,6 @@ def _sources(detail: CaseDetail, loc: str) -> str:
     )
 
 
-def _rules(loc: str) -> str:
-    rows = []
-    for r in RULES:
-        name, description, _ = rule_text(r, loc)
-        rows.append(
-            f"<tr><td>{esc(r.rule_id)}</td><td>{esc(r.version)}</td><td>{esc(name)}</td>"
-            f"<td>{esc(description)}</td></tr>"
-        )
-    head = _head(loc, "rep.th.rule", "rep.th.version", "rep.th.name", "rep.th.fires")
-    return f"<table>{head}<tbody>{''.join(rows)}</tbody></table>"
-
-
 def _timeline(events: list[CaseEvent], loc: str) -> str:
     rows = []
     for e in events:
@@ -545,26 +565,418 @@ def _timeline(events: list[CaseEvent], loc: str) -> str:
     return f"<table>{head}<tbody>{''.join(rows)}</tbody></table>"
 
 
+# ---------------------------------------------------------------- v2: snapshot, actions,
+# what the sources say, rule results (D-058). Every line comes from stored data and a
+# fixed template; nothing here decides origin.
+
+SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2, "info": 3}
+
+# Who can answer each rule's question (D-058). "supplier" = the case's supplier;
+# "master" = your own master data (the flag compares your records with the documents);
+# "you" = the analyst (a reading to check in the document itself).
+RULE_ASKS = {"R003": "master", "R010": "master", "R009": "you"}
+
+# The questions of the "What the sources say" matrix, most important first.
+MATRIX_QUESTIONS = (
+    "declared_origin",
+    "manufacturing_country",
+    "manufacturer",
+    "ship_from_country",
+    "hq_country",
+)
+
+# Evidence types: needed to compare sources, or only recommended (depends on use).
+RECOMMENDED_TYPES = {"tech_sheet", "bom"}
+
+
+def printed_identifiers(session: Session, case: InvestigationCase) -> dict[str, str]:
+    """Normalised product identifier -> as printed in the imported product row.
+
+    Rules compare normalised part numbers ("PXHA12800"), but a person recognises
+    "PX-HA12-800". The imported row is kept as read (source_record.raw), so the printed
+    form is any cell whose normalised text is one of the identifiers."""
+    product = case.product
+    if product is None:
+        return {}
+    wanted = {i.value for i in product.identifiers}
+    out: dict[str, str] = {}
+    raw = product.source_record.raw if product.source_record else {}
+    for cell in (raw or {}).values():
+        if isinstance(cell, str) and cell.strip():
+            key = normalize_identifier(cell.strip())
+            if key in wanted and key not in out:
+                out[key] = cell.strip()
+    return out
+
+
+def _when(value: datetime | None) -> str:
+    return f"{value:%Y-%m-%d}" if value else ""
+
+
+def _source_name(c: ClaimOut, loc: str) -> str:
+    """Where a statement comes from, led by the source: a file or your master data."""
+    if c.source.document_id:
+        return c.source.label
+    return t(loc, "rep.src.your_records", label=c.source.label)
+
+
+def _shown_value(c: ClaimOut) -> str:
+    """Countries as codes; names (manufacturer) as printed, since the value is normalised."""
+    if c.claim_type == "manufacturer" and c.value_as_printed:
+        return c.value_as_printed
+    return c.value
+
+
+def _values_by_source(group: list[ClaimOut], loc: str) -> list[tuple[str, list[str]]]:
+    """[(value, [source, ...])] in first-seen order; documents before your records."""
+    ordered = sorted(group, key=lambda c: (c.source.document_id is None, c.source.label))
+    out: dict[str, tuple[str, list[str]]] = {}
+    for c in ordered:
+        shown, sources = out.setdefault(c.value, (_shown_value(c), []))
+        sources.append(_source_name(c, loc))
+    return list(out.values())
+
+
+def question_result(group: list[ClaimOut]) -> str:
+    """agree / conflict / one / none for one question (conflict = a stored "contradicts")."""
+    if not group:
+        return "none"
+    if any(ev.relation == "contradicts" for c in group for ev in c.evidence):
+        return "conflict"
+    return "one" if len(group) == 1 else "agree"
+
+
+def _latest_decision(f: FlagOut):
+    return max(f.decisions, key=lambda d: d.decided_at, default=None)
+
+
+def _asked_text(f: FlagOut, loc: str) -> str:
+    """For a needs-info flag: "asked on …" when the supplier was asked after the decision."""
+    latest = max((d.decided_at for d in f.decisions if d.decision == "needs_info"), default=None)
+    if f.info_requested_at and (latest is None or f.info_requested_at >= latest):
+        return t(loc, "rep.act.asked", date=_when(f.info_requested_at))
+    return t(loc, "rep.act.not_asked")
+
+
+def highest_open_flag(detail: CaseDetail) -> FlagOut | None:
+    open_flags = [f for f in detail.flags if f.status == "open"]
+    return min(
+        open_flags, key=lambda f: (SEVERITY_RANK.get(f.severity, 9), f.rule_id), default=None
+    )
+
+
+def case_state(detail: CaseDetail, loc: str) -> str:
+    """The case status with what it means, from the same next-step rule as Today."""
+    step = detail.next_step
+    if step == "waiting_for_info":
+        waiting = [
+            f for f in detail.flags if f.status == "open" and f.review_status == "needs_info"
+        ]
+        asked = (
+            t(loc, "rep.act.asked", date=_when(detail.waiting_asked_at))
+            if detail.waiting_asked_at
+            else t(loc, "rep.act.not_asked")
+        )
+        who = detail.supplier.legal_name if detail.supplier else t(loc, "rep.who.the_supplier")
+        text = t(
+            loc,
+            "rep.state.waiting_for_info",
+            who=who,
+            rules=", ".join(sorted({f.rule_id for f in waiting})),
+            asked=asked,
+        )
+    elif step == "review_flags":
+        n = sum(f.status == "open" and f.review_status == "unreviewed" for f in detail.flags)
+        text = t(loc, "rep.state.review_flags", n=n)
+    elif step == "report" and detail.conclusions:
+        c = detail.conclusions[0]
+        text = t(loc, "rep.state.concluded", who=c.decided_by, date=_when(c.decided_at))
+    else:
+        text = t(loc, f"rep.state.{step}")
+    if detail.archived_at:
+        text += " " + t(loc, "rep.state.archived")
+    return text
+
+
+def risk_level(detail: CaseDetail, loc: str) -> str:
+    """Only a fixed rule: the highest open flag severity, naming that flag (D-058)."""
+    if detail.analyzed_at is None:
+        return t(loc, "rep.risk.not_analyzed")
+    top = highest_open_flag(detail)
+    if top is None:
+        return t(loc, "rep.risk.none")
+    return t(
+        loc,
+        "rep.risk.level",
+        sev=t(loc, f"sev.{top.severity}").capitalize(),
+        rule=top.rule_id,
+        title=top.title,
+    )
+
+
+def snapshot_lines(detail: CaseDetail, loc: str) -> list[str]:
+    """3-4 lines from fixed templates; each cites the sources it speaks about."""
+    if detail.analyzed_at is None:
+        return [t(loc, "rep.not_analyzed")]
+    lines = []
+    declared = [c for c in detail.claims if c.claim_type == "declared_origin"]
+    result = question_result(declared)
+    values = _values_by_source(declared, loc)
+    if result == "none":
+        lines.append(t(loc, "rep.snap.origin_none"))
+    elif result == "conflict":
+        parts = "; ".join(
+            t(loc, "rep.snap.value_sources", value=v, sources=", ".join(s)) for v, s in values
+        )
+        lines.append(t(loc, "rep.snap.origin_conflict", parts=parts))
+    elif result == "one":
+        v, s = values[0]
+        lines.append(t(loc, "rep.snap.origin_one", value=v, sources=", ".join(s)))
+    else:
+        parts = "; ".join(
+            t(loc, "rep.snap.value_sources", value=v, sources=", ".join(s)) for v, s in values
+        )
+        lines.append(t(loc, "rep.snap.origin_agree", n=len(declared), parts=parts))
+    others = [
+        word(loc, "claim", q)
+        for q in MATRIX_QUESTIONS[1:]
+        if question_result([c for c in detail.claims if c.claim_type == q]) == "conflict"
+    ]
+    lines.append(
+        t(loc, "rep.snap.other_conflicts", names=", ".join(others))
+        if others
+        else t(loc, "rep.snap.no_other_conflicts")
+    )
+    open_flags = [f for f in detail.flags if f.status == "open"]
+    if open_flags:
+        unreviewed = sum(f.review_status == "unreviewed" for f in open_flags)
+        lines.append(t(loc, "rep.snap.flags", n=len(open_flags), u=unreviewed))
+    else:
+        lines.append(t(loc, "rep.snap.no_flags"))
+    if detail.conclusions:
+        c = detail.conclusions[0]
+        lines.append(
+            t(
+                loc,
+                "rep.snap.concl",
+                who=c.decided_by,
+                date=_when(c.decided_at),
+                country=c.country,
+                kind=word(loc, "kind", c.origin_kind),
+            )
+        )
+    else:
+        lines.append(t(loc, "rep.snap.no_concl"))
+    return lines
+
+
+def _snapshot(detail: CaseDetail, loc: str) -> str:
+    rows = [
+        (t(loc, "rep.snap.status"), case_state(detail, loc)),
+        (t(loc, "rep.snap.risk"), risk_level(detail, loc)),
+    ]
+    facts = "".join(f"<dt>{esc(k)}</dt><dd>{esc(v)}</dd>" for k, v in rows)
+    lines = "".join(f"<li>{esc(x)}</li>" for x in snapshot_lines(detail, loc))
+    return (
+        f'<div class="snapshot" data-testid="snapshot"><dl>{facts}</dl>'
+        f"<ul>{lines}</ul>"
+        f'<p class="muted small">{esc(t(loc, "rep.snap.how"))}</p></div>'
+    )
+
+
+def _who(rule_id: str, detail: CaseDetail, loc: str) -> str:
+    party = RULE_ASKS.get(rule_id, "supplier")
+    if party == "supplier":
+        if detail.supplier:
+            return t(loc, "rep.who.supplier", name=detail.supplier.legal_name)
+        return t(loc, "rep.who.the_supplier")
+    return t(loc, f"rep.who.{party}")
+
+
+def _r005_gap(f: FlagOut, printed: dict[str, str], loc: str) -> str:
+    """R005 in plain words: no cross-reference document links their part number to ours."""
+    ids = f.inputs.get("product_identifiers") or []
+    ours = ", ".join(printed.get(i, i) for i in ids) or t(loc, "rep.none")
+    doc = f.evidence[0].label.split(" · ")[0] if f.evidence else ""
+    return t(loc, "rep.act.r005", doc=doc, part=f.inputs.get("part_number", ""), ours=ours)
+
+
+def action_rows(detail: CaseDetail, printed: dict[str, str], loc: str) -> list[dict]:
+    """One row per open flag (most serious first) and per missing evidence type."""
+    rows = []
+    open_flags = sorted(
+        (f for f in detail.flags if f.status == "open"),
+        key=lambda f: (SEVERITY_RANK.get(f.severity, 9), f.rule_id),
+    )
+    for f in open_flags:
+        gap = f"{f.rule_id} · {f.title}"
+        detail_line = ""
+        action = f.suggested_action
+        if f.rule_id == "R005" and f.inputs.get("part_number"):
+            gap = f"{f.rule_id} · {_r005_gap(f, printed, loc)}"
+            action = t(loc, "rep.act.r005_action")
+            ids = f.inputs.get("product_identifiers") or []
+            detail_line = t(loc, "rep.act.normalised", ids=", ".join(ids))
+        state = word(loc, "review", f.review_status)
+        if f.review_status == "needs_info":
+            state += " · " + _asked_text(f, loc)
+        rows.append(
+            {
+                "gap": gap,
+                "detail": detail_line,
+                "impact": f"{t(loc, f'sev.{f.severity}').capitalize()} · "
+                f"{word(loc, 'dim', f.dimension)}",
+                "action": action,
+                "who": _who(f.rule_id, detail, loc),
+                "state": state,
+                "severity": f.severity,
+            }
+        )
+    completeness = next((d for d in detail.dimensions if d.key == "evidence_completeness"), None)
+    for m in completeness.inputs.get("missing", []) if completeness else []:
+        recommended = m in RECOMMENDED_TYPES
+        rows.append(
+            {
+                "gap": t(loc, "rep.act.missing", type=word(loc, "evtype", m)),
+                "detail": "",
+                "impact": t(loc, f"rep.act.impact_{m}" if m == "bom" else "rep.act.impact_rec")
+                if recommended
+                else t(loc, "rep.act.impact_needed"),
+                "action": t(loc, "rep.act.request_rec" if recommended else "rep.act.request"),
+                "who": _who("", detail, loc),
+                "state": t(loc, "rep.act.missing_state"),
+                "severity": "info" if recommended else "medium",
+            }
+        )
+    return rows
+
+
+def _actions(detail: CaseDetail, summary: ReportSummary, printed: dict[str, str], loc: str):
+    rows = action_rows(detail, printed, loc)
+    if not rows:
+        body = f'<p class="muted">{esc(t(loc, "rep.actions.none"))}</p>'
+    else:
+        head = _head(
+            loc, "rep.th.gap", "rep.th.impact", "rep.th.action", "rep.th.ask", "rep.th.state"
+        )
+        body = (
+            f'<table class="actions">{head}<tbody>'
+            + "".join(
+                f'<tr class="row-{esc(r["severity"])}"><td>{esc(r["gap"])}'
+                + (
+                    f'<br><span class="muted small">{esc(r["detail"])}</span>'
+                    if r["detail"]
+                    else ""
+                )
+                + f"</td><td>{esc(r['impact'])}</td><td>{esc(r['action'])}</td>"
+                f"<td>{esc(r['who'])}</td><td>{esc(r['state'])}</td></tr>"
+                for r in rows
+            )
+            + "</tbody></table>"
+        )
+    other = gaps_for(detail, summary, loc, skip_actions=True)
+    if other:
+        body += f"<h3>{esc(t(loc, 'rep.actions.other'))}</h3>" + _list(other, "")
+    return body
+
+
+def _matrix(detail: CaseDetail, loc: str) -> str:
+    if detail.analyzed_at is None:
+        return f'<p class="muted">{esc(t(loc, "rep.not_analyzed"))}</p>'
+    rows = []
+    for q in MATRIX_QUESTIONS:
+        group = [c for c in detail.claims if c.claim_type == q]
+        result = question_result(group)
+        values = "".join(
+            f"<li><strong>{esc(v)}</strong> — {esc(', '.join(s))}</li>"
+            for v, s in _values_by_source(group, loc)
+        )
+        cell = f'<ul class="plain">{values}</ul>' if values else esc(t(loc, "rep.claims.no_source"))
+        rows.append(
+            f"<tr><td>{esc(word(loc, 'claim', q))}</td><td>{cell}</td>"
+            f'<td><span class="pill {RESULT_CSS[result]}">{esc(t(loc, f"rep.matrix.{result}"))}'
+            "</span></td></tr>"
+        )
+    head = _head(loc, "rep.th.question", "rep.th.stated", "rep.th.result")
+    note = f'<p class="muted">{esc(t(loc, "rep.matrix.note"))}</p>'
+    return f'{note}<table class="matrix">{head}<tbody>{"".join(rows)}</tbody></table>'
+
+
+RESULT_CSS = {"agree": "good", "conflict": "bad", "one": "", "none": ""}
+
+
+def rule_result(rule_id: str, detail: CaseDetail, loc: str) -> str:
+    """What one rule found in this case: not fired, open (review states) or resolved (why)."""
+    if detail.analyzed_at is None:
+        return t(loc, "rep.rr.not_run")
+    mine = [f for f in detail.flags if f.rule_id == rule_id]
+    if not mine:
+        return t(loc, "rep.rr.not_fired")
+    open_flags = [f for f in mine if f.status == "open"]
+    parts = []
+    if open_flags:
+        states = ", ".join(sorted({word(loc, "review", f.review_status) for f in open_flags}))
+        parts.append(t(loc, "rep.rr.open", n=len(open_flags), states=states))
+    resolved = [f for f in mine if f.status == "resolved"]
+    if resolved:
+        why = ", ".join(
+            sorted({word(loc, "resolved", f.resolved_reason or "unknown") for f in resolved})
+        )
+        parts.append(t(loc, "rep.rr.resolved", n=len(resolved), why=why))
+    return " · ".join(parts)
+
+
+def _rule_results(detail: CaseDetail, loc: str) -> str:
+    rows = []
+    for r in RULES:
+        name, description, _ = rule_text(r, loc)
+        result = rule_result(r.rule_id, detail, loc)
+        fired = any(f.rule_id == r.rule_id for f in detail.flags)
+        rows.append(
+            f'<tr class="{"" if fired else "quiet"}"><td>{esc(r.rule_id)} v{esc(r.version)}</td>'
+            f'<td>{esc(name)}<br><span class="muted small">{esc(description)}</span></td>'
+            f"<td>{esc(result)}</td></tr>"
+        )
+    head = _head(loc, "rep.th.rule", "rep.th.name", "rep.th.result")
+    return f"<table>{head}<tbody>{''.join(rows)}</tbody></table>"
+
+
 STYLE = """
-body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d2433;max-width:960px;
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d2433;max-width:980px;
 margin:0 auto;padding:24px;line-height:1.45;font-size:14px}
-h1{font-size:22px;margin:8px 0}h2{font-size:17px;border-bottom:2px solid #d8dde6;padding-bottom:4px;
+h1{font-size:22px;margin:4px 0 8px}
+h2{font-size:17px;border-bottom:2px solid #d8dde6;padding-bottom:4px;
 margin-top:28px}h3{font-size:14px;margin:16px 0 6px}
 table{border-collapse:collapse;width:100%;margin:6px 0 12px}th,td{border:1px solid #d8dde6;
 padding:5px 7px;text-align:left;vertical-align:top}th{background:#f2f4f8}
 .demo{background:#fff4d6;border:1px solid #e5c56b;padding:6px 10px;font-weight:600}
+.oneline{color:#5c6577;font-size:13px;margin:6px 0 0}
 .caveat,.caveat-inline{background:#eef3ff;border-left:4px solid #3b5bdb;padding:8px 12px}
 .muted{color:#5c6577}.small{font-size:12px}.mono{font-family:Consolas,monospace;font-size:12px}
 .cite{color:#3b5bdb;font-size:12px}.bad{color:#b42318}
 .pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#eef0f4}
 .warn-box{background:#fef0c7;border-left:4px solid #b54708;padding:6px 10px}
 .pill.good{background:#dcfae6}.pill.warn{background:#fef0c7}.pill.bad{background:#fee4e2}
-.flag{border:1px solid #d8dde6;border-left-width:5px;padding:4px 12px;margin:10px 0;
-break-inside:avoid}.sev-high{border-left-color:#b42318}.sev-medium{border-left-color:#dc6803}
+.snapshot{border:1px solid #d8dde6;border-radius:6px;padding:10px 14px;background:#fafbfc}
+.snapshot ul{margin:8px 0 4px;padding-left:20px}
+.actions .row-high td:first-child{border-left:4px solid #b42318}
+.actions .row-medium td:first-child{border-left:4px solid #dc6803}
+.actions .row-low td:first-child{border-left:4px solid #3b5bdb}
+ul.plain{list-style:none;margin:0;padding:0}tr.quiet td{color:#5c6577}
+.flag{border:1px solid #d8dde6;border-left-width:5px;padding:4px 12px;margin:10px 0}
+.sev-high{border-left-color:#b42318}.sev-medium{border-left-color:#dc6803}
 .sev-low{border-left-color:#3b5bdb}.sev-info{border-left-color:#98a2b3}
-dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 14px}dt{font-weight:600}dd{margin:0}
+details summary{cursor:pointer;color:#3b5bdb}
+.appendix{margin-top:36px;border-top:3px double #d8dde6}
+.appendix h2{font-size:15px}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 14px;margin:0}
+dt{font-weight:600}dd{margin:0}
 q{quotes:"“" "”"}
-@media print{body{padding:0;font-size:11px}.print-hint{display:none}h2{break-after:avoid}}
+@media screen and (max-width:640px){body{padding:12px}table{display:block;overflow-x:auto}}
+@media print{body{padding:0;font-size:10.5px;max-width:none}.print-hint{display:none}
+h2,h3{break-after:avoid}thead{display:table-header-group}
+tr,.flag,.snapshot,li{break-inside:avoid}.appendix{break-before:page}
+th{background:#f2f4f8!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 """
 
 
@@ -574,7 +986,10 @@ def render_case_report(
     events: list[CaseEvent],
     generated_at: datetime,
     loc: str = DEFAULT_LOCALE,
+    printed: dict[str, str] | None = None,
 ) -> str:
+    """The whole page (D-058): what a reader needs first, the technical detail last."""
+    printed = printed or {}
     not_set = t(loc, "rep.no_subject")
     supplier = (
         f"{detail.supplier.supplier_code} · {detail.supplier.legal_name}"
@@ -599,22 +1014,35 @@ def render_case_report(
         ("rep.fact.generated", generated),
     ]
     facts = "<dl>" + "".join(f"<dt>{esc(t(loc, k))}</dt><dd>{v}</dd>" for k, v in rows) + "</dl>"
-    sections = [
-        ("rep.sec.summary", _summary(summary, loc)),
-        ("rep.sec.conclusion", _conclusion(detail, loc)),
-        ("rep.sec.facts", facts),
-        ("rep.sec.dashboard", _dimensions(detail, loc)),
-        ("rep.sec.flags", _flags(detail, loc)),
-        ("rep.sec.claims", _claims(detail, loc)),
-        ("rep.sec.gaps", _list(gaps_for(detail, summary, loc), t(loc, "rep.gaps.none"))),
-        ("rep.sec.sources", _sources(detail, loc)),
-        ("rep.sec.rules", _rules(loc)),
-        ("rep.sec.history", _timeline(events, loc)),
-    ]
-    body = "".join(
-        f'<section id="s{n}"><h2>{esc(t(loc, key))}</h2>{content}</section>'
-        for n, (key, content) in enumerate(sections, start=1)
+    # Short header facts under the title: who and what this review is about.
+    subject = (
+        f'<p class="muted">{esc(t(loc, "rep.fact.supplier"))}: {esc(supplier)} · '
+        f"{esc(t(loc, 'rep.fact.product'))}: {esc(product)} · "
+        f"{esc(t(loc, 'rep.fact.generated'))}: {esc(generated)}</p>"
     )
+    main = [
+        ("snapshot", "rep.sec.snapshot", _snapshot(detail, loc)),
+        ("actions", "rep.sec.actions", _actions(detail, summary, printed, loc)),
+        ("sources-say", "rep.sec.matrix", _matrix(detail, loc)),
+        ("conclusion", "rep.sec.conclusion", _conclusion(detail, loc)),
+        ("flags", "rep.sec.flags", _flags(detail, loc)),
+        ("rules", "rep.sec.rule_results", _rule_results(detail, loc)),
+    ]
+    appendix = [
+        ("summary", "rep.sec.summary", _summary(summary, loc)),
+        ("facts", "rep.sec.facts", facts),
+        ("dashboard", "rep.sec.dashboard", _dimensions(detail, loc)),
+        ("statements", "rep.sec.claims", _claims(detail, loc)),
+        ("sources", "rep.sec.sources", _sources(detail, loc)),
+        ("audit-trail", "rep.sec.history", _timeline(events, loc)),
+    ]
+
+    def block(items) -> str:
+        return "".join(
+            f'<section id="{sid}"><h2>{esc(t(loc, key))}</h2>{content}</section>'
+            for sid, key, content in items
+        )
+
     caveat = esc(t(loc, "rep.caveat"))
     return (
         "<!DOCTYPE html>\n"
@@ -630,9 +1058,12 @@ def render_case_report(
         f'<div class="demo" role="note">{esc(t(loc, "rep.demo"))}</div>'
         f'<p class="muted">{esc(t(loc, "rep.header", app=APP_DISPLAY_NAME))}</p>'
         f"<h1>{esc(detail.title)}</h1>"
-        f'<p class="caveat" data-testid="caveat">{caveat}</p>'
+        f"{subject}"
+        f'<p class="oneline" data-testid="disclaimer">{esc(t(loc, "rep.oneline"))}</p>'
         f'<p class="print-hint muted small">{esc(t(loc, "rep.print_hint"))}</p>'
-        f"{body}"
-        f'<p class="caveat">{caveat}</p>'
+        f"{block(main)}"
+        f'<div class="appendix"><h2>{esc(t(loc, "rep.sec.appendix"))}</h2>'
+        f'<p class="muted">{esc(t(loc, "rep.appendix.note"))}</p>{block(appendix)}</div>'
+        f'<p class="caveat" data-testid="caveat">{caveat}</p>'
         "</body></html>"
     )
