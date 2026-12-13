@@ -1,21 +1,22 @@
 # Plan for the next session
 
-Written 2026-12-12, after commits `9947101` and `51a5be8` (CI green). Read this together with `TASKS.md`. Nothing here is approved yet. Each item says who it depends on.
+Written 2026-12-12; updated 2026-12-13 after commits `1f38e3e` (home page polish 3–5) and `35b458c` (case report v2, D-058), CI green. Read this together with `TASKS.md`. Nothing here is approved yet. Each item says who it depends on.
 
 ## 1. To-do list, most important first
 
 | # | Task | Why it matters | Who | Size |
 |---|---|---|---|---|
-| 1 | **Home page polish 3–5** (TASKS "Home page polish"): counters with a "so what", one main button in the work list, hide the "(Claude test)" cases, English title for the practice case | 5 must be done before anyone outside sees the app | Claude (you pick the order) | ½ day |
-| 2 | **Deploy** (Stage 8 part 2) and put the public link in the README | A portfolio project without a link is mostly invisible. Everything else is worth more once people can open it | **You**: create the Neon, Render and Vercel accounts (`docs/deploy.md` §0, no card). Then Claude | 1 day |
-| 3 | **Case report v2** (scope agreed 2026-12-09 in TASKS) | The report is what an analyst files and what a reviewer opens after the demo case. Today it reads like a debug dump | Claude; needs a DECISIONS entry | ~2 days |
-| 4 | **Suggested fixes in import notes** (your request after the practice) | Turns import errors into a "likely cause + question to send" | Claude, after you choose libraries (§4: RapidFuzz, Babel) | 1 day |
-| 5 | **Browser tests** (Playwright + axe) in CI | Catches broken screens and accessibility regressions before a push; good interview point | **You**: approve the new tool (already in "Waiting for owner") | ½–1 day |
-| 6 | **Bigger practice session** (you play the analyst again) | Real use finds the bugs tests miss. In the same session: record a conclusion, try a reopen, and use a document where R010/R011 fire | **You** (your time); Claude prepares the case | 1 session |
-| 7 | Review items #9–#12 ("Accept" wording, printed names, country names in other languages, HS code from the invoice) | #11 and #12 get much easier with §4's Babel and HS dataset | **You**: choose the order | small each |
-| 8 | Smaller open items: large workbooks option, preferential column in the product import, accepting a document value into the corrected file, Stage 9.3/9.5 | Useful, not urgent | **You**: a yes/no on each | — |
+| 1 | **Deploy** (Stage 8 part 2) and put the public link in the README | A portfolio project without a link is mostly invisible. Everything else is worth more once people can open it. The test material is now hidden, so nothing blocks it except the accounts | **You**: create the Neon, Render and Vercel accounts (`docs/deploy.md` §0, no card). Then Claude | 1 day |
+| 2 | **Report v2 follow-ups**: print the demo case 2 report to PDF and check it by eye (page breaks, repeating headers); terminology pass outside the report (case screen, `copy.ts`: "country of dispatch", "cross-reference table", "audit trail"); new screenshots `01-home.png` and `05-report.png` | Report v2 was only checked on screen; the printed PDF is what an analyst files | Claude | ½ day |
+| 3 | **Suggested fixes in import notes** (your request after the practice) | Turns import errors into a "likely cause + question to send" | Claude, after you choose libraries (§4: RapidFuzz, Babel) | 1 day |
+| 4 | **Browser tests** (Playwright + axe) in CI | Catches broken screens and accessibility regressions before a push; good interview point. The frontend has no test runner yet | **You**: approve the new tool (already in "Waiting for owner") | ½–1 day |
+| 5 | **Bigger practice session** (you play the analyst again) | Real use finds the bugs tests miss. In the same session: record a conclusion, try a reopen, use a document where R010/R011 fire, and **read the new report** as the analyst would | **You** (your time); Claude prepares the case | 1 session |
+| 6 | Review items #9–#12 ("Accept" wording, printed names, country names in other languages, HS code from the invoice) | #11 and #12 get much easier with §4's Babel and HS dataset | **You**: choose the order | small each |
+| 7 | Smaller open items: large workbooks option, preferential column in the product import, accepting a document value into the corrected file, Stage 9.3/9.5, "Try it in 3 minutes" idea | Useful, not urgent | **You**: a yes/no on each | — |
 
-Recommended next session: **1 → 2 (if your accounts exist) → start 3**. If the accounts are not ready, do 1, then 3.
+Done since the first version of this plan: ~~home page polish 3–5~~ (`1f38e3e`), ~~case report v2~~ (`35b458c`, D-058).
+
+Recommended next session: **1 (if your accounts exist) → 2**. If the accounts are not ready, do 2, then 3 or 4 (whichever tool you approve).
 
 ## 2. What only you can do
 
@@ -30,9 +31,10 @@ Recommended next session: **1 → 2 (if your accounts exist) → start 3**. If t
 
 - **One task per session, finished and committed.** The sessions that went best ended with one commit, tests and a browser check.
 - **Deploy before new features.** Every feature after this point is worth more with a link.
-- **Learn one code path per session for interviews.** This time: `demo_snapshot` in `backend/app/services/overview.py`. It picks the first question where sources disagree and the flag that explains it, and it never says who is right. Try explaining it in 3 sentences.
+- **Learn one code path per session for interviews.** Last time: `demo_snapshot` in `backend/app/services/overview.py`. This time: `action_rows` in `backend/app/services/report.py`. It sorts open flags most serious first, fills "who to ask" from a fixed rule-to-party map plus the case's supplier, and adds missing evidence types as "recommended" or "needed", so nothing in the table comes from an AI. Try explaining it in 3 sentences.
 - **Saving tokens:** start each session with "read `docs/next-session-plan.md` and `TASKS.md`" (CLAUDE.md already says so). Use `npx ccusage` (§4) to see which sessions cost the most. Keep connectors you don't use turned off.
 - **Stop adding rules for now.** Eleven rules are enough for an MVP; clarity and the report matter more now.
+- **Restart the backend after editing it** when checking in the browser: on 2026-12-13 the `--reload` server kept serving old code once.
 
 ## 4. GitHub scan: what could add real value
 
@@ -80,15 +82,15 @@ Checked 2026-12-12 with the GitHub API (stars, last update, licence). Verdicts: 
 Criterio reviewed the direction, not the code:
 
 1. **Public link first.** Nobody can judge OriginIQ in 5 seconds if they can't open it. Deploy beats any new feature.
-2. **The visitor's path is home → demo case → report.** The home page now shows the conflict; the report is the weakest step on that path. Report v2 is the most valuable feature work.
-3. **Hide the test material** ("(Claude test)" cases, the Spanish-titled practice case) before the link goes out. It reads as unfinished.
+2. **The visitor's path is home → demo case → report.** The home page shows the conflict and report v2 now leads with a snapshot and actions (done 2026-12-13). Next: check it as a printed PDF.
+3. ~~**Hide the test material**~~ Done 2026-12-12 (archived locally; a deploy never had them).
 4. **README:** one screenshot or GIF of the home page conflict and the "Open the demo case" path at the top. Today a reviewer has to read before seeing anything.
 5. **No new rules or modules for now.** More rules make the product harder to understand, not better. Polish what exists.
 
-Still open from the home page review: changes 3–5 and the "Try it in 3 minutes" idea (TASKS).
+Still open from the home page review: the "Try it in 3 minutes" idea and the new home screenshot (TASKS).
 
 ## 6. Decide at the start of the next session
 
-- Which of 1 / 2 / 3 do we do first? (Depends on whether your accounts exist.)
+- Deploy first (are the Neon, Render and Vercel accounts ready?), or the report follow-ups?
 - Which repositories from §4 do we install? (Each needs your yes.)
-- Do you want Playwright now (task 5)?
+- Do you want Playwright now (task 4)?
