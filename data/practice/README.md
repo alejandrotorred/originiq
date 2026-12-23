@@ -33,3 +33,31 @@ origin: the distributor's country, not where the hose is made.
 | Correct the origin field to Turkey | | R009 resolved |
 | Re-import products with PX-5001 = TR (+ the two error rows fixed) | | 2 new, 1 changed, 3 unchanged; R003 resolved; only R005 left |
 | Checklist on 2026-12-08 | declaration valid until 2027-01-29; no certificate for PX-5002 | due soon (52 days); missing |
+
+---
+
+# Practice cases 2–4 (added 2026-12-14)
+
+Same rules: fictional, run inside the demo workspace, codes do not clash (P-2xx–P-4xx,
+PX-6xxx–PX-8xxx). Each folder has the ERP exports, `documents/` (day one) and
+`arrive-later/` (the supplier's answer; the guide says when to use it).
+
+Regenerate with:
+
+```powershell
+uv run --directory backend python ../data/generators/make_practice_cases.py
+```
+
+Test that keeps the guides and answer keys true: `backend/tests/test_practice_cases.py`.
+
+| Folder | Level | Real-life situation | Flags on first analysis | Guide / answer key |
+|---|---|---|---|---|
+| `02-valves` | easy | German manufacturer's yearly declaration ended 31 Dec 2025; shipments kept coming | R006 (then it reopens when a new invoice arrives) | `docs/practice/guia-02-valvulas.md` / `soluciones-02-valvulas.md` |
+| `03-sensor` | medium | Production moved China → Viet Nam; ERP still says CN; BOM mostly Chinese parts | R004, R007, R010 | `docs/practice/guia-03-sensor.md` / `soluciones-03-sensor.md` |
+| `04-gearbox` | hard | UK trader, Italian group, Romanian plant; preferential EU claim; ambiguous date | R002, R003, R004, R005, R009 | `docs/practice/guia-04-reductor.md` / `soluciones-04-reductor.md` |
+
+New things each case practises (not in case 1): validity periods vs invoice dates and a
+reopened decision (2); a BOM, a manufacturing subsidiary, detaching a superseded document,
+not changing data without evidence, recording a conclusion (3); preferential vs
+non-preferential origin, two official documents that disagree, an ambiguous date, an
+unmatched company, a part-number match confirmed only once proven (4).

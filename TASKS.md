@@ -170,21 +170,22 @@ Criterio's 5 changes for the home page, in impact order; owner picks each one.
 ## Next session (planned 2026-12-08 with the owner)
 - [x] Practice case prepared (2026-12-08): `data/practice/` (2 spreadsheets, 3 PDFs), guide `docs/practice/guia-practica.md`, answer key `docs/practice/soluciones.md`, test `tests/test_practice_case.py`
 - [x] **Practice session 1: the owner played the analyst** (2026-12-09, in Spanish, all 10 steps). Log and format to repeat: `docs/practice/log-2026-12-09.md`; English interview answers: `docs/practice/interview-answers-en.md`. Demo data **not** reset on purpose: the practice case is the test case for the fixes below.
-- [ ] Next practice: a bigger case (owner request). Same format as the log.
+- [x] Next practice: done 2026-12-14 as three cases, easy → hard (owner chose 3 over 1 bigger case): `data/practice/02-valves`, `03-sensor`, `04-gearbox`; guides `docs/practice/guia-0N-*.md`, answer keys `soluciones-0N-*.md`, test `tests/test_practice_cases.py`. Altamira practice case archived (audited) before starting.
+- [ ] **Practice sessions 2–4: the owner plays the analyst** (same format as the 2026-12-09 log). Case 2 is written for December 2026 (after 31 Dec its renewed declaration expires too).
 - [ ] Owner will send external AI reviews of the platform; Claude evaluates each point (useful / with caveats / no) before anything is built.
 - [x] Review 2026-12-09 (`docs/revision-2026-12-09.md`), proposal 1: rule R010, recorded origin not backed by any document (D-045)
-- [ ] Review proposal 1 follow-up: a demo or practice case where R010 fires (today only unit tests show it)
+- [x] Review proposal 1 follow-up: practice case 3 fires R010 (2026-12-14)
 - [x] Review proposal 7: decision snapshot, reopen when values change, reason for "resolved" (D-046)
-- [ ] Review proposal 7 follow-up: practice the reopen once in the UI (decide a flag, change the document value, re-analyse); no demo case shows it today
+- [ ] Review proposal 7 follow-up: practice the reopen once in the UI. Prepared 2026-12-14: case 2 step 5 (new invoice reopens R006) and case 4 step 5 (confirmed part match reopens R005); done when the owner has practised it
 - [x] Review proposal 8: analyst's conclusion (D-047)
-- [ ] Review proposal 8 follow-up: record a conclusion in the next practice session (needs the owner's decision; never filled in by the system)
+- [ ] Review proposal 8 follow-up: record a conclusion in the next practice session (needs the owner's decision; never filled in by the system). Prepared 2026-12-14: case 3 step 7 and case 4 step 8
 - [ ] Review 2026-12-09, next proposals in the owner's order: #3 preferential vs non-preferential, #2 manufacturing country vs declared origin
 - [x] Review proposal 3: preferential vs non-preferential origin, a label only (D-048)
-- [ ] Review proposal 3 follow-up: a demo or practice document that prints "Origin type: Preferential" / "Agreement:" (today only tests and the check case show it). A synthetic check case exists in the demo data: "D-048 check: preferential EU next to made-in DE (Claude test)"; "Reset demo data" removes it.
+- [x] Review proposal 3 follow-up: practice case 4's invoice prints "Origin type: Preferential" / "Agreement:" (2026-12-14). Earlier note: A synthetic check case exists in the demo data: "D-048 check: preferential EU next to made-in DE (Claude test)"; "Reset demo data" removes it.
 - [ ] Review proposal 3 follow-up (needs owner OK): import column for a recorded preferential origin + agreement in the product file (today product data has one origin, read as "kind not stated")
 - [ ] Review 2026-12-09, next proposal in the owner's order: #2 manufacturing country vs declared origin
 - [x] Review proposal 2: rule R011, made in one country, declared as another (D-049)
-- [ ] Review proposal 2 follow-up: a demo or practice document where R011 fires. Synthetic check case in the demo data: "D-049 check: made in CN, declared DE (Claude test)"; "Reset demo data" removes it.
+- [ ] Review proposal 2 follow-up: a demo or practice document where R011 fires (still open: in practice case 4 R002 takes over, by design). Synthetic check case in the demo data: "D-049 check: made in CN, declared DE (Claude test)"; "Reset demo data" removes it.
 - [x] Review proposal 6: flags that rest on an unconfirmed low-confidence reading say so and link to it (D-050)
 - [ ] Review proposal 6 follow-up (optional): say it in the case summary too (template + LLM checks), and on the Today list ("confirm 1 reading first")
 - [x] Review proposal 5: R006 v2 checks the declarations' validity against the invoice dates; age limit per type, only without an end date (D-051)
@@ -220,6 +221,10 @@ Criterio's 5 changes for the home page, in impact order; owner picks each one.
 - [ ] Decide large workbooks for the corrected copy (today: refused over 250,000 cells across all sheets; importing large files already works):
   - Option 1 (recommended, a few hours): a light copy with only the imported sheet, built from the rows already read, with the same colours, notes and "OriginIQ" sheet
   - Option 2 (2–3 days): rewrite only the imported sheet inside the original file and copy every other part untouched; also keeps charts and images
+
+## Found while preparing practice cases 2–4 (2026-12-14), for the owner to decide
+- [ ] Idea: a faster way to confirm fields. Today every field of every PDF is confirmed one by one, and Today says "check fields" until all are (about 25 clicks for case 4). Push-back: a "confirm all" button would let people confirm what they never read, which breaks "nothing unchecked is treated as fact". A safer middle: "Confirm the high-confidence fields on this page" after the page has been shown, keeping low-confidence ones for one-by-one review. Needs a DECISIONS entry.
+- [ ] Question: R006 marks an old declaration "expired" on the check date even when it still covers past invoices in the case (practice case 2 step 6: the analyst accepts it with a note). Option: say "expired, but covers the invoices of …" in the text, so the reason to keep it is visible. Rule change → new rule version.
 
 ## Proposed — Stage 9 (rest, waiting for owner approval to continue)
 Plan and reasons: `docs/07-daily-use-and-small-teams.md` (D-042)
