@@ -163,7 +163,5 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 def add_middleware(app: FastAPI, limiter: RateLimiter | None, client_ip_header: str = "") -> None:
     """Order matters: Starlette runs the last-added middleware first."""
     if limiter is not None:
-        app.add_middleware(
-            RateLimitMiddleware, limiter=limiter, client_ip_header=client_ip_header
-        )
+        app.add_middleware(RateLimitMiddleware, limiter=limiter, client_ip_header=client_ip_header)
     app.add_middleware(RequestLogMiddleware)
