@@ -1,10 +1,12 @@
 """Rate limits per client and bucket (D-033)."""
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.config import get_settings
 from app.main import create_app
+from app.middleware import add_middleware
 from app.services.rate_limit import RateLimiter, bucket_for, client_key
 
 
@@ -121,3 +123,14 @@ def test_429_carries_cors_headers(monkeypatch, limited_client):
 )
 def test_client_key_groups_ipv6_by_64(host, key):
     assert client_key(host) == key
+
+
+@pytest.mark.parametrize(("header", "expected"), [("CF-Connecting-IP", 200), ("", 429)])
+def test_client_ip_header_is_used_only_when_configured(header, expected):
+    app = FastAPI()
+    app.get("/x")(lambda: {})
+    add_middleware(app, RateLimiter(limits={"default": 1}), header)
+    client = TestClient(app)
+    client.get("/x", headers={"CF-Connecting-IP": "203.0.113.1"})
+    second = client.get("/x", headers={"CF-Connecting-IP": "203.0.113.2"})
+    assert second.status_code == expected

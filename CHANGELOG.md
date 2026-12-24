@@ -369,4 +369,4 @@
 - The Altamira practice case was archived (not deleted: it has review decisions, D-055); "Show archived" in Cases restores it. No code change for deleting cases: archive + limited delete already exist (D-055).
 
 ## 2026-12-24 — Sign-in rate limit on Render
-- First deploy: 25 wrong codes in a row never got 429. `FORWARDED_ALLOW_IPS` now also trusts Cloudflare's published ranges (Cloudflare sits in front of Render); 1 new test.
+- First deploy: 25 wrong codes in a row never got 429. Cause: Cloudflare sits in front of Render. New setting `CLIENT_IP_HEADER` (`CF-Connecting-IP` on Render) is what the limiter counts by; trusting all of Cloudflare's ranges was tried first and dropped (visitors leaving through Cloudflare could forge their address). 2 new tests.

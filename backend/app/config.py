@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     rate_limit_default: int = 300
     rate_limit_heavy: int = 20
     rate_limit_sign_in: int = 10
+    # Header holding the visitor's address, only if the edge in front always overwrites
+    # it (Render sits behind Cloudflare: CF-Connecting-IP). Empty = use the peer (D-033).
+    client_ip_header: str = ""
 
     # PDF reading in a separate process (D-035): "auto" = process outside development.
     pdf_isolation: str = "auto"

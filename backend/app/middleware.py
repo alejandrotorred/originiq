@@ -132,14 +132,18 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, limiter: RateLimiter) -> None:
+    def __init__(self, app, limiter: RateLimiter, client_ip_header: str = "") -> None:
         super().__init__(app)
         self.limiter = limiter
+        self.client_ip_header = client_ip_header
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         if request.method == "OPTIONS" or request.url.path.endswith("/health"):
             return await call_next(request)
-        client = client_key(request.client.host if request.client else None)
+        host = request.client.host if request.client else None
+        if self.client_ip_header:  # set only when the host's edge always writes it
+            host = request.headers.get(self.client_ip_header) or host
+        client = client_key(host)
         bucket = bucket_for(request.method, request.url.path)
         decision = self.limiter.check(client, bucket)
         if not decision.allowed:
@@ -156,8 +160,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
-def add_middleware(app: FastAPI, limiter: RateLimiter | None) -> None:
+def add_middleware(app: FastAPI, limiter: RateLimiter | None, client_ip_header: str = "") -> None:
     """Order matters: Starlette runs the last-added middleware first."""
     if limiter is not None:
-        app.add_middleware(RateLimitMiddleware, limiter=limiter)
+        app.add_middleware(
+            RateLimitMiddleware, limiter=limiter, client_ip_header=client_ip_header
+        )
     app.add_middleware(RequestLogMiddleware)

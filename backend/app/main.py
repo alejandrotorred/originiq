@@ -62,7 +62,7 @@ def create_app() -> FastAPI:
                 "sign_in": settings.rate_limit_sign_in,
             }
         )
-    add_middleware(app, limiter)
+    add_middleware(app, limiter, settings.client_ip_header)
     # Added last, so it runs first: even 429 and 500 answers get CORS headers.
     app.add_middleware(
         CORSMiddleware,
