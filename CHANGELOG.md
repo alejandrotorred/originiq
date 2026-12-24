@@ -367,3 +367,6 @@
 - Spanish guides and answer keys in `docs/practice/` (`guia-0N-*.md`, `soluciones-0N-*.md`).
 - Test `tests/test_practice_cases.py` (3 tests) walks each guide step by step: import counts, flags per step, reopen, chase-email lines, Today's next step, detach and resolved reason, re-import counts, conclusion.
 - The Altamira practice case was archived (not deleted: it has review decisions, D-055); "Show archived" in Cases restores it. No code change for deleting cases: archive + limited delete already exist (D-055).
+
+## 2026-12-24 — Sign-in rate limit on Render
+- First deploy: 25 wrong codes in a row never got 429. `FORWARDED_ALLOW_IPS` now also trusts Cloudflare's published ranges (Cloudflare sits in front of Render); 1 new test.

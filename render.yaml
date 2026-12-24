@@ -29,14 +29,14 @@ services:
         generateValue: true
       - key: CORS_ORIGINS        # the Vercel address, e.g. https://originiq-demo.vercel.app
         sync: false
-      # Trust X-Forwarded-For only from private (internal) addresses: Render's load
-      # balancer. uvicorn then reads the header from the right and takes the first
-      # address that is not private, i.e. the one the proxy added. Never "*": with
-      # "*" uvicorn takes the LEFT-most entry, which any visitor can write, so each
-      # request could claim a new address and skip the rate limits (D-033, D-038).
-      # Check after deploy: docs/deploy.md section 3.
+      # Trust X-Forwarded-For only from private addresses (Render's load balancer) and
+      # from Cloudflare, which sits in front of it (ranges from cloudflare.com/ips-v4 and
+      # /ips-v6, 2026-12-24). Without them each Cloudflare address counts as a new visitor.
+      # uvicorn reads the header from the right and takes the first address not listed.
+      # Never "*": uvicorn would take the LEFT-most entry, which any visitor can write
+      # (D-033, D-038). Check after deploy: docs/deploy.md section 3.
       - key: FORWARDED_ALLOW_IPS
-        value: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1"
+        value: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1,173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32"
       - key: PDF_MEMORY_MB
         value: "1024"
       - key: PDF_MAX_PARALLEL    # 512 MB instance: one PDF child at a time

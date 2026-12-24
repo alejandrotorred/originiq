@@ -89,3 +89,10 @@ def test_forwarded_for_from_a_public_peer_is_not_trusted():
     # Someone reaching the app directly cannot choose their address with the header.
     seen = asyncio.run(client_seen_through_proxy("198.51.100.7", "203.0.113.9"))
     assert seen == "198.51.100.7"
+
+
+def test_cloudflare_in_front_of_render_is_skipped():
+    # Forged entry, real visitor, Cloudflare edge; the peer is Render's internal proxy.
+    chain = "1.2.3.4, 203.0.113.9, 172.71.10.20"
+    seen = asyncio.run(client_seen_through_proxy("10.20.30.40", chain))
+    assert seen == "203.0.113.9"

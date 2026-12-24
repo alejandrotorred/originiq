@@ -92,7 +92,7 @@ Render's free plan has no pre-deploy command, which is why migrations run in `st
 | `ACCESS_CODE` | `python -c "import secrets; print(secrets.token_urlsafe(16))"`; share it only with demo viewers |
 | `SESSION_SECRET` | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `CORS_ORIGINS` | The frontend address only, e.g. `https://originiq-demo.vercel.app` |
-| `FORWARDED_ALLOW_IPS` | Private ranges `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1` (Render's load balancer is internal). **Never `*`**: with `*` uvicorn takes the *left-most* X-Forwarded-For entry, which a visitor can write, so every request could claim a new address and skip the rate limits. With trusted ranges it reads from the right and takes the first public address, the one the proxy added. Confirm with the rate-limit check below. |
+| `FORWARDED_ALLOW_IPS` | Private ranges `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1` (Render's load balancer is internal) **plus Cloudflare's ranges**, which sits in front of Render; the full list is in `render.yaml`. **Never `*`**: with `*` uvicorn takes the *left-most* X-Forwarded-For entry, which a visitor can write, so every request could claim a new address and skip the rate limits. With trusted ranges it reads from the right and takes the first public address, the one the proxy added. Confirm with the rate-limit check below. |
 | `PDF_MEMORY_MB` | Leave at `1024` at first. It caps the child's *virtual* address space, which is larger than the RAM it really uses, so a low value can break every upload. Lower it only after the upload check below passes. |
 | `PDF_MAX_PARALLEL` | `1` on a 512 MB instance |
 | `LLM_PROVIDER` | `none` (template summary; no cost) |
